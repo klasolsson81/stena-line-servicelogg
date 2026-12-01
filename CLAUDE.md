@@ -19,8 +19,9 @@ Läs [README](README.md) för länkar, tidslinje, arbetssätt och id-konventione
   uppfyller kraven.
 - Del B: .NET 10 Web API (controllers → services → repositories → EF Core), DTO:er och validering, ProblemDetails,
   `TimeProvider` i stället för `DateTime.Now`, React + Vite + TypeScript.
-- Säkerhet: fallback-policy som kräver inloggning, roll och team kommer från token (aldrig från anropet),
-  annans data ger 404, request-DTO:er utan fält som klienten inte får sätta, hemligheter i user-secrets.
+- Säkerhet: fallback-policy som kräver inloggning, roll och dataavgränsning (enligt behörighetsmatrisen) kommer från
+  token (aldrig från anropet), annans data ger 404, request-DTO:er utan fält som klienten inte får sätta, hemligheter
+  i user-secrets.
 - Tester: `[Trait("Krav", "AK-x.y.z")]` för acceptanskriterier och `[Trait("Abuse", "MB-n.k")]` för
   missbruksberättelser. Testet ska ha varit rött innan det blev grönt.
 
