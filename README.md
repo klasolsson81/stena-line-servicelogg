@@ -1,131 +1,242 @@
 # Servicelogg per avgång
 
-Ett enkelt sätt att logga serviceproblem per avgång, lämna över dem mellan skift och se vad som återkommer.
+**Ett enkelt sätt att logga serviceproblem per avgång, lämna över dem mellan skift och se vad som återkommer.**
+Uppdragsgivaren är driftchefen för ombordservice i ett fiktivt case inspirerat av Stena Line. Arbetet görs i två
+faser: först en förstudie där verksamheten, användarna och problemet kartläggs innan någon kod skrivs, sedan en
+byggfas där lösningen byggs, testas och driftsätts.
 
-> Fiktivt case i kursen OOP avancerad (NBI/Handelsakademin), inspirerat av Stena Line och byggt på offentlig
-> information. Stena Line har inte beställt något, och caset påstår inte att företaget har just det här problemet.
-> Ingen logotyp används och all data är påhittad.
+> [!NOTE]
+> **Status: förstudie (Del A), 30 november–6 december 2026. Ingen kod är skriven.** Dokumenten i [`docs/`](docs/)
+> är upplagda med sina rubriker och fylls under veckan. Backlogen och aktuell status för varje del finns i
+> [GitHub Project](https://github.com/users/klasolsson81/projects/3). Byggfasen (Del B) börjar 7 december, och
+> lösningen ska vara driftsatt 13 december.
 
-## Länkar
+> [!IMPORTANT]
+> Fiktivt case i kursen Objektorienterad programmering, avancerad, vid NBI/Handelsakademin. Caset är inspirerat av
+> Stena Line och bygger på offentlig information. Stena Line har inte beställt något, och caset påstår inte att
+> företaget har just det här problemet. Personerna i caset är påhittade, ingen logotyp används och all data är
+> påhittad.
 
-| Del | Innehåll |
+## Innehåll
+
+- [Uppdraget](#uppdraget)
+- [Leveranser](#leveranser)
+- [Plan](#plan)
+- [Spårbarhet](#spårbarhet)
+- [Teknik](#teknik)
+- [Kvalitet och säkerhet](#kvalitet-och-säkerhet)
+- [Repots struktur](#repots-struktur)
+- [Kom igång](#kom-igång)
+- [AI i arbetet](#ai-i-arbetet)
+- [Författare](#författare)
+
+## Uppdraget
+
+Kunden beskriver problemet i ett kort mejl. Det är de små sakerna som går fel ombord: en hytt som inte går att låsa,
+en butik som är stängd fast skylten säger öppet, en skylt i terminalen som skickar folk åt fel håll. Besättningen
+märker det, men informationen försvinner ofta vid skiftbytet, och samma problem kommer tillbaka resa efter resa.
+
+Kunden vill ha ett enkelt sätt att
+
+- logga problem per avgång,
+- lämna över dem mellan skift,
+- se vad som återkommer,
+- ibland säga något kort till passagerarna, till exempel att restaurangen stänger tidigare.
+
+| Enligt caset | |
 |---|---|
-| [GitHub Project](https://github.com/users/klasolsson81/projects/3) | Board, Epics, Roadmap och Must |
-| [Klickbar prototyp](docs/05-design/README.md#klickbar-prototyp) | Huvudflödet för varje roll |
-| [01 Företaget](docs/01-foretaget.md) | Företaget, källor, intressenter, personas, problemet och scope |
-| [02 Kundfrågor](docs/02-kundfragor.md) | Frågor, svar och vad svaren ändrade |
-| [03 Use cases](docs/03-use-cases.md) | Use case-diagram och use cases |
-| [04 User stories](docs/04-user-stories.md) | User stories, MoSCoW, missbruksberättelser och spårbarhet |
-| [05 Design](docs/05-design/README.md) | Skisser, wireframes och prototyp |
-| [06 Teknisk plan](docs/06-teknisk-plan.md) | Domänmodell, arkitektur, endpoints, behörighetsmatris och mätvärden |
-| [AI-logg](docs/ai-logg.md) | Vad AI användes till och vad jag ändrade |
-| [Board](docs/board/) | Skärmdumpar av varje vy vid varje inlämning |
+| Användare | Personal ombord och i hamn, skiftledare och en ruttansvarig som vill se mönster över tid |
+| Utanför uppdraget | Säkerhetsrapportering till sjöss, som är strikt reglerad. Uppdraget gäller service och komfort |
+| Inte sagt | Vem som får göra vad, vad som händer när något går fel, vad som är viktigast och var gränserna går |
 
-## Tidslinje
+Det som kunden inte har sagt tas reda på i förstudien, genom [frågor till kunden](docs/02-kundfragor.md) och en
+[beskrivning av verksamheten](docs/01-foretaget.md) byggd på offentliga källor. Bygget börjar först när kraven,
+designen och den tekniska planen finns.
 
-| Datum | Vad |
+## Leveranser
+
+### Förstudien
+
+| Del | Innehåll | Issue |
+|---|---|---|
+| [01 Företaget](docs/01-foretaget.md) | Verksamheten med källor, intressenter, personas, problemet i en mening och avgränsning | [#3](https://github.com/klasolsson81/stena-line-servicelogg/issues/3), [#29](https://github.com/klasolsson81/stena-line-servicelogg/issues/29), [#30](https://github.com/klasolsson81/stena-line-servicelogg/issues/30) |
+| [02 Kundfrågor](docs/02-kundfragor.md) | Frågorna till kunden, svaren och vad varje svar ändrade | [#4](https://github.com/klasolsson81/stena-line-servicelogg/issues/4), [#28](https://github.com/klasolsson81/stena-line-servicelogg/issues/28) |
+| [03 Use cases](docs/03-use-cases.md) | Use case-diagram och use cases med alternativa flöden och felflöden | [#5](https://github.com/klasolsson81/stena-line-servicelogg/issues/5) |
+| [04 User stories](docs/04-user-stories.md) | User stories med acceptanskriterier och MoSCoW, missbruksberättelser och spårbarhet | [#6](https://github.com/klasolsson81/stena-line-servicelogg/issues/6), [#31](https://github.com/klasolsson81/stena-line-servicelogg/issues/31), [#7](https://github.com/klasolsson81/stena-line-servicelogg/issues/7) |
+| [05 Design](docs/05-design/README.md) | Skisser, wireframes och klickbar prototyp | [#8](https://github.com/klasolsson81/stena-line-servicelogg/issues/8), [#32](https://github.com/klasolsson81/stena-line-servicelogg/issues/32) |
+| [06 Teknisk plan](docs/06-teknisk-plan.md) | Domänmodell, arkitektur, API-endpoints, behörighetsmatris och mätvärden | [#9](https://github.com/klasolsson81/stena-line-servicelogg/issues/9), [#33](https://github.com/klasolsson81/stena-line-servicelogg/issues/33), [#34](https://github.com/klasolsson81/stena-line-servicelogg/issues/34) |
+| Hotmodell | Vad som skyddas, var förtroendegränserna går och de största hoten. Skrivs i `docs/hotmodell.md`, som länkas från 06 | [#35](https://github.com/klasolsson81/stena-line-servicelogg/issues/35) |
+| [AI-logg](docs/ai-logg.md) | Vad AI användes till och vad som ändrades | [#10](https://github.com/klasolsson81/stena-line-servicelogg/issues/10) |
+| [Board](docs/board/) | Skärmdumpar av varje vy i GitHub Project vid varje leverans | [#11](https://github.com/klasolsson81/stena-line-servicelogg/issues/11), [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20) |
+
+### Länkar
+
+| Länk | Status |
 |---|---|
-| Mån 30 nov | Företag valt. Repo och GitHub Project på plats. |
-| Ons 2 dec 23:59 | Sista dag för kundfrågor |
-| Tor 3 dec | Kunden svarar |
-| Fre 4 dec | Frågestund med följdfrågor |
-| Sön 6 dec 23:59 | Inlämning Del A: Förstå kunden |
-| Mån 7 dec | Besked på Del A |
-| Sön 13 dec 23:59 | Inlämning Del B: Bygg och leverera (tagg `v1.0`) |
+| [GitHub Project](https://github.com/users/klasolsson81/projects/3) | Backlogen med vyerna Board, Epics, Roadmap och Must |
+| Klickbar prototyp | Länkas här när den finns ([#32](https://github.com/klasolsson81/stena-line-servicelogg/issues/32)) |
+| Driftsatt app | Länkas här i Del B ([#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47)) |
+| Demovideo | Länkas här i Del B ([#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19)) |
+| Version 1.0 | Taggas i Del B ([#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20)) |
 
-## Arbetssätt
+## Plan
 
-1. **Issue först.** Allt arbete börjar som en issue i GitHub Project och hamnar automatiskt i Backlog.
-2. **En branch per issue**, skapad med `gh issue develop`. Kortet flyttas till In progress.
-3. **Små commits:** `<prefix>: <vad, på svenska>`, t.ex. `docs: lägg till personas`.
-4. **En PR per issue** med `Closes #<nr>`. Kortet flyttas automatiskt till In review.
-5. **Merge** med merge commit, så att varje commit syns i historiken. Kortet hamnar automatiskt i Done.
+Arbetet är uppdelat i två milestones med en iteration på en vecka var.
 
-`main` är skyddad med ett ruleset: allt går via PR, och force push och radering är blockerade.
+| Milestone | Iteration | Leverans |
+|---|---|---|
+| [Del A – Förstå kunden](https://github.com/klasolsson81/stena-line-servicelogg/milestone/1) | Del A – v49 (30 nov–6 dec) | Förstudien: docs 01–06, backlogen i GitHub Project och en klickbar prototyp |
+| [Del B – Bygg och leverera](https://github.com/klasolsson81/stena-line-servicelogg/milestone/2) | Del B – v50 (7–13 dec) | Must-stories byggda, testade och driftsatta, taggat `v1.0` |
 
-| Prefix | Till |
+Varje arbetsområde är en epic, med sina delar som sub-issues.
+
+| Epic | Milestone | Arbetsområde |
+|---|---|---|
+| [#2](https://github.com/klasolsson81/stena-line-servicelogg/issues/2) Förstudie | Del A | Verksamheten, användarna och problemet |
+| [#22](https://github.com/klasolsson81/stena-line-servicelogg/issues/22) Kravspecifikation | Del A | Det som ska byggas är beskrivet, prioriterat och spårbart |
+| [#23](https://github.com/klasolsson81/stena-line-servicelogg/issues/23) UX-design | Del A | Skisser, wireframes och klickbar prototyp |
+| [#24](https://github.com/klasolsson81/stena-line-servicelogg/issues/24) Teknisk plan | Del A | Datamodell, arkitektur, behörigheter och mätvärden |
+| [#25](https://github.com/klasolsson81/stena-line-servicelogg/issues/25) Teknisk grund | Del B | API, databas och frontend som storyna byggs på |
+| [#26](https://github.com/klasolsson81/stena-line-servicelogg/issues/26) Inloggning och behörighet | Del B | Varje roll ser bara sin egen data |
+| [#12](https://github.com/klasolsson81/stena-line-servicelogg/issues/12) Leverans och drift | Del B | Varje ändring byggs, testas och driftsätts automatiskt |
+| [#27](https://github.com/klasolsson81/stena-line-servicelogg/issues/27) Uppföljning och överlämning | Del B | Mätvärden, säkerhetsgenomgång, reflektion och demo |
+
+Produktens epics (E1, E2 …), med user stories och missbruksberättelser som sub-issues, skapas när kraven är skrivna
+([#7](https://github.com/klasolsson81/stena-line-servicelogg/issues/7)) och byggs i Del B. Leveranserna samlas i
+[#11](https://github.com/klasolsson81/stena-line-servicelogg/issues/11) (förstudien) och
+[#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20) (version 1.0).
+
+| Datum | Händelse |
 |---|---|
-| `docs` | Dokumentation och planering |
-| `feat` | Ny funktion (user story) |
-| `fix` | Buggfix eller säkerhetslagning |
-| `test` | Tester |
-| `chore` | Konfiguration, CI och beroenden |
+| Mån 30 nov | Förstudien börjar |
+| Ons 2 dec | Sista dag för frågor till kunden |
+| Tor 3 dec | Kunden svarar skriftligt |
+| Fre 4 dec | Frågestund med kunden, med följdfrågor |
+| Sön 6 dec | Förstudien levereras |
+| Mån 7 dec | Besked om förstudien. Byggfasen börjar |
+| Sön 13 dec | Lösningen levereras: driftsatt, taggad `v1.0` och med demovideo |
 
-### GitHub Project
+Hur en issue blir en mergad ändring står i [CONTRIBUTING.md](CONTRIBUTING.md).
 
-| Fält | Värden |
-|---|---|
-| Status | Backlog, Ready, In progress, In review, Done |
-| Priority | Must, Should, Could, Won't |
-| Size | XS, S, M, L, XL |
-| Typ | Epic, Story, Missbruksberättelse, Task, Design, Docs, Bug |
-| Role | Användarrollen som storyn gäller |
-| Iteration | Del A – v49, Del B – v50 |
+## Spårbarhet
 
-Fältet heter **Typ** eftersom `Type` är ett reserverat namn i GitHub Projects.
+Varje user story ska gå att följa från kundens svar till en mergad PR. Id:na nedan används i dokumenten, i issues
+och i testerna.
 
-### Id:n och spårbarhet
+```mermaid
+flowchart LR
+    KF["Kundfråga och svar<br/>KF-n"] --> UC["Use case<br/>UC-n"]
+    UC --> US["User story<br/>US-e.n"]
+    US --> V["Vy i prototypen<br/>V-n"]
+    US --> AK["Acceptanskriterium<br/>AK-e.n.k"]
+    US --> I["Issue i<br/>GitHub Project"]
+    AK --> T["Test<br/>Trait Krav eller Abuse"]
+    MB["Missbruksberättelse<br/>MB-n.k"] --> T
+    T --> PR["Mergad PR"]
+    I --> PR
+```
 
 | Id | Vad | Exempel |
 |---|---|---|
-| `KF-n` | Kundfråga | KF-3 |
-| `E<n>` | Epic | E2 |
+| `KF-<n>` | Kundfråga | KF-3 |
+| `E<n>` | Produktens epic | E2 |
 | `US-<epic>.<n>` | User story | US-2.3 |
-| `AK-<epic>.<n>.<k>` | Acceptanskriterium, blir `[Trait("Krav", "AK-2.3.1")]` | AK-2.3.1 |
-| `MB-<n>` / `MB-<n>.<k>` | Missbruksberättelse och dess kriterium, blir `[Trait("Abuse", "MB-1.1")]` | MB-1.1 |
+| `AK-<epic>.<n>.<k>` | Acceptanskriterium, blir `[Trait("Krav", "AK-2.3.1")]` i testet | AK-2.3.1 |
+| `MB-<n>` / `MB-<n>.<k>` | Missbruksberättelse och dess kriterium, blir `[Trait("Abuse", "MB-1.1")]` i testet | MB-1.1 |
 | `UC-<n>` | Use case | UC-2 |
-| `V-<n>` | Vy i prototyp och wireframe | V-3 |
+| `V-<n>` | Vy i wireframes och prototyp | V-3 |
 | `M-<n>` | Mätvärde | M-1 |
 
-Varje user story går att spåra till ett use case, en vy i prototypen och en issue
-([spårbarhetstabellen](docs/04-user-stories.md#spårbarhet)).
+Hela kedjan per story står i [spårbarhetstabellen](docs/04-user-stories.md#spårbarhet).
 
-## Fortsätt på en annan dator
+## Teknik
 
-Kräver [Git](https://git-scm.com/) och [GitHub CLI](https://cli.github.com/). Första gången:
+Inget är byggt än. Ramarna nedan gäller byggfasen. Detaljerna beskrivs i den
+[tekniska planen](docs/06-teknisk-plan.md) och byggs i issuet som står i tabellen.
 
-```bash
-gh auth login --scopes project
-gh repo clone klasolsson81/stena-line-servicelogg
-cd stena-line-servicelogg
-git config user.name   # samma namn och e-post som på den andra datorn
-git config user.email
+| Del | Teknik | Issue |
+|---|---|---|
+| Backend | .NET 10 Web API i lager: controllers, services och repositories ovanpå EF Core. DTO:er, validering på servern, fel som ProblemDetails och `TimeProvider` för tid | [#37](https://github.com/klasolsson81/stena-line-servicelogg/issues/37) |
+| Databas | EF Core med migreringar, fylld med påhittad testdata | [#38](https://github.com/klasolsson81/stena-line-servicelogg/issues/38) |
+| Frontend | React, Vite och TypeScript, med routing, en gemensam API-klient och laddnings- och feltillstånd | [#39](https://github.com/klasolsson81/stena-line-servicelogg/issues/39) |
+| Inloggning | ASP.NET Core Identity, kortlivad JWT och roller | [#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41), [#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42), [#43](https://github.com/klasolsson81/stena-line-servicelogg/issues/43) |
+| Tester | xUnit med enhetstester och integrationstester mot API:t i minnet (`WebApplicationFactory`). Vitest och Testing Library i frontend | [#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40), [#39](https://github.com/klasolsson81/stena-line-servicelogg/issues/39) |
+| CI | GitHub Actions på varje PR | [#13](https://github.com/klasolsson81/stena-line-servicelogg/issues/13) |
+| Drift | En publik adress med hemligheter utanför repot. Docker compose och driftsättning direkt från GitHub Actions | [#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47), [#14](https://github.com/klasolsson81/stena-line-servicelogg/issues/14), [#15](https://github.com/klasolsson81/stena-line-servicelogg/issues/15) |
+
+## Kvalitet och säkerhet
+
+Planerat för byggfasen. Prioriteten för varje del står på issuet.
+
+- **CI på varje PR** ([#13](https://github.com/klasolsson81/stena-line-servicelogg/issues/13)). Backend: restore,
+  `dotnet format --verify-no-changes`, build och test. Frontend: `npm ci`, lint, Prettier, test och build. Rulesetet
+  på `main` kräver gröna kontroller före merge.
+- **Tester som spåras till krav** ([#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40)).
+  Acceptanskriterier och missbruksberättelser blir tester, märkta `[Trait("Krav", "AK-…")]` och
+  `[Trait("Abuse", "MB-…")]`, så att `dotnet test --filter "Krav=AK-1.2.1"` kör testerna för ett enskilt krav. Ett
+  test ska ha varit rött innan det blev grönt, och det syns i commit-historiken.
+- **Behörighet** ([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41),
+  [#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)). Allt som inte uttryckligen är öppet
+  kräver inloggning. Roll och dataavgränsning läses ur token, aldrig ur anropet. Saknad eller ogiltig token ger 401,
+  fel roll ger 403 och annans data ger 404, så att svaret inte avslöjar att datan finns. Vad varje roll får göra och
+  se står i [behörighetsmatrisen](docs/06-teknisk-plan.md#behörighetsmatris)
+  ([#33](https://github.com/klasolsson81/stena-line-servicelogg/issues/33)).
+- **Tokens och inloggningsförsök** ([#44](https://github.com/klasolsson81/stena-line-servicelogg/issues/44),
+  [#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Refresh tokens roteras, och en
+  återanvänd token återkallar hela kedjan. Inloggningen har ett tak för antal försök.
+- **Hemligheter.** `dotnet user-secrets` lokalt, GitHub Secrets i Actions och miljövariabler i driften. Aldrig i
+  repot.
+- **Bevakning av repot** ([#46](https://github.com/klasolsson81/stena-line-servicelogg/issues/46)). Dependabot,
+  secret scanning och CodeQL.
+- **Säkerhetsgenomgång** ([#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17)). Den driftsatta
+  appen granskas med curl-anrop, och fynd och lagningar dokumenteras i `docs/sakerhet.md`. Säkerhetstester körs bara
+  mot den egna appen, aldrig mot Stena Lines system.
+- **Mätvärden** ([#16](https://github.com/klasolsson81/stena-line-servicelogg/issues/16)). De två mätvärdena från
+  den tekniska planen mäts i den driftsatta appen, och resultatet redovisas här.
+
+## Repots struktur
+
+```text
+stena-line-servicelogg/
+├── .github/
+│   ├── ISSUE_TEMPLATE/          # epic, user story, missbruksberättelse och task
+│   └── pull_request_template.md
+├── docs/
+│   ├── 01-foretaget.md
+│   ├── 02-kundfragor.md
+│   ├── 03-use-cases.md
+│   ├── 04-user-stories.md
+│   ├── 05-design/               # skisser, wireframes och länk till prototypen
+│   ├── 06-teknisk-plan.md
+│   ├── ai-logg.md
+│   └── board/                   # skärmdumpar av GitHub Project
+├── CLAUDE.md                    # regler för AI-assistenten i repot
+├── CONTRIBUTING.md              # arbetsflöde från issue till main
+└── README.md
 ```
 
-Varje gång:
+`docs/hotmodell.md` tillkommer i [#35](https://github.com/klasolsson81/stena-line-servicelogg/issues/35). Backend,
+frontend och CI-workflows läggs till i byggfasen.
 
-```bash
-git switch main
-git pull
-gh issue develop <nr> --name <prefix>/<nr>-<kort-namn> --checkout
-```
+## Kom igång
 
-Ta nästa kort från Ready på boarden. När du är klar:
+Det finns ingen kod att köra än. I Del B kommer här:
 
-```bash
-git push -u origin HEAD
-gh pr create
-```
+- hur man kör lösningen lokalt,
+- testkonton per roll, med påhittade lösenord,
+- länken till den driftsatta appen ([#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47)),
+- demovideon ([#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19)).
 
-## Teknik (planerad för Del B)
+README:n kompletteras i [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20). Hur man arbetar i
+repot, från issue till mergad PR, står i [CONTRIBUTING.md](CONTRIBUTING.md).
 
-| Del | Teknik |
-|---|---|
-| Backend | .NET 10 Web API med lager, DTO:er, validering och felhantering |
-| Databas | EF Core med migreringar och påhittad testdata |
-| Frontend | React, Vite och TypeScript |
-| Inloggning | ASP.NET Core Identity, JWT och roller |
-| Tester | xUnit, enhetstester och integrationstester med WebApplicationFactory |
-| CI/CD | GitHub Actions |
-| Drift | Docker och docker compose |
+## AI i arbetet
 
-## Del B
+Repot, GitHub Project, backlogen, mallarna och dokumentationen av arbetssättet är framtagna med Claude Code, under
+reglerna i [CLAUDE.md](CLAUDE.md). Analysen av kunden, personas, kundfrågorna, use cases och user stories är mitt eget
+arbete: där får AI strukturera, granska och ställa motfrågor, men inte skriva innehållet. Varje tillfälle loggas i
+[`docs/ai-logg.md`](docs/ai-logg.md) med vad AI användes till och vad jag ändrade eller valde bort.
 
-Läggs till under vecka 50:
+## Författare
 
-- Kör lokalt
-- Testkonton per roll (påhittade lösenord)
-- Länk till den driftsatta appen
-- Mätvärdena, uppmätta på riktigt
-- Säkerhetsgenomgång (`docs/sakerhet.md`) och reflektion (`docs/reflektion.md`)
-- Demovideo
+**Klas Olsson** · .NET-student vid NBI/Handelsakademin, Göteborg · [GitHub @klasolsson81](https://github.com/klasolsson81)
