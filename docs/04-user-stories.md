@@ -146,6 +146,53 @@ Som Passagerare vill jag kunna läsa publicerade service- och komfortmeddelanden
 
 ## Missbruksberättelser
 
+### MB-1 Läsa eller ändra problem på ett annat fartyg eller i en annan terminal
+
+Som Personal kopplad till M/S Nordvind vill jag hämta eller uppdatera problem som tillhör M/S Sydvind eller Terminal Göteborg så att jag kan snoka i eller sabotera andra enheters driftdata.
+
+- **STRIDE:** Information Disclosure / Tampering · **Angriper:** E1, UC-2.F3 · **Nekas av:** behörighetsmatrisen (#33)
+- **Det här ska nekas:**
+  - **MB-1.1** Givet att Personal med giltig token för "M/S Nordvind" anropar endpointen för att hämta ett enskilt problem som tillhör "M/S Sydvind", när anropet skickas, så svarar API:t HTTP 404 och returnerar ingen problemdata så att svaret inte avslöjar att ärendet existerar.
+  - **MB-1.2** Givet att Personal med giltig token för "M/S Nordvind" anropar endpointen för att uppdatera ett problem som tillhör "Terminal Göteborg", när anropet skickas, så svarar API:t HTTP 404 och problemet förblir oförändrat.
+  - **MB-1.3** Givet att Personal med giltig token för "M/S Nordvind" skickar med ett manuellt angivet enhets-ID för "M/S Sydvind" i en query-parameter eller header vid listning av problem, när anropet skickas, så lyckas anropet med HTTP 200 men API:t läser enheten ur token och returnerar enbart problem för "M/S Nordvind".
+
+### MB-2 Eskalera egna rättigheter för att stänga ärenden eller publicera meddelanden
+
+Som Personal ombord vill jag stänga öppna problem, skicka med förhöjd roll i anropet eller publicera avgångsmeddelanden så att jag kan dölja fel eller skicka ut obehörig information till passagerarna.
+
+- **STRIDE:** Elevation of Privilege · **Angriper:** E2, E3, UC-3.F2, UC-5.F2 · **Nekas av:** behörighetsmatrisen (#33), validering och request-DTO:er (#37)
+- **Det här ska nekas:**
+  - **MB-2.1** Givet att en användare med rollen Personal på "M/S Nordvind" skickar ett anrop för att stänga ett öppet problem eller spara en överlämningsanteckning, när anropet behandlas, så svarar API:t HTTP 403 och problemets status och överlämningsanteckningen ändras inte.
+  - **MB-2.2** Givet att en användare med rollen Personal på "M/S Nordvind" eller Skiftledare i "Terminal Göteborg" anropar endpointen för att skapa ett avgångsmeddelande, när anropet skickas, så svarar API:t HTTP 403 och inget meddelande sparas.
+  - **MB-2.3** Givet att Personal på "M/S Nordvind" skapar ett nytt problem och lägger till extra fält i JSON-bodyn som `"role": "Skiftledare"` eller `"status": "Closed"`, när anropet skickas, så lyckas skapandet med HTTP 201 men request-DTO:n ignorerar de otillåtna fälten så att problemet sparas med status "Öppen" och användarens roll inte höjs.
+
+### MB-3 Nå skyddade endpoints utan inloggning eller överbelasta den publika avgångssidan
+
+Som oinloggad angripare vill jag anropa skyddade endpoints utan token eller spamma den publika avgångssidan så att jag kan komma åt intern data eller slå ut tjänsten.
+
+- **STRIDE:** Information Disclosure / Denial of Service · **Angriper:** E3, UC-6.F2 · **Nekas av:** behörighetsmatrisen (#33), taket för antal anrop på den publika avgångssidan (#57)
+- **Det här ska nekas:**
+  - **MB-3.1** Givet att en oinloggad användare anropar en skyddad endpoint för att läsa eller skapa problem utan token, när anropet skickas, så svarar API:t HTTP 401 och ingen data returneras eller sparas.
+  - **MB-3.2** Givet att en klient överskrider taket för antal anrop per minut mot den publika avgångs-endpointen, när nästa anrop skickas inom samma tidsfönster, så svarar API:t HTTP 429 och returnerar ingen avgångsdata.
+
+### MB-4 Gissa inloggningsuppgifter eller förfalska en JWT-token
+
+Som obehörig angripare vill jag automatiskt testa mängder av lösenord vid inloggningen eller ändra rollen i en JWT-token till Ruttansvarig så att jag får obehörig åtkomst till samtliga fartygs och terminalers data.
+
+- **STRIDE:** Spoofing / Elevation of Privilege · **Angriper:** E1, E3, UC-2.A3, UC-4.H · **Nekas av:** behörighetsmatrisen (#33), taket för antal försök vid inloggning (#45)
+- **Det här ska nekas:**
+  - **MB-4.1** Givet att en klient överskrider det tillåtna antalet misslyckade inloggningsförsök mot inloggnings-endpointen, när nästa inloggningsförsök skickas, så svarar API:t HTTP 429 och ingen token utfärdas.
+  - **MB-4.2** Givet att en angripare tar en giltig JWT-token för rollen Personal och ändrar roll-claimet till `"Ruttansvarig"` utan att ha serverns signeringsnyckel, när anropet skickas mot endpointen för topp fem återkommande problem, så svarar API:t HTTP 401 och ingen statistik returneras.
+
+### MB-5 Injicera skript via ett avgångsmeddelande
+
+Som skiftledare med ett kapat konto vill jag publicera ett avgångsmeddelande med skadlig skriptkod så att skriptet körs i passagerarnas webbläsare på den publika avgångssidan.
+
+- **STRIDE:** Tampering · **Angriper:** E3, UC-5.H, UC-6.H · **Nekas av:** validering och request-DTO:er (#37), frontendens rendering som text (#39)
+- **Det här ska nekas:**
+  - **MB-5.1** Givet att en Skiftledare på "M/S Nordvind" har publicerat meddelandet `<script>alert(1)</script>` (inom 200 tecken) på avgång "AVG-101", när meddelandet hämtas via den publika meddelande-endpointen, så svarar API:t HTTP 200 och returnerar texten oförändrad som en JSON-sträng, utan att tolka den som HTML. Testas med ett integrationstest.
+  - **MB-5.2** Givet att den publika meddelande-endpointen returnerar texten `<script>alert(1)</script>`, när V-10 renderar meddelandet, så visas texten som vanlig text och inget skript körs. Testas med ett komponenttest i frontend.
+
 ## Prioritering (MoSCoW)
 
 Prioriteringen följer kundens ordning i 30 nov 7 och avgränsningen i #30 så att alla Must-stories löser kundens huvudproblem och går att bygga och testa under byggfasens vecka:
