@@ -317,8 +317,9 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
   skapare, skift eller tidpunkter som servern sätter (`CreatedAt`, `ClosedAt`). Ett id i sökvägen pekar bara ut
   posten. Ett fartygs- eller terminal-id i query, `shipId` eller `terminalId`, är bara ett filter för Ruttansvarig,
   som får se hela rutten och väljer en enhet inom den. För Personal och Skiftledare ignoreras det: enheten läses
-  alltid ur token, och svaret är 200 med den egna enhetens data (MB-1.3, AK-1.2.3). En enskild post utanför den egna
-  enheten ger 404 (MB-1.1, MB-1.2). Okända fält i JSON ignoreras, så ett extra fält som `shipId` eller `role` i en
+  alltid ur token, och svaret är detsamma som utan id, alltså 200 med den egna enhetens data, eller 204 när enheten
+  inte har någon överlämningsanteckning än (MB-1.3, AK-1.2.3). En enskild post utanför den egna enheten ger 404
+  (MB-1.1, MB-1.2). Okända fält i JSON ignoreras, så ett extra fält som `shipId` eller `role` i en
   body, eller `status` när ett problem skapas eller rättas, ändrar ingenting (MB-2.3). Läget ändras bara när
   skiftledaren stänger ett problem (`CloseProblemRequest.status`).
 - **Statuskoder** har samma betydelse i alla endpoints (#37): 200 med data, 201 med `Location` när något skapas, 204
@@ -467,8 +468,9 @@ och att Kan inte åtgärdas ombord är ett stängt läge (svar 30 nov 5, UC-3.A1
   på en annan enhet ger 404 (MB-1.1, MB-1.2).
 - **Nej (401)**, **Nej (403)**, **Nej (404)** eller **Nej (405):** handlingen nekas med det svaret, se
   [Svar när något nekas](#svar-när-något-nekas).
-- **Nej, egen enhet (200):** fartyget eller terminalen som anges i anropet ignoreras. Svaret är 200 med datan på
-  enheten i token, så data på en annan enhet når aldrig svaret (MB-1.3, AK-1.2.3).
+- **Nej, egen enhet (200):** fartyget eller terminalen som anges i anropet ignoreras. Svaret är detsamma som
+  utan id, alltså 200 med datan på enheten i token, eller 204 för överlämningsanteckningen när enheten inte har
+  någon än. Data på en annan enhet når aldrig svaret (MB-1.3, AK-1.2.3).
 - **(önskvärt):** handlingen hör till ett önskvärt flöde och byggs efter kärnan (30 nov 7).
 - **Flöde och krav (källa):** flödet i use cases, de acceptanskriterier (AK) och missbruksberättelser (MB) som prövar
   raden, och inom parentes kundens svar.
@@ -574,7 +576,7 @@ Samma regel gäller i hela API:t, och svaren skickas som ProblemDetails.
 |---|---|---|
 | 401 Unauthorized | Inte inloggad: ingen token, ändrad token (signaturen stämmer inte) eller utgången token. Gäller allt utom de öppna endpointerna | Passageraren öppnar översikten (UC-6.F2, AK-3.4.4, MB-3.1). Någon ändrar `role` i sin token till Ruttansvarig (MB-4.2) |
 | 403 Forbidden | Inloggad, men rollen får inte göra handlingen | Ruttansvarig loggar eller ändrar ett problem (UC-1.F3, UC-4.F1, AK-1.1.6, AK-3.2.2). Personal stänger ett problem eller sparar en överlämningsanteckning (UC-3.F2, AK-2.1.4, AK-2.2.4, MB-2.1). Skiftledaren i Terminal Göteborg publicerar ett avgångsmeddelande (UC-5.F2, AK-3.3.4, MB-2.2) |
-| 404 Not Found | Läsning, ändring, borttagning eller sökning av data som rollen inte får se. 404 i stället för 403, så att svaret inte avslöjar att datan finns | Personal på M/S Nordvind öppnar ett problem på M/S Sydvind eller ändrar ett problem i Terminal Göteborg (UC-2.F3, MB-1.1, MB-1.2). Skiftledaren på M/S Nordvind döljer ett meddelande på en avgång med M/S Sydvind. Personal öppnar ett stängt problem |
+| 404 Not Found | Läsning, ändring eller borttagning av en enskild post som rollen inte får se, eller som inte finns. En lista eller sökning som rollen får göra ger i stället 200 med den egna enhetens data (steg 3 nedan). 404 i stället för 403, så att svaret inte avslöjar att datan finns | Personal på M/S Nordvind öppnar ett problem på M/S Sydvind eller ändrar ett problem i Terminal Göteborg (UC-2.F3, MB-1.1, MB-1.2). Skiftledaren på M/S Nordvind döljer ett meddelande på en avgång med M/S Sydvind. Personal öppnar ett stängt problem |
 | 405 Method Not Allowed | Inloggad, men handlingen finns inte i API:t. Gäller radering av ett problem, eftersom inget raderas (KF-6) | DELETE mot ett problem, oavsett roll (AK-2.1.4) |
 
 API:t kontrollerar i den här ordningen:
