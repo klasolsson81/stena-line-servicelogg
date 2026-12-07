@@ -111,7 +111,7 @@ Mallarna finns i [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/).
 | Priority | Must, Should, Could, Won't |
 | Size | XS, S, M, L, XL |
 | Typ | Epic, Story, Missbruksberättelse, Task, Design, Docs, Bug |
-| Role | Personal, Skiftledare, Ruttansvarig |
+| Role | Personal, Skiftledare, Ruttansvarig, Passagerare |
 | Iteration | Del A – v49 (30 nov–6 dec), Del B – v50 (7–13 dec) |
 
 Fältet heter **Typ** eftersom `Type` är ett reserverat namn i GitHub Projects.
