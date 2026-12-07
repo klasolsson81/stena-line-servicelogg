@@ -1,0 +1,1835 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Servicelogg – klickbar prototyp</title>
+<style>
+  :root {
+    --ink: #222;
+    --muted: #595959;
+    --line: #bbb;
+    --fill: #e4e4e4;
+    --soft: #f2f2f2;
+    --paper: #fff;
+    --page: #d4d4d4;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  a { color: var(--ink); }
+  h1, h2, h3, p { margin: 0; }
+  ul, ol { margin: 0; padding: 0; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  [tabindex="-1"]:focus { outline: none; }
+  [hidden] { display: none !important; }
+  hr { border: 0; border-top: 1.5px solid var(--line); margin: 4px 0; width: 100%; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .muted { color: var(--muted); }
+  .meta { color: var(--muted); font-size: 0.85rem; }
+  .block { display: block; }
+  .stack > * + * { margin-top: 14px; }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+  .h-large { font-size: 1.35rem; }
+  .h-medium { font-size: 1.1rem; }
+  .h-small { font-size: 1rem; }
+  .label { display: block; font-weight: 700; font-size: 0.95rem; }
+  .note-text, .msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* Prototype layer: banner, role and flow guide, V-id tag */
+  .banner {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px;
+    background: var(--ink); color: #fff; font-size: 0.8rem; padding: 6px 12px;
+  }
+  .banner a { color: #fff; font-weight: 700; }
+  .banner .role { display: flex; gap: 12px; align-items: center; }
+  .guide { background: var(--soft); border-bottom: 2px dashed var(--muted); font-size: 0.8rem; padding: 6px 12px; }
+  .guide ol { display: inline-flex; flex-wrap: wrap; gap: 4px; list-style: none; vertical-align: middle; }
+  .guide li + li::before { content: "›"; margin-right: 4px; color: var(--muted); }
+  .step { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .step[aria-current] { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 700; }
+  .guide .hint { margin-top: 3px; }
+  .stage { padding: 12px 0 32px; }
+  .vtag { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 auto 10px; padding: 0 12px; font-size: 0.9rem; }
+  .vid { font-weight: 800; background: #fff; border: 2px dashed var(--ink); border-radius: 4px; padding: 0 6px; }
+  .vname { font-weight: 600; }
+  .vnote { font-size: 0.8rem; color: var(--muted); }
+  .stage-mobile .vtag { max-width: 430px; }
+  .stage-desktop .vtag { max-width: 1120px; }
+  .proto-note { border: 2px dashed var(--muted); background: var(--soft); font-size: 0.85rem; padding: 8px 12px; margin: 12px 16px 0; border-radius: 6px; }
+
+  /* Device frames */
+  .frame { background: var(--paper); margin: 0 auto; }
+  .frame-mobile { max-width: 430px; min-height: 70vh; }
+  .frame-desktop { max-width: 1120px; }
+  .frame-start { max-width: 980px; }
+  @media (min-width: 600px) {
+    .stage { padding: 20px 16px 48px; }
+    .vtag { padding: 0; }
+    .frame-mobile { border: 3px solid var(--ink); border-radius: 28px; overflow: hidden; min-height: 760px; }
+    .frame-desktop, .frame-start { border: 2px solid var(--ink); border-radius: var(--radius); overflow: hidden; }
+  }
+
+  /* Mobile app chrome */
+  .appbar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1.5px solid var(--line); }
+  .app-name { font-weight: 800; font-size: 1.15rem; }
+  .appbar .app-name { flex: 1; }
+  .icon-btn {
+    min-width: 44px; min-height: 44px; border: 1.5px solid var(--line); border-radius: var(--radius);
+    background: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .burger, .burger::before, .burger::after { display: block; width: 20px; height: 3px; background: var(--ink); border-radius: 1px; }
+  .burger { position: relative; }
+  .burger::before, .burger::after { content: ""; position: absolute; left: 0; }
+  .burger::before { top: -7px; }
+  .burger::after { top: 7px; }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%; background: var(--fill); border: 1.5px solid var(--muted);
+    display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem;
+  }
+  .menu { background: var(--soft); border-bottom: 1.5px solid var(--line); }
+  .menu ul { list-style: none; padding: 4px 0; }
+  .menu a, .menu button {
+    display: block; width: 100%; text-align: left; padding: 12px 18px; font: inherit; font-weight: 600;
+    text-decoration: none; color: var(--ink); background: none; border: 0; cursor: pointer;
+  }
+  .menu a:hover, .menu button:hover { background: var(--fill); }
+  .subbar {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    padding: 6px 10px; border-bottom: 1.5px solid var(--line); min-height: 56px;
+  }
+  .subbar a { justify-self: start; padding: 10px 6px; font-weight: 600; }
+  .subbar h1 { font-size: 1.1rem; text-align: center; }
+  .unit-head { background: var(--soft); padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .unit-head h1 { font-size: 1.15rem; }
+  .content { padding: 16px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 44px; padding: 10px 16px; border: 2px solid var(--ink); border-radius: var(--radius);
+    background: #fff; color: var(--ink); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+  }
+  .btn:hover { background: var(--soft); }
+  .btn-primary { background: var(--ink); color: #fff; }
+  .btn-primary:hover { background: #000; }
+  .btn-block { display: flex; width: 100%; }
+  .btn-small { min-height: 36px; padding: 4px 12px; font-size: 0.9rem; }
+  .btn:disabled { background: var(--fill); color: var(--muted); border-color: var(--line); cursor: not-allowed; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .link-btn { background: none; border: 0; padding: 6px 2px; font: inherit; color: var(--ink); text-decoration: underline; cursor: pointer; }
+
+  /* Problems */
+  .lvl {
+    display: inline-block; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em;
+    padding: 1px 8px; border-radius: 4px; border: 1.5px solid var(--ink); white-space: nowrap;
+  }
+  .lvl-high { background: var(--ink); color: #fff; }
+  .lvl-medium { background: var(--muted); border-color: var(--muted); color: #fff; }
+  .lvl-low { background: #fff; color: var(--ink); }
+  .plist { list-style: none; display: grid; gap: 10px; }
+  .pcard {
+    display: block; padding: 10px 12px; border: 1.5px solid var(--muted); border-radius: var(--radius);
+    background: #fff; color: inherit; text-decoration: none;
+  }
+  .pcard:hover { background: var(--soft); }
+  .pcard > span { display: block; }
+  .pcard > span + span { margin-top: 3px; }
+  .pcard > .flag { display: flex; }
+  .pcard .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pcard .place { font-weight: 700; }
+  .flagged { border: 3.5px solid var(--ink); }
+  .is-new { box-shadow: 0 0 0 4px var(--fill); }
+  .new-tag { font-size: 0.72rem; font-weight: 700; border: 1.5px dashed var(--ink); border-radius: 4px; padding: 0 6px; }
+  .flag { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 700; }
+  .bang {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 0.75rem; font-weight: 800;
+  }
+  .facts { display: grid; gap: 10px; margin-bottom: 0; }
+  .detail-head > * + * { margin-top: 6px; }
+  .facts div { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+  .facts dt { font-size: 0.85rem; color: var(--muted); }
+  .facts dd { margin: 2px 0 0; }
+
+  /* Boxes */
+  .card { border: 1.5px solid var(--muted); border-radius: var(--radius); background: var(--soft); padding: 12px 14px; }
+  .card > * + * { margin-top: 6px; }
+  .notice {
+    display: flex; gap: 10px; align-items: flex-start; background: var(--soft);
+    border-left: 5px solid var(--ink); border-radius: 4px; padding: 10px 12px; font-size: 0.92rem;
+  }
+  .flash {
+    display: flex; gap: 10px; align-items: flex-start; font-weight: 600;
+    border: 2px solid var(--ink); border-radius: var(--radius); background: #fff; padding: 10px 12px;
+  }
+  .flash-ok::before { content: "✓"; font-weight: 800; }
+  .flash-info::before { content: "i"; font-weight: 800; font-style: italic; }
+  .error-box {
+    display: flex; gap: 10px; align-items: flex-start;
+    border: 3px solid var(--ink); border-radius: var(--radius); background: #fff; padding: 10px 12px;
+  }
+  .optional { border: 2px dashed var(--muted); border-radius: var(--radius); padding: 10px 12px; }
+  .optional > * + * { margin-top: 6px; }
+  .optional-tag { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .empty { border: 2px dashed var(--line); border-radius: var(--radius); padding: 18px; text-align: center; color: var(--muted); }
+  .empty > * + * { margin-top: 4px; }
+
+  /* Forms */
+  .field > label, .field > legend { display: block; font-weight: 700; margin-bottom: 6px; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  input[type="text"], input[type="email"], input[type="password"], input[type="search"], select, textarea {
+    width: 100%; min-height: 44px; padding: 10px 12px; font: inherit; color: var(--ink);
+    background: #fff; border: 1.5px solid var(--muted); border-radius: 6px;
+  }
+  textarea { min-height: 110px; resize: vertical; }
+  .hint-text { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+  .invalid input, .invalid select, .invalid textarea, .invalid .segmented { border: 3px solid var(--ink); }
+  .field-error { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.9rem; font-weight: 700; }
+  .field .notice { margin-top: 8px; }
+  .segmented { display: grid; grid-template-columns: repeat(3, 1fr); border: 1.5px solid var(--muted); border-radius: 6px; overflow: hidden; }
+  .segmented label { position: relative; display: block; cursor: pointer; }
+  .segmented label + label { border-left: 1.5px solid var(--muted); }
+  .segmented input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .segmented span { display: flex; align-items: center; justify-content: center; min-height: 44px; font-weight: 600; }
+  .segmented input:checked + span { background: var(--ink); color: #fff; }
+  .segmented input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: -6px; box-shadow: inset 0 0 0 5px #fff; }
+  .choices { display: grid; gap: 8px; }
+  .choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1.5px solid var(--muted); border-radius: var(--radius); cursor: pointer; }
+  .choice:has(input:checked) { border: 3px solid var(--ink); }
+  .choice input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: #222; flex: none; }
+  .counter { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+
+  /* Desktop views */
+  .deskbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; padding: 8px 20px; border-bottom: 2px solid var(--ink); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+  .tabs a { padding: 10px 12px; font-weight: 600; text-decoration: none; border-bottom: 4px solid transparent; }
+  .tabs a[aria-current="page"] { border-bottom-color: var(--ink); }
+  .tabs a:hover { background: var(--soft); }
+  .who { font-size: 0.9rem; color: var(--muted); }
+  @media (max-width: 699px) {
+    .tabs { order: 3; flex-basis: 100%; }
+    .who { flex: 1; text-align: right; }
+  }
+  .readonly { background: var(--fill); border-bottom: 1px solid var(--line); padding: 8px 20px; font-size: 0.9rem; }
+  .desk-content { padding: 20px; }
+  .desk-content h1 { font-size: 1.4rem; }
+  .table-wrap { position: relative; overflow-x: auto; border: 1.5px solid var(--muted); border-radius: var(--radius); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+  .table-wrap > table { min-width: 680px; }
+  th { text-align: left; background: var(--fill); padding: 8px 10px; white-space: nowrap; }
+  td { padding: 8px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .subrow > td { background: var(--soft); }
+  .subrow table { background: #fff; border: 1px solid var(--line); }
+  .subrow th { background: var(--soft); font-size: 0.85rem; }
+  tr.flagged-row > td { border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink); }
+  .ship-select { display: flex; align-items: center; gap: 10px; }
+  .ship-select select { width: auto; min-width: 200px; }
+  .split { display: grid; gap: 20px; }
+  .split > * { min-width: 0; }
+  .unit-nav ul { list-style: none; display: grid; gap: 4px; margin: 6px 0 14px; }
+  .unit-nav a { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 6px; text-decoration: none; border: 1.5px solid var(--line); }
+  .unit-nav a:hover { background: var(--soft); }
+  .unit-nav a[aria-current="page"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .filters { display: grid; gap: 12px; }
+  .nowrap { white-space: nowrap; }
+  @media (min-width: 860px) {
+    .split { grid-template-columns: 250px 1fr; align-items: start; }
+    .filters { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; }
+    .filters .field-wide { grid-column: span 2; }
+  }
+
+  /* Public page */
+  .public-head { padding: 16px; border-bottom: 1.5px solid var(--line); }
+  .public-head h1 { font-size: 1.3rem; }
+  .dep-list { list-style: none; display: grid; gap: 8px; }
+  .dep { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border: 1.5px solid var(--muted); border-radius: var(--radius); text-decoration: none; }
+  .dep strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+  .dep:hover { background: var(--soft); }
+  .dep[aria-current="true"] { border: 3px solid var(--ink); background: var(--soft); }
+  .msg-list { list-style: none; display: grid; gap: 10px; }
+  .message { border-left: 5px solid var(--ink); background: var(--soft); border-radius: 4px; padding: 10px 12px; }
+  .message > * + * { margin-top: 6px; }
+
+  /* Start page */
+  .start { padding: 20px; }
+  .start h1 { font-size: 1.6rem; }
+  .role-grid { list-style: none; display: grid; gap: 14px; }
+  .role-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 2px solid var(--ink); border-radius: var(--radius); }
+  .role-card h2 { font-size: 1.15rem; }
+  .role-card .btn { margin-top: auto; }
+  .flowline { font-size: 0.85rem; }
+  .try-list { padding-left: 20px; }
+  .try-list li + li { margin-top: 4px; }
+  details > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+  @media (min-width: 720px) { .role-grid { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<header id="proto"></header>
+<main id="app"></main>
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Time and formatting ---------- */
+
+  const MINUTE = 60 * 1000;
+  const HOUR = 60 * MINUTE;
+  const DAY = 24 * HOUR;
+  const TERMINAL_SHIFT = 8 * HOUR;
+  const CROSSING = 3.5 * HOUR;
+  const RECURRING_WINDOW = 30 * DAY;
+  const MESSAGE_MAX = 200;
+  const ASSIGNEE_MAX = 100;
+  const ARCHIVE_PAGE = 4;
+  const OCCURRENCES_SHOWN = 3;
+  const LOGIN_ATTEMPT_LIMIT = 5;
+  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
+  const at = (month, day, hour, minute, year = 2026) => new Date(year, month - 1, day, hour, minute);
+  const pad = n => String(n).padStart(2, '0');
+  const clock = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const dayLabel = d => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  const dayTime = d => `${dayLabel(d)} ${clock(d)}`;
+  const dayYear = d => `${dayLabel(d)} ${d.getFullYear()}`;
+
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, ch =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+  const normalizePlace = place => place.trim().toLocaleLowerCase('sv');
+  const initials = name => name.split(' ').map(part => part[0]).join('');
+  const charCount = text => [...text].length;
+
+  /* ---------- Fixed domain data ---------- */
+
+  const CATEGORIES = ['Hytt', 'Restaurang/butik', 'Städ', 'Skyltning/hitta', 'Teknik/wifi', 'Övrigt'];
+  const LEVELS = [{ key: 'low', label: 'Låg' }, { key: 'medium', label: 'Medel' }, { key: 'high', label: 'Hög' }];
+  const LEVEL_LABEL = { low: 'Låg', medium: 'Medel', high: 'Hög' };
+  const LEVEL_RANK = { high: 0, medium: 1, low: 2 };
+  const STATUS_LABEL = { open: 'Öppen', fixed: 'Åtgärdad', notFixable: 'Kan inte åtgärdas ombord' };
+
+  const UNITS = {
+    nordvind: { id: 'nordvind', type: 'ship', name: 'M/S Nordvind' },
+    sydvind: { id: 'sydvind', type: 'ship', name: 'M/S Sydvind' },
+    gbg: { id: 'gbg', type: 'terminal', name: 'Terminal Göteborg' },
+    fdh: { id: 'fdh', type: 'terminal', name: 'Terminal Frederikshavn' },
+  };
+  const SHIP_IDS = ['nordvind', 'sydvind'];
+  const TERMINAL_IDS = ['gbg', 'fdh'];
+  const UNIT_IDS = [...SHIP_IDS, ...TERMINAL_IDS];
+
+  function departure(time, shipId, outbound) {
+    return {
+      id: `${shipId}-${pad(time.getMonth() + 1)}${pad(time.getDate())}-${clock(time).replace(':', '')}`,
+      time,
+      shipId,
+      from: outbound ? 'Göteborg' : 'Frederikshavn',
+      to: outbound ? 'Frederikshavn' : 'Göteborg',
+    };
+  }
+  const departureLabel = dep => `${dayTime(dep.time)} ${dep.from} → ${dep.to}`;
+
+  const TODAY = [
+    departure(at(12, 8, 8, 0), 'sydvind', true),
+    departure(at(12, 8, 9, 0), 'nordvind', false),
+    departure(at(12, 8, 14, 0), 'nordvind', true),
+    departure(at(12, 8, 15, 30), 'sydvind', false),
+  ];
+  const [SYDVIND_0800, NORDVIND_0900, NORDVIND_1400] = TODAY;
+
+  function departureFor(createdAt, shipId) {
+    const hour = [20, 14, 8].find(h => createdAt.getHours() >= h) ?? 8;
+    const time = new Date(createdAt.getFullYear(), createdAt.getMonth(), createdAt.getDate(), hour, 0);
+    return departure(time, shipId, hour !== 14);
+  }
+
+  /* ---------- Roles ---------- */
+
+  const ROLES = {
+    'personal-ombord': {
+      label: 'Personal ombord',
+      user: { name: 'Malin Lind', role: 'Personal', unitId: 'nordvind', email: 'malin.lind@servicelogg.example' },
+      intro: 'Malin Lind, servicevärd på M/S Nordvind.',
+      goal: 'Loggar ett problem, ser det i listan och rättar det under samma avgång.',
+      views: ['v-1', 'v-2', 'v-3', 'v-4'],
+      entry: 'v-1',
+      home: 'v-2',
+      flow: ['v-1', 'v-2', 'v-3', 'v-2', 'v-4', 'v-2'],
+      useCases: 'UC-1, UC-2',
+    },
+    'personal-hamn': {
+      label: 'Personal i hamn',
+      user: { name: 'Patrik Holm', role: 'Personal', unitId: 'gbg', email: 'patrik.holm@servicelogg.example' },
+      intro: 'Patrik Holm, terminalvärd i Terminal Göteborg.',
+      goal: 'Loggar ett problem i terminalen, ser det i listan och rättar det inom 8 timmar efter att det loggades.',
+      views: ['v-1', 'v-2', 'v-3', 'v-4'],
+      entry: 'v-1',
+      home: 'v-2',
+      flow: ['v-1', 'v-2', 'v-3', 'v-2', 'v-4', 'v-2'],
+      useCases: 'UC-1, UC-2',
+    },
+    'skiftledare-ombord': {
+      label: 'Skiftledare ombord',
+      user: { name: 'Henrik Berg', role: 'Skiftledare', unitId: 'nordvind', email: 'henrik.berg@servicelogg.example' },
+      intro: 'Henrik Berg, skiftledare på M/S Nordvind.',
+      goal: 'Läser överlämningen, stänger ett problem med notering, skriver överlämningsanteckningen och publicerar ett meddelande till passagerarna (önskvärt).',
+      views: ['v-1', 'v-2', 'v-3', 'v-4', 'v-5', 'v-6', 'v-9', 'v-10'],
+      entry: 'v-1',
+      home: 'v-2',
+      flow: ['v-1', 'v-2', 'v-4', 'v-5', 'v-2', 'v-6', 'v-2', 'v-9', 'v-10'],
+      useCases: 'UC-2, UC-3, UC-5',
+    },
+    ruttansvarig: {
+      label: 'Ruttansvarig',
+      user: { name: 'Eva Nyman', role: 'Ruttansvarig', unitId: null, email: 'eva.nyman@servicelogg.example' },
+      intro: 'Eva Nyman, ruttansvarig för Göteborg–Frederikshavn.',
+      goal: 'Ser topp fem återkommande problem per fartyg, söker i arkivet och ser alla enheter i läsläge.',
+      views: ['v-1', 'v-7', 'v-8', 'v-2'],
+      entry: 'v-1',
+      home: 'v-7',
+      flow: ['v-1', 'v-7', 'v-8', 'v-2'],
+      useCases: 'UC-4, UC-2',
+    },
+    passagerare: {
+      label: 'Passagerare',
+      user: null,
+      intro: 'Oinloggad besökare på rutten Göteborg–Frederikshavn.',
+      goal: 'Öppnar den publika avgångssidan och läser meddelandena för sin avgång (önskvärt).',
+      views: ['v-1', 'v-10'],
+      entry: 'v-10',
+      home: 'v-10',
+      flow: ['v-10'],
+      useCases: 'UC-6',
+    },
+  };
+
+  const LOGIN_HINT = 'Tryck på Logga in. E-posten är ifylld, och i prototypen behövs inget lösenord.';
+  const CATEGORY_HINT = 'De sex kategorierna är fasta (KF-14).';
+  const STAFF_HINTS = {
+    'v-1': LOGIN_HINT,
+    'v-2': 'Tryck på + Logga problem. Ett sparat problem syns direkt i listan och öppnas med ett tryck.',
+    'v-3': `Fyll i fälten och tryck på Spara problem. Spara tomt för att se valideringen. ${CATEGORY_HINT}`,
+    'v-4': 'Redigera syns bara på dina egna problem, tills avgången är avslutad och fartygets nästa avgång är aktiv (KF-11). Översikt leder tillbaka.',
+  };
+  const HINTS = {
+    'personal-ombord': STAFF_HINTS,
+    'personal-hamn': {
+      ...STAFF_HINTS,
+      'v-2': 'Överlämningen skrivs av skiftledaren i terminalen (KF-13, AK-2.2.3). Tryck på + Logga problem. Ett sparat problem syns direkt i listan.',
+      'v-4': 'Redigera syns bara på dina egna problem, i 8 timmar efter att de loggades (KF-11; i terminalen antagande). Översikt leder tillbaka.',
+    },
+    'skiftledare-ombord': {
+      'v-1': LOGIN_HINT,
+      'v-2': 'Öppna ett problem i listan, till exempel Butik däck 7. Hytt 7312 har följt med från en tidigare avgång och är markerad som öppen mer än ett skift (KF-11). Skriv ny öppnar överlämningen. Menyn når Meddelanden.',
+      'v-3': `Fyll i fälten och tryck på Spara problem. ${CATEGORY_HINT}`,
+      'v-4': 'Tryck på Stäng problem. Redigera och Tilldela finns också här.',
+      'v-5': 'Välj läge, skriv en stängningsnotering och tryck på Stäng problem. Båda lägena stänger problemet (antagande om svaret 30 nov 5).',
+      'v-6': 'Skriv en anteckning till nästa skift och tryck på Spara anteckning.',
+      'v-9': 'Skriv högst 200 tecken, tryck på Publicera och sedan på Visa publika sidan. Du kan ändra och dölja alla meddelanden på den pågående avgången.',
+      'v-10': 'Meddelandet syns här för passagerarna, utan inloggning. Flödet är klart.',
+    },
+    ruttansvarig: {
+      'v-1': LOGIN_HINT,
+      'v-7': 'Byt fartyg och tryck på Visa detaljer. Platsen jämförs normaliserat (KF-12). M/S Sydvind har bara två återkommande problem. Gå sedan till fliken Arkiv.',
+      'v-8': 'Sök till exempel på hytt 7312. Arkivet går inte att ändra. Gå sedan till fliken Öppna problem.',
+      'v-2': 'Växla mellan fartyg och terminaler. Terminalens överlämning skrivs av skiftledaren i terminalen (KF-13, AK-2.2.3). Inget går att ändra. Flödet är klart.',
+    },
+    passagerare: {
+      'v-1': 'Passagerare har inget konto. Länken längst ner leder tillbaka till avgångssidan.',
+      'v-10': 'Välj en avgång. 14:00 har meddelanden, 08:00 har inga.',
+    },
+  };
+
+  const VIEWS = {
+    'v-1': { id: 'V-1', name: 'Inloggning', layout: 'mobile', render: viewLogin },
+    'v-2': { id: 'V-2', name: 'Översikt för enheten', layout: ctx => (isRouteManager(ctx) ? 'desktop' : 'mobile'), render: viewOverview },
+    'v-3': { id: 'V-3', name: 'Logga problem', layout: 'mobile', render: viewLogProblem },
+    'v-4': { id: 'V-4', name: 'Problemdetalj och redigera', layout: 'mobile', render: viewProblem },
+    'v-5': { id: 'V-5', name: 'Stäng problem', layout: 'mobile', render: viewCloseProblem },
+    'v-6': { id: 'V-6', name: 'Skriv överlämningsanteckning', layout: 'mobile', render: viewHandover },
+    'v-7': { id: 'V-7', name: 'Topp fem återkommande per fartyg', layout: 'desktop', render: viewTopFive },
+    'v-8': { id: 'V-8', name: 'Arkiv och sök', layout: 'desktop', render: viewArchive },
+    'v-9': { id: 'V-9', name: 'Avgångsmeddelanden', layout: 'mobile', render: viewMessages },
+    'v-10': { id: 'V-10', name: 'Publik avgångssida', layout: 'mobile', render: viewPublicPage },
+  };
+
+  const PUBLIC_VIEWS = ['v-10'];
+
+  const DENIALS = {
+    ruttansvarig: { 'v-3': 'Ruttansvarig har bara läsbehörighet och kan inte logga problem (UC-1.F3).' },
+    personal: {
+      'v-5': 'Personal kan inte stänga problem. Det gör skiftledaren (UC-3.F2).',
+      'v-6': 'Bara skiftledaren skriver överlämningsanteckningen.',
+      'v-9': 'Bara skiftledaren ombord publicerar meddelanden till passagerarna (UC-5.F2).',
+    },
+  };
+
+  /* ---------- Seeded, fictional data ---------- */
+
+  function seedState() {
+    let lastId = 0;
+    const problems = [];
+    const add = (unitId, category, place, level, description, createdAt, createdBy, extra = {}) => {
+      const isShip = UNITS[unitId].type === 'ship';
+      problems.push({
+        id: String(++lastId),
+        unitId, category, place, level, description, createdAt, createdBy,
+        departure: isShip ? departureFor(createdAt, unitId) : null,
+        status: 'open',
+        assignee: null,
+        closedAt: null, closedBy: null, closingNote: null, resolvedDeparture: null,
+        ...extra,
+      });
+    };
+    const closed = (unitId, category, place, level, description, createdAt, createdBy, status, closedAt, closedBy, closingNote) =>
+      add(unitId, category, place, level, description, createdAt, createdBy, {
+        status, closedAt, closedBy, closingNote,
+        resolvedDeparture: UNITS[unitId].type === 'ship' ? departureFor(closedAt, unitId) : null,
+      });
+
+    const [CABIN, FOOD_SHOP, CLEANING, SIGNAGE, TECH, OTHER] = CATEGORIES;
+
+    // Open problems.
+    add('nordvind', CABIN, 'Hytt 7312', 'high', 'Dörren går inte att låsa', at(12, 7, 20, 5), 'Malin Lind', { assignee: 'Tekniker – Nils Dahl' });
+    add('nordvind', CLEANING, 'Toalett däck 8 akter', 'high', 'Läcker vatten under handfatet. Golvet är blött.', at(12, 8, 14, 20), 'Malin Lind', { departure: NORDVIND_1400 });
+    add('nordvind', TECH, 'Korridor däck 5', 'medium', 'Två taklampor är trasiga', at(12, 6, 8, 10), 'Sara Ek');
+    add('nordvind', SIGNAGE, 'Butik däck 7', 'medium', 'Skylten visar Öppet fast butiken är stängd', at(12, 8, 14, 35), 'Jonas Ström', { departure: NORDVIND_1400 });
+    add('nordvind', CABIN, 'Hytt 5104', 'low', 'Gardinskenan har lossnat', at(12, 8, 14, 41), 'Jonas Ström', { departure: NORDVIND_1400 });
+    add('nordvind', FOOD_SHOP, 'Restaurang däck 8', 'low', 'Passagerarklagomål: barnstol saknas', at(12, 8, 14, 50), 'Malin Lind', { departure: NORDVIND_1400 });
+    add('sydvind', CABIN, 'Hytt 4210', 'high', 'Ingen värme i hytten', at(12, 8, 8, 30), 'Ola Rask', { departure: SYDVIND_0800 });
+    add('sydvind', FOOD_SHOP, 'Bar däck 9', 'medium', 'Kylen i baren håller inte kylan', at(12, 8, 9, 15), 'Nora Vik', { departure: SYDVIND_0800 });
+    add('sydvind', SIGNAGE, 'Trappa däck 6', 'low', 'Skylten med däcksnummer har lossnat', at(12, 8, 10, 5), 'Ola Rask', { departure: SYDVIND_0800 });
+    add('gbg', SIGNAGE, 'Väntehall gate 2', 'high', 'Skylten pekar åt fel håll mot gate 1', at(12, 8, 6, 10), 'Patrik Holm');
+    add('gbg', CLEANING, 'Toalett väntehall', 'low', 'Tvålpumpen är tom', at(12, 8, 13, 30), 'Patrik Holm');
+    add('fdh', OTHER, 'Bagageinlämning', 'medium', 'Bandet stannar ibland', at(12, 8, 10, 20), 'Anders Kvist');
+
+    // Closed problems in the archive. Hytt 7312 is written in different ways on purpose (KF-12).
+    closed('nordvind', CABIN, 'Hytt 7312', 'medium', 'Kortläsaren blinkar rött', at(12, 5, 8, 25), 'Malin Lind', 'fixed', at(12, 5, 10, 40), 'Henrik Berg', 'Bytte batteri i kortläsaren');
+    closed('nordvind', CABIN, 'hytt 7312', 'high', 'Dörren går inte att låsa', at(12, 3, 20, 30), 'Jonas Ström', 'notFixable', at(12, 3, 22, 10), 'Sara Ek', 'Låset måste bytas av tekniker i land');
+    closed('nordvind', CABIN, 'Hytt 7312', 'medium', 'Låset hakar upp sig', at(12, 1, 14, 40), 'Malin Lind', 'fixed', at(12, 1, 16, 30), 'Henrik Berg', 'Smorde och justerade låset');
+    closed('nordvind', CABIN, 'Hytt 7312', 'medium', 'Dörrstängaren slår igen hårt', at(11, 26, 8, 30), 'Malin Lind', 'fixed', at(11, 26, 9, 15), 'Sara Ek', 'Justerade dörrstängaren');
+    closed('nordvind', CABIN, 'Hytt 7312 ', 'low', 'Kortet fungerar bara ibland', at(11, 22, 20, 15), 'Jonas Ström', 'fixed', at(11, 22, 21, 15), 'Sara Ek', 'Programmerade om kortet åt gästen');
+    closed('nordvind', CABIN, 'HYTT 7312', 'high', 'Dörren går inte att låsa', at(11, 20, 8, 30), 'Jonas Ström', 'notFixable', at(11, 20, 10, 5), 'Sara Ek', 'Låset behöver bytas, beställt via teknik i land');
+    closed('nordvind', CABIN, 'Hytt 7312', 'low', 'Dörrhandtaget sitter löst', at(11, 15, 20, 40), 'Malin Lind', 'fixed', at(11, 15, 21, 30), 'Henrik Berg', 'Drog åt handtaget');
+    closed('nordvind', CABIN, 'Hytt 7312', 'medium', 'Låset hakar upp sig', at(11, 11, 14, 25), 'Jonas Ström', 'fixed', at(11, 11, 16, 0), 'Sara Ek', 'Smorde låset');
+    closed('nordvind', CABIN, 'Hytt 7312', 'medium', 'Dörren går inte att låsa', at(9, 30, 20, 10), 'Malin Lind', 'notFixable', at(9, 30, 21, 45), 'Sara Ek', 'Beställde ett nytt lås från land');
+    closed('nordvind', CABIN, 'Hytt 7312', 'low', 'Kortläsaren reagerar inte', at(6, 19, 8, 40), 'Malin Lind', 'fixed', at(6, 19, 9, 30), 'Henrik Berg', 'Bytte batteri i kortläsaren');
+    closed('nordvind', CABIN, 'Hytt 7312', 'medium', 'Dörren går trögt', at(3, 14, 16, 20), 'Jonas Ström', 'fixed', at(3, 14, 18, 5), 'Sara Ek', 'Justerade dörrstängaren');
+    closed('nordvind', CABIN, 'Hytt 7312', 'medium', 'Låset hakar upp sig', at(2, 2, 14, 30), 'Malin Lind', 'fixed', at(2, 2, 15, 50), 'Henrik Berg', 'Smorde låset');
+    closed('nordvind', CABIN, 'Hytt 7312', 'medium', 'Låset hakar upp sig', at(10, 20, 20, 15, 2025), 'Jonas Ström', 'fixed', at(10, 20, 21, 40, 2025), 'Sara Ek', 'Smorde låset');
+    closed('nordvind', SIGNAGE, 'Butik däck 7', 'medium', 'Skylten visar Öppet fast butiken är stängd', at(12, 6, 14, 30), 'Jonas Ström', 'fixed', at(12, 6, 15, 0), 'Henrik Berg', 'Ändrade skylten till Stängt');
+    closed('nordvind', SIGNAGE, 'Butik däck 7', 'low', 'Skylten visar fel öppettider', at(12, 2, 8, 50), 'Malin Lind', 'fixed', at(12, 2, 9, 40), 'Sara Ek', 'Satte upp rätt öppettider');
+    closed('nordvind', SIGNAGE, 'Butik däck 7', 'medium', 'Skylten visar Öppet fast butiken är stängd', at(11, 27, 20, 20), 'Jonas Ström', 'fixed', at(11, 27, 20, 45), 'Henrik Berg', 'Bytte skylten till Stängt');
+    closed('nordvind', SIGNAGE, 'Butik däck 7', 'medium', 'Skylten lyser inte', at(11, 21, 14, 10), 'Malin Lind', 'notFixable', at(11, 21, 16, 20), 'Sara Ek', 'Skylten måste bytas i land');
+    closed('nordvind', SIGNAGE, 'butik däck 7', 'low', 'Skylten visar Öppet fast butiken är stängd', at(11, 14, 8, 35), 'Jonas Ström', 'fixed', at(11, 14, 9, 0), 'Henrik Berg', 'Ändrade skylten');
+    closed('nordvind', CLEANING, 'Toalett däck 8 akter', 'high', 'Toaletten är stopp', at(12, 4, 20, 40), 'Malin Lind', 'fixed', at(12, 4, 21, 30), 'Henrik Berg', 'Rensade avloppet');
+    closed('nordvind', CLEANING, 'Toalett däck 8 akter', 'medium', 'Handfatet läcker', at(11, 26, 14, 15), 'Jonas Ström', 'fixed', at(11, 26, 15, 5), 'Sara Ek', 'Drog åt kopplingen under handfatet');
+    closed('nordvind', CLEANING, 'Toalett däck 8 akter', 'medium', 'Spolningen fungerar inte', at(11, 17, 8, 20), 'Malin Lind', 'notFixable', at(11, 17, 10, 10), 'Henrik Berg', 'Spolmekanismen måste bytas, beställd från land');
+    closed('nordvind', TECH, 'Trappa däck 6', 'low', 'Lampan i trappan blinkar', at(12, 4, 8, 45), 'Jonas Ström', 'fixed', at(12, 4, 9, 30), 'Henrik Berg', 'Bytte lysrör');
+    closed('nordvind', TECH, 'Trappa däck 6', 'medium', 'Två lampor i trappan är släckta', at(11, 25, 20, 5), 'Malin Lind', 'fixed', at(11, 25, 21, 0), 'Sara Ek', 'Bytte lamporna');
+    closed('nordvind', TECH, 'Trappa däck 6', 'low', 'Lampan i trappan blinkar', at(11, 13, 14, 50), 'Jonas Ström', 'notFixable', at(11, 13, 16, 40), 'Henrik Berg', 'Felet sitter i elcentralen, tekniker i land');
+    closed('nordvind', CABIN, 'Hytt 5104', 'low', 'Gardinen går inte att dra för', at(11, 30, 20, 25), 'Malin Lind', 'fixed', at(11, 30, 21, 10), 'Sara Ek', 'Satte tillbaka gardinen på skenan');
+    closed('nordvind', FOOD_SHOP, 'Café däck 7', 'low', 'Passagerarklagomål: slut på glutenfritt bröd', at(12, 2, 14, 30), 'Malin Lind', 'fixed', at(12, 2, 15, 0), 'Sara Ek', 'Beställde mer till nästa avgång');
+    closed('sydvind', CABIN, 'Hytt 3301', 'medium', 'Garderobsdörren har lossnat', at(12, 6, 8, 40), 'Ola Rask', 'fixed', at(12, 6, 10, 0), 'Karin Sjö', 'Skruvade fast dörren');
+    closed('sydvind', CABIN, 'Hytt 3120', 'low', 'Läslampan fungerar inte', at(11, 29, 20, 10), 'Nora Vik', 'fixed', at(11, 29, 21, 0), 'Karin Sjö', 'Bytte glödlampan');
+    closed('gbg', TECH, 'Incheckning disk 3', 'medium', 'Lampan över disken är trasig', at(12, 3, 9, 10), 'Patrik Holm', 'fixed', at(12, 3, 13, 0), 'Lena Dahl', 'Bytte lampan');
+    closed('gbg', CLEANING, 'Toalett väntehall', 'low', 'Slut på papper', at(11, 30, 10, 0), 'Patrik Holm', 'fixed', at(11, 30, 11, 0), 'Lena Dahl', 'Fyllde på papper');
+    closed('fdh', OTHER, 'Bagageinlämning', 'medium', 'Bandet stannar ibland', at(11, 22, 7, 40), 'Anders Kvist', 'fixed', at(11, 22, 9, 0), 'Lise Dam', 'Startade om bandet');
+    // M/S Sydvind gets only two recurring combinations, so V-7 shows fewer than five (UC-4.A2).
+    closed('sydvind', FOOD_SHOP, 'Bar däck 9', 'medium', 'Kylen i baren går varm', at(12, 1, 14, 30), 'Nora Vik', 'fixed', at(12, 1, 15, 20), 'Karin Sjö', 'Rensade kylens luftintag');
+    closed('sydvind', FOOD_SHOP, 'Bar däck 9', 'low', 'Kylen i baren låter mycket', at(11, 19, 20, 15), 'Ola Rask', 'fixed', at(11, 19, 21, 0), 'Karin Sjö', 'Justerade kylens fötter');
+    closed('sydvind', CABIN, 'Hytt 4210', 'medium', 'Elementet blir inte varmt', at(11, 27, 8, 35), 'Ola Rask', 'fixed', at(11, 27, 9, 40), 'Karin Sjö', 'Luftade elementet');
+
+    const notes = [
+      { unitId: 'nordvind', by: 'Sara Ek', at: at(12, 8, 13, 40), text: 'Hytt 7312 går inte att låsa, tekniker väntas i Frederikshavn. Två taklampor i korridor däck 5 är trasiga.' },
+      { unitId: 'sydvind', by: 'Karin Sjö', at: at(12, 8, 7, 50), text: 'Lugn avgång. Kylen i baren har krånglat förut, håll koll på den.' },
+      { unitId: 'gbg', by: 'Lena Dahl', at: at(12, 8, 6, 0), text: 'Extra personal vid incheckningen efter 15:00. Skylten vid gate 2 har krånglat förut.' },
+      { unitId: 'fdh', by: 'Lise Dam', at: at(12, 8, 6, 0), text: 'Inga större fel. Kontrollera bagagebandet vid ankomsten.' },
+    ];
+
+    const messages = [
+      { id: 'm1', departureId: NORDVIND_1400.id, by: 'Henrik Berg', publishedAt: at(12, 8, 14, 5), editedAt: null, hidden: false, text: 'Butiken på däck 7 öppnar 15 minuter senare än vanligt.' },
+      { id: 'm2', departureId: NORDVIND_0900.id, by: 'Sara Ek', publishedAt: at(12, 8, 9, 20), editedAt: null, hidden: false, text: 'Kaffeautomaten på däck 7 fungerar inte. Caféet bredvid har öppet som vanligt.' },
+    ];
+
+    return { now: at(12, 8, 14, 52), problems, notes, messages, nextProblemId: lastId + 1, nextMessageId: 3 };
+  }
+
+  const freshUi = () => ({
+    flash: null, highlightId: null, archive: null, archiveLimit: ARCHIVE_PAGE, topOpen: {}, topAll: {},
+    flowStep: { roleKey: null, index: -1 },
+  });
+  const TRANSIENT_UI = ['form', 'errors', 'similarId', 'assignOpen', 'editingMessageId', 'loginError', 'loginAttempts'];
+
+  let state = seedState();
+  let ui = freshUi();
+
+  /* ---------- Domain rules ---------- */
+
+  function tick() {
+    state.now = new Date(state.now.getTime() + MINUTE);
+    return state.now;
+  }
+
+  // As in the technical plan (#9): the first departure that has not arrived, so time in port belongs to the next one.
+  function currentDeparture(shipId) {
+    const own = TODAY.filter(d => d.shipId === shipId);
+    return own.find(d => state.now < d.time.getTime() + CROSSING) ?? own.at(-1) ?? null;
+  }
+
+  const byLevelThenAge = (a, b) => LEVEL_RANK[a.level] - LEVEL_RANK[b.level] || a.createdAt - b.createdAt;
+  const openProblems = unitId => state.problems.filter(p => p.unitId === unitId && p.status === 'open').sort(byLevelThenAge);
+  const latestNote = unitId => state.notes.filter(n => n.unitId === unitId).sort((a, b) => b.at - a.at)[0] ?? null;
+  const findProblem = id => state.problems.find(p => p.id === id) ?? null;
+
+  function isWithinCreatorShift(problem) {
+    if (UNITS[problem.unitId].type === 'ship') {
+      return problem.departure?.id === currentDeparture(problem.unitId)?.id;
+    }
+    return state.now - problem.createdAt < TERMINAL_SHIFT;
+  }
+
+  const isOverdueHigh = p => p.status === 'open' && p.level === 'high' && !isWithinCreatorShift(p);
+
+  function editRight(user, problem) {
+    if (problem.status !== 'open' || problem.unitId !== user.unitId) return 'none';
+    if (user.role === 'Skiftledare') return 'lead';
+    if (problem.createdBy !== user.name) return 'colleague';
+    return isWithinCreatorShift(problem) ? 'own' : 'shiftOver';
+  }
+  const canEdit = (user, problem) => ['lead', 'own'].includes(editRight(user, problem));
+
+  const findSimilarOpen = (unitId, category, place) => state.problems.find(p =>
+    p.unitId === unitId && p.status === 'open' && p.category === category && normalizePlace(p.place) === normalizePlace(place));
+
+  function topFive(shipId) {
+    const since = state.now - RECURRING_WINDOW;
+    const groups = new Map();
+    for (const p of state.problems) {
+      if (p.unitId !== shipId || p.createdAt < since) continue;
+      const key = `${p.category}|${normalizePlace(p.place)}`;
+      if (!groups.has(key)) groups.set(key, { key, category: p.category, items: [] });
+      groups.get(key).items.push(p);
+    }
+    return [...groups.values()]
+      .filter(group => group.items.length >= 2)
+      .map(group => {
+        const items = [...group.items].sort((a, b) => b.createdAt - a.createdAt);
+        return {
+          key: `${shipId}|${group.key}`,
+          category: group.category,
+          place: items[0].place.trim(),
+          items,
+          count: items.length,
+          last: items[0].createdAt,
+          openNow: items.filter(p => p.status === 'open').length,
+        };
+      })
+      .sort((a, b) => b.count - a.count || b.last - a.last)
+      .slice(0, 5);
+  }
+
+  function searchArchive({ q, unit, category, status, period }) {
+    const text = q.trim().toLocaleLowerCase('sv');
+    const since = period === 'all' ? -Infinity : state.now - Number(period) * DAY;
+    return state.problems
+      .filter(p => p.status !== 'open' && p.closedAt >= since)
+      .filter(p => (!unit || p.unitId === unit) && (!category || p.category === category) && (!status || p.status === status))
+      .filter(p => !text || [p.place, p.description, p.closingNote].some(field => field.toLocaleLowerCase('sv').includes(text)))
+      .sort((a, b) => b.closedAt - a.closedAt);
+  }
+
+  function readProblemForm(form) {
+    const data = new FormData(form);
+    return {
+      category: data.get('category') ?? '',
+      place: (data.get('place') ?? '').trim(),
+      level: data.get('level') ?? '',
+      description: (data.get('description') ?? '').trim(),
+    };
+  }
+
+  function validateProblem(values) {
+    const errors = {};
+    if (!CATEGORIES.includes(values.category)) errors.category = 'Välj kategori.';
+    if (!values.place) errors.place = 'Fyll i plats.';
+    if (!LEVEL_LABEL[values.level]) errors.level = 'Välj svårighetsgrad.';
+    if (!values.description) errors.description = 'Skriv en kort beskrivning.';
+    return errors;
+  }
+
+  function createProblem(user, values) {
+    const unit = UNITS[user.unitId];
+    const problem = {
+      id: String(state.nextProblemId++),
+      unitId: unit.id,
+      ...values,
+      createdAt: tick(),
+      createdBy: user.name,
+      departure: unit.type === 'ship' ? currentDeparture(unit.id) : null,
+      status: 'open',
+      assignee: null,
+      closedAt: null, closedBy: null, closingNote: null, resolvedDeparture: null,
+    };
+    state.problems.push(problem);
+    return problem;
+  }
+
+  /* ---------- Shared markup ---------- */
+
+  const levelBadge = level => `<span class="lvl lvl-${level}">${LEVEL_LABEL[level].toUpperCase()}</span>`;
+  const bang = (symbol = '!') => `<span class="bang" aria-hidden="true">${symbol}</span>`;
+  const overdueFlag = () => `<span class="flag">${bang()}Öppen mer än ett skift</span>`;
+
+  function flashHtml() {
+    if (!ui.flash) return '';
+    return `<p class="flash flash-${ui.flash.kind}" role="status">${esc(ui.flash.text)}</p>`;
+  }
+
+  function fieldError(name, message) {
+    return message ? `<p class="field-error" id="err-${name}">${bang()}${esc(message)}</p>` : '';
+  }
+
+  const invalidAttrs = (name, message, describedBy = '') => {
+    const ids = [describedBy, message ? `err-${name}` : ''].filter(Boolean).join(' ');
+    return `${message ? ' aria-invalid="true"' : ''}${ids ? ` aria-describedby="${ids}"` : ''}`;
+  };
+
+  function errorSummary(errors) {
+    if (!errors || !Object.keys(errors).length) return '';
+    return `<div class="error-box" role="alert">${bang()}<p><strong>Fyll i de markerade fälten.</strong></p></div>`;
+  }
+
+  function mobileTop(ctx) {
+    const { user } = ctx;
+    const isShipLead = user.role === 'Skiftledare' && UNITS[user.unitId].type === 'ship';
+    return `
+      <header class="appbar">
+        <button type="button" class="icon-btn" data-action="toggle-menu" aria-expanded="false" aria-controls="menu">
+          <span class="burger" aria-hidden="true"></span><span class="sr-only">Meny</span>
+        </button>
+        <span class="app-name">Servicelogg</span>
+        <span class="avatar" role="img" aria-label="Inloggad som ${esc(user.name)}">${esc(initials(user.name))}</span>
+      </header>
+      <nav id="menu" class="menu" aria-label="Meny" hidden>
+        <ul>
+          <li><a href="${ctx.link('v-2')}">Översikt</a></li>
+          <li><a href="${ctx.link('v-3')}">Logga problem</a></li>
+          ${isShipLead ? `<li><a href="${ctx.link('v-9')}">Meddelanden till passagerare</a></li>` : ''}
+          <li><button type="button" data-action="logout">Logga ut</button></li>
+        </ul>
+      </nav>`;
+  }
+
+  function unitHeader(ctx) {
+    const { user } = ctx;
+    const unit = UNITS[user.unitId];
+    const dep = unit.type === 'ship' ? currentDeparture(unit.id) : null;
+    const when = dep ? `Avgång ${departureLabel(dep)}` : `I dag ${dayLabel(state.now)}`;
+    return `
+      <section class="unit-head">
+        <h1>${esc(unit.name)}</h1>
+        <p>${esc(when)}</p>
+        <p class="meta">${esc(user.name)} · ${esc(user.role)}</p>
+      </section>`;
+  }
+
+  const subbar = (backHref, backLabel, title) => `
+    <header class="subbar">
+      <a href="${backHref}">${backLabel}</a>
+      <h1>${title}</h1>
+      <span></span>
+    </header>`;
+
+  function deskTop(ctx, current, bannerText) {
+    const tab = (viewKey, label) =>
+      `<a href="${ctx.link(viewKey)}"${viewKey === current ? ' aria-current="page"' : ''}>${label}</a>`;
+    return `
+      <header class="deskbar">
+        <span class="app-name">Servicelogg</span>
+        <nav class="tabs" aria-label="Huvudmeny">
+          ${tab('v-2', 'Öppna problem')}${tab('v-7', 'Topp fem')}${tab('v-8', 'Arkiv')}
+        </nav>
+        <span class="who">${esc(ctx.user.name)} · ${esc(ctx.user.role)}</span>
+        <button type="button" class="link-btn" data-action="logout">Logga ut</button>
+      </header>
+      <p class="readonly">${bannerText}</p>`;
+  }
+
+  const READ_ONLY_BANNER = 'Läsläge: du ser hela rutten Göteborg–Frederikshavn men kan inte logga, ändra eller stänga problem.';
+
+  function handoverCard(note, writeHref) {
+    return `
+      <section class="card" aria-labelledby="handover-h">
+        <div class="row-between">
+          <h2 id="handover-h" class="h-small">Överlämning från förra skiftet</h2>
+          ${writeHref ? `<a href="${writeHref}">Skriv ny</a>` : ''}
+        </div>
+        ${note
+          ? `<p class="note-text">${esc(note.text)}</p><p class="meta">${esc(note.by)}, skiftledare · ${dayTime(note.at)}</p>`
+          : '<p class="muted">Ingen anteckning ännu.</p>'}
+      </section>`;
+  }
+
+  function problemCard(ctx, p) {
+    const overdue = isOverdueHigh(p);
+    const isHighlighted = ui.highlightId === p.id;
+    const isNew = isHighlighted && ui.highlightIsNew;
+    return `
+      <li>
+        <a class="pcard${overdue ? ' flagged' : ''}${isHighlighted ? ' is-new' : ''}" id="p-${p.id}" href="${ctx.link('v-4', p.id)}">
+          <span class="top">${levelBadge(p.level)}<span class="place">${esc(p.place)}</span>${isNew ? '<span class="new-tag">Nytt</span>' : ''}</span>
+          ${overdue ? overdueFlag() : ''}
+          <span>${esc(p.description)}</span>
+          <span class="meta">${esc(p.category)} · ${dayTime(p.createdAt)} · ${esc(p.createdBy)}</span>
+          ${p.assignee ? `<span class="meta">Ansvarig: ${esc(p.assignee)}</span>` : ''}
+        </a>
+      </li>`;
+  }
+
+  function problemFields(values, errors) {
+    const v = values;
+    const e = errors ?? {};
+    return `
+      <div class="field${e.category ? ' invalid' : ''}">
+        <label for="f-category">Kategori *</label>
+        <select id="f-category" name="category"${invalidAttrs('category', e.category, 'safety-note')}>
+          <option value="">Välj kategori</option>
+          ${CATEGORIES.map(c => `<option${v.category === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}
+        </select>
+        ${fieldError('category', e.category)}
+        <div class="notice" id="safety-note">${bang()}<p><strong>Säkerhetsärende? Logga det inte här.</strong> Rapportera det i den ordinarie säkerhetsrapporteringen.</p></div>
+      </div>
+      <div class="field${e.place ? ' invalid' : ''}">
+        <label for="f-place">Plats *</label>
+        <input id="f-place" name="place" type="text" autocomplete="off" value="${esc(v.place ?? '')}"${invalidAttrs('place', e.place, 'hint-place')}>
+        <p class="hint-text" id="hint-place">T.ex. däck 7, hytt 7312 eller bildäck</p>
+        ${fieldError('place', e.place)}
+      </div>
+      <fieldset class="field${e.level ? ' invalid' : ''}"${e.level ? ' aria-describedby="err-level"' : ''}>
+        <legend>Svårighetsgrad *</legend>
+        <div class="segmented">
+          ${LEVELS.map(l => `<label><input type="radio" name="level" value="${l.key}"${v.level === l.key ? ' checked' : ''}${e.level ? ' aria-invalid="true"' : ''}><span>${l.label}</span></label>`).join('')}
+        </div>
+        ${fieldError('level', e.level)}
+      </fieldset>
+      <div class="field${e.description ? ' invalid' : ''}">
+        <label for="f-description">Beskrivning *</label>
+        <textarea id="f-description" name="description" rows="4"${invalidAttrs('description', e.description, 'hint-description')}>${esc(v.description ?? '')}</textarea>
+        <p class="hint-text" id="hint-description">Skriv inte passagerarens namn eller andra personuppgifter i beskrivningen.</p>
+        ${fieldError('description', e.description)}
+      </div>`;
+  }
+
+  function messageText(text) {
+    return `<p class="msg-text">${esc(text)}</p>`;
+  }
+
+  /* ---------- V-1 Inloggning ---------- */
+
+  function viewLogin(ctx) {
+    const email = ui.form?.email ?? ctx.user?.email ?? '';
+    const errorBox = {
+      invalid: '<p><strong>Fel e-post eller lösenord.</strong><br>Kontrollera uppgifterna och försök igen.</p>',
+      locked: '<p><strong>För många inloggningsförsök.</strong><br>Vänta en stund och försök sedan igen.</p>',
+    }[ui.loginError];
+    return `
+      <div class="content stack">
+        ${flashHtml()}
+        <div>
+          <p class="app-name">Servicelogg</p>
+          <p class="muted">Logg för serviceproblem per avgång</p>
+        </div>
+        <h1 class="h-large">Logga in</h1>
+        ${errorBox ? `<div class="error-box" role="alert">${bang()}${errorBox}</div>` : ''}
+        <form data-form="login" class="stack" novalidate>
+          <div class="field">
+            <label for="f-email">E-post</label>
+            <input id="f-email" name="email" type="email" inputmode="email" autocomplete="off" value="${esc(email)}">
+          </div>
+          <div class="field">
+            <label for="f-password">Lösenord</label>
+            <input id="f-password" name="password" type="password" autocomplete="off" placeholder="••••••••••">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Logga in</button>
+        </form>
+        <p class="meta">Inget konto? Kontot läggs upp åt dig.<br>Det går inte att registrera sig här.</p>
+        <hr>
+        <p>Är du passagerare?</p>
+        <p><a href="#/passagerare/v-10">Se meddelanden för din avgång</a></p>
+      </div>`;
+  }
+
+  /* ---------- V-2 Översikt för enheten ---------- */
+
+  const isRouteManager = ctx => ctx.user?.role === 'Ruttansvarig';
+
+  function viewOverview(ctx) {
+    if (isRouteManager(ctx)) return viewReadOnlyOverview(ctx);
+    const { user } = ctx;
+    const isLead = user.role === 'Skiftledare';
+    const problems = openProblems(user.unitId);
+    return `
+      ${mobileTop(ctx)}
+      ${unitHeader(ctx)}
+      <div class="content stack">
+        ${flashHtml()}
+        ${handoverCard(latestNote(user.unitId), isLead ? ctx.link('v-6') : null)}
+        <a class="btn btn-primary btn-block" href="${ctx.link('v-3')}">+ Logga problem</a>
+        <div class="row-between">
+          <h2 class="h-medium">Öppna problem (${problems.length})</h2>
+          <span class="meta">Hög först</span>
+        </div>
+        ${problems.length
+          ? `<ul class="plist">${problems.map(p => problemCard(ctx, p)).join('')}</ul>`
+          : '<p class="empty">Inga öppna problem på enheten.</p>'}
+      </div>`;
+  }
+
+  /* ---------- V-3 Logga problem ---------- */
+
+  function viewLogProblem(ctx) {
+    const unit = UNITS[ctx.user.unitId];
+    const dep = unit.type === 'ship' ? currentDeparture(unit.id) : null;
+    const where = dep
+      ? `${esc(unit.name)}, avgång ${dayTime(dep.time)}<br>${dep.from} → ${dep.to}`
+      : `${esc(unit.name)}, ${dayLabel(state.now)}`;
+    const similar = ui.similarId ? findProblem(ui.similarId) : null;
+    return `
+      ${subbar(ctx.link('v-2'), 'Avbryt', 'Logga problem')}
+      <div class="content">
+        <form data-form="log-problem" class="stack" novalidate>
+          <p class="meta">Loggas på: ${where}</p>
+          ${errorSummary(ui.errors)}
+          ${problemFields(ui.form ?? {}, ui.errors)}
+          ${similar ? similarWarning(similar) : '<button type="submit" class="btn btn-primary btn-block">Spara problem</button>'}
+          <p class="meta">Fält med * måste fyllas i.</p>
+        </form>
+      </div>`;
+  }
+
+  function similarWarning(p) {
+    return `
+      <div class="optional" id="similar-warning" role="alert" tabindex="-1">
+        <p class="optional-tag">Önskvärt</p>
+        <p class="flag">${bang()}Liknande öppet problem finns</p>
+        <p>${esc(p.category)} · ${esc(p.place)}</p>
+        <p>${esc(p.description)}</p>
+        <p class="meta">Loggat ${dayTime(p.createdAt)} av ${esc(p.createdBy)}</p>
+        <p>Vill du ändå spara ett nytt problem?</p>
+        <div class="btn-row">
+          <button type="button" class="btn" data-action="cancel-similar">Avbryt</button>
+          <button type="submit" class="btn btn-primary" name="confirm" value="yes">Spara ändå</button>
+        </div>
+      </div>`;
+  }
+
+  /* ---------- V-4 Problemdetalj och redigera ---------- */
+
+  function problemNotFound(ctx) {
+    return `
+      ${subbar(ctx.link('v-2'), '‹ Översikt', 'Problem')}
+      <div class="content stack">
+        <div class="error-box" role="alert">${bang()}<p><strong>Problemet hittades inte.</strong><br>Det finns inte bland de öppna problemen på din enhet.</p></div>
+        <a class="btn btn-block" href="${ctx.link('v-2')}">Till översikten</a>
+      </div>`;
+  }
+
+  // Personal and Skiftledare see only the open problems on their own unit. Anything else is "not found" (404).
+  const ownUnitProblem = ctx => {
+    const p = findProblem(ctx.param);
+    return p && p.unitId === ctx.user.unitId && p.status === 'open' ? p : null;
+  };
+
+  function viewProblem(ctx) {
+    const p = ownUnitProblem(ctx);
+    if (!p) return problemNotFound(ctx);
+    if (ctx.sub === 'redigera') {
+      if (canEdit(ctx.user, p)) return viewEditProblem(ctx, p);
+      ui.flash = { kind: 'info', text: 'Du kan inte ändra det här problemet.' };
+    }
+    return viewProblemDetail(ctx, p);
+  }
+
+  function viewProblemDetail(ctx, p) {
+    const unit = UNITS[p.unitId];
+    const isLead = ctx.user.role === 'Skiftledare';
+    const fact = (term, value) => `<div><dt>${term}</dt><dd>${value}</dd></div>`;
+    return `
+      ${subbar(ctx.link('v-2'), '‹ Översikt', 'Problem')}
+      <div class="content stack">
+        ${flashHtml()}
+        <div class="detail-head">
+          <p>${levelBadge(p.level)}</p>
+          <h2 class="h-large">${esc(p.place)}</h2>
+          <p class="muted">${esc(p.category)}</p>
+          ${isOverdueHigh(p) ? overdueFlag() : ''}
+        </div>
+        <dl class="facts">
+          ${fact('Beskrivning', `<span class="note-text">${esc(p.description)}</span>`)}
+          ${fact('Läge', STATUS_LABEL[p.status])}
+          ${fact('Loggad', `${dayTime(p.createdAt)} av ${esc(p.createdBy)}`)}
+          ${unit.type === 'ship'
+            ? fact('Rapporterad på avgång', esc(departureLabel(p.departure))) + fact('Fartyg', esc(unit.name))
+            : fact('Terminal', esc(unit.name))}
+        </dl>
+        ${assignSection(p, isLead)}
+        ${problemActions(ctx, p, isLead)}
+      </div>`;
+  }
+
+  function assignSection(p, isLead) {
+    const errors = ui.errors ?? {};
+    const form = `
+      <form data-form="assign" data-id="${p.id}" class="stack" novalidate>
+        <div class="field${errors.assignee ? ' invalid' : ''}">
+          <label for="f-assignee">Tilldela till</label>
+          <input id="f-assignee" name="assignee" type="text" autocomplete="off" maxlength="${ASSIGNEE_MAX}" value="${esc(p.assignee ?? '')}" placeholder="t.ex. Tekniker – Nils Dahl"${invalidAttrs('assignee', errors.assignee, 'hint-assignee')}>
+          <p class="hint-text" id="hint-assignee">Skriv vem som är ansvarig i fritext, högst ${ASSIGNEE_MAX} tecken.</p>
+          ${fieldError('assignee', errors.assignee)}
+        </div>
+        <div class="btn-row">
+          <button type="submit" class="btn btn-primary btn-small">Spara</button>
+          <button type="button" class="btn btn-small" data-action="assign-cancel">Avbryt</button>
+        </div>
+      </form>`;
+    return `
+      <section class="optional" aria-labelledby="assign-h">
+        <p class="optional-tag">Önskvärt</p>
+        <div class="row-between">
+          <div>
+            <h3 id="assign-h" class="label">Ansvarig</h3>
+            <p>${p.assignee ? esc(p.assignee) : 'Ingen tilldelad'}</p>
+          </div>
+          ${isLead && !ui.assignOpen ? '<button type="button" class="btn btn-small" data-action="assign-open">Tilldela</button>' : ''}
+        </div>
+        ${isLead && ui.assignOpen ? form : ''}
+      </section>`;
+  }
+
+  function problemActions(ctx, p, isLead) {
+    const right = editRight(ctx.user, p);
+    const isShip = UNITS[p.unitId].type === 'ship';
+    const text = {
+      own: isShip ? 'Du kan rätta problemet under den här avgången.' : 'Du kan rätta problemet i 8 timmar efter att det loggades.',
+      shiftOver: 'Skiftet är slut. Bara skiftledaren kan ändra nu.',
+      colleague: 'Du kan bara rätta dina egna problem. Skiftledaren kan ändra alla öppna problem.',
+      lead: 'Som skiftledare kan du ändra och stänga alla öppna problem på enheten.',
+    }[right];
+    const mayEdit = right === 'own' || right === 'lead';
+    return `
+      <section class="stack" aria-label="Åtgärder">
+        ${mayEdit ? `<p class="meta">${text}</p>` : `<p class="notice">${bang()}<span>${text}</span></p>`}
+        ${mayEdit ? `<a class="btn btn-block" href="${ctx.link('v-4', p.id, 'redigera')}">Redigera</a>` : ''}
+        ${isLead ? `<a class="btn btn-primary btn-block" href="${ctx.link('v-5', p.id)}">Stäng problem</a>` : ''}
+      </section>`;
+  }
+
+  function viewEditProblem(ctx, p) {
+    const unit = UNITS[p.unitId];
+    const values = ui.form ?? { category: p.category, place: p.place, level: p.level, description: p.description };
+    const where = unit.type === 'ship' ? `${esc(unit.name)}, avgång ${dayTime(p.departure.time)}` : esc(unit.name);
+    return `
+      ${subbar(ctx.link('v-4', p.id), 'Avbryt', 'Redigera problem')}
+      <div class="content">
+        <form data-form="edit-problem" data-id="${p.id}" class="stack" novalidate>
+          <p class="meta">${where}</p>
+          ${errorSummary(ui.errors)}
+          ${problemFields(values, ui.errors)}
+          <button type="submit" class="btn btn-primary btn-block">Spara ändringar</button>
+          <p class="meta">Läget ändras inte här. Skiftledaren stänger problemet i Stäng problem.</p>
+        </form>
+      </div>`;
+  }
+
+  /* ---------- V-5 Stäng problem ---------- */
+
+  function viewCloseProblem(ctx) {
+    const p = ownUnitProblem(ctx);
+    if (!p) return problemNotFound(ctx);
+    const values = ui.form ?? { status: 'fixed', note: '' };
+    const errors = ui.errors ?? {};
+    const choice = (value, title, help) => `
+      <label class="choice">
+        <input type="radio" name="status" value="${value}"${values.status === value ? ' checked' : ''}>
+        <span><strong>${title}</strong><span class="meta block">${help}</span></span>
+      </label>`;
+    return `
+      ${subbar(ctx.link('v-4', p.id), 'Avbryt', 'Stäng problem')}
+      <div class="content stack">
+        <div class="card">
+          <p>${levelBadge(p.level)} <strong>${esc(p.place)}</strong></p>
+          <p>${esc(p.description)}</p>
+          <p class="meta">${esc(p.category)} · ${dayTime(p.createdAt)} · ${esc(p.createdBy)}</p>
+        </div>
+        <form data-form="close-problem" data-id="${p.id}" class="stack" novalidate>
+          ${errorSummary(errors)}
+          <fieldset class="field">
+            <legend>Nytt läge *</legend>
+            <div class="choices">
+              ${choice('fixed', 'Åtgärdad', 'Felet är åtgärdat.')}
+              ${choice('notFixable', 'Kan inte åtgärdas ombord', 'Felet måste åtgärdas i land. Problemet stängs här.')}
+            </div>
+          </fieldset>
+          <div class="field${errors.note ? ' invalid' : ''}">
+            <label for="f-note">Stängningsnotering *</label>
+            <textarea id="f-note" name="note" rows="4"${invalidAttrs('note', errors.note, 'hint-note')}>${esc(values.note)}</textarea>
+            <p class="hint-text" id="hint-note">Skriv kort vad som gjordes.</p>
+            ${fieldError('note', errors.note)}
+          </div>
+          <p class="notice">${bang('i')}<span>Problemet arkiveras och går att söka fram. Inget raderas. Ditt namn och tiden sparas.</span></p>
+          <button type="submit" class="btn btn-primary btn-block">Stäng problem</button>
+          <a class="btn btn-block" href="${ctx.link('v-4', p.id)}">Avbryt</a>
+        </form>
+      </div>`;
+  }
+
+  /* ---------- V-6 Skriv överlämningsanteckning ---------- */
+
+  function viewHandover(ctx) {
+    const unit = UNITS[ctx.user.unitId];
+    const problems = openProblems(unit.id);
+    const count = level => problems.filter(p => p.level === level).length;
+    const overdue = problems.filter(isOverdueHigh).length;
+    const dep = unit.type === 'ship' ? currentDeparture(unit.id) : null;
+    const previous = latestNote(unit.id);
+    const errors = ui.errors ?? {};
+    return `
+      ${subbar(ctx.link('v-2'), '‹ Översikt', 'Överlämning')}
+      <div class="content stack">
+        <div>
+          <h2 class="h-medium">${esc(unit.name)}</h2>
+          <p class="meta">${dep ? `Avgång ${departureLabel(dep)}` : `I dag ${dayLabel(state.now)}`}</p>
+        </div>
+        <section class="card" aria-labelledby="status-h">
+          <h3 id="status-h" class="label">Läget just nu</h3>
+          <p>${problems.length} ${problems.length === 1 ? 'öppet problem' : 'öppna problem'}: ${count('high')} Hög, ${count('medium')} Medel, ${count('low')} Låg</p>
+          ${overdue ? `<p class="flag">${bang()}${overdue} problem med Hög ${overdue === 1 ? 'är öppet' : 'är öppna'} mer än ett skift</p>` : ''}
+          <p class="meta">Öppna problem följer med till ${dep ? 'nästa avgång' : 'nästa skift'}.</p>
+        </section>
+        <form data-form="handover" class="stack" novalidate>
+          <div class="field${errors.text ? ' invalid' : ''}">
+            <label for="f-handover">Anteckning till nästa skift *</label>
+            <textarea id="f-handover" name="text" rows="6"${invalidAttrs('text', errors.text, 'hint-handover')}>${esc(ui.form?.text ?? '')}</textarea>
+            <p class="hint-text" id="hint-handover">Visas överst i översikten för nästa skift.</p>
+            ${fieldError('text', errors.text)}
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Spara anteckning</button>
+        </form>
+        ${previous ? `
+          <section aria-labelledby="previous-h">
+            <h3 id="previous-h" class="label">Föregående anteckning</h3>
+            <div class="card">
+              <p class="note-text">${esc(previous.text)}</p>
+              <p class="meta">${esc(previous.by)}, skiftledare · ${dayTime(previous.at)}</p>
+            </div>
+          </section>` : ''}
+      </div>`;
+  }
+
+  /* ---------- V-7 Topp fem återkommande per fartyg ---------- */
+
+  function viewTopFive(ctx) {
+    const shipId = SHIP_IDS.includes(ctx.param) ? ctx.param : SHIP_IDS[0];
+    const ship = UNITS[shipId];
+    const showEmptyState = ctx.sub === 'tom';
+    const rows = showEmptyState ? [] : topFive(shipId);
+    const from = new Date(state.now - RECURRING_WINDOW);
+    const protoLink = showEmptyState
+      ? `<a href="${ctx.link('v-7', shipId)}">Visa topp fem igen</a>`
+      : `<a href="${ctx.link('v-7', shipId, 'tom')}">Visa tomtillståndet när fartyget saknar återkommande problem (UC-4.A3)</a>`;
+    return `
+      <p class="proto-note">Prototyp: ${protoLink}</p>
+      ${deskTop(ctx, 'v-7', READ_ONLY_BANNER)}
+      <div class="desk-content stack">
+        <div class="row-between">
+          <div>
+            <h1>Topp fem återkommande problem</h1>
+            <p class="muted">Samma kategori och samma plats senaste 30 dagarna, ${dayLabel(from)}–${dayYear(state.now)}</p>
+          </div>
+          <div class="ship-select">
+            <label for="f-ship" class="label">Fartyg</label>
+            <select id="f-ship" data-nav>
+              ${SHIP_IDS.map(id => `<option value="${ctx.link('v-7', id)}"${id === shipId ? ' selected' : ''}>${esc(UNITS[id].name)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        ${rows.length ? topFiveTable(ship, rows) : `<div class="empty"><p><strong>Inga återkommande problem på ${esc(ship.name)} de senaste 30 dagarna.</strong></p><p>Inget problem har loggats mer än en gång med samma kategori och plats.</p></div>`}
+        <p class="meta">Återkommande betyder samma kategori och samma plats minst två gånger inom 30 dagar. Platsen jämförs utan mellanslag i början och slutet och utan skillnad på stora och små bokstäver. Både öppna och stängda problem räknas, även ”Kan inte åtgärdas ombord”.</p>
+      </div>`;
+  }
+
+  function topFiveTable(ship, rows) {
+    const body = rows.map((row, index) => {
+      const open = Boolean(ui.topOpen[row.key]);
+      const showAll = Boolean(ui.topAll[row.key]);
+      const items = showAll ? row.items : row.items.slice(0, OCCURRENCES_SHOWN);
+      const details = `
+        <tr class="subrow">
+          <td></td>
+          <td colspan="6">
+            <table>
+              <caption class="sr-only">Förekomster av ${esc(row.place)}</caption>
+              <thead><tr><th scope="col">Avgång</th><th scope="col">Svårighetsgrad</th><th scope="col">Läge</th><th scope="col">Beskrivning eller stängningsnotering</th></tr></thead>
+              <tbody>
+                ${items.map(p => `
+                  <tr>
+                    <td>${esc(departureLabel(p.departure))}</td>
+                    <td>${levelBadge(p.level)}</td>
+                    <td>${STATUS_LABEL[p.status]}</td>
+                    <td>${esc(p.status === 'open' ? p.description : p.closingNote)}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+            ${!showAll && row.count > OCCURRENCES_SHOWN
+              ? `<button type="button" class="link-btn" data-action="top-all" data-key="${esc(row.key)}">Visa alla ${row.count} förekomster</button>`
+              : ''}
+          </td>
+        </tr>`;
+      return `
+        <tr>
+          <td class="num">${index + 1}</td>
+          <td>${esc(row.category)}</td>
+          <td><strong>${esc(row.place)}</strong></td>
+          <td class="num">${row.count}</td>
+          <td>${dayLabel(row.last)}</td>
+          <td class="num">${row.openNow}</td>
+          <td><button type="button" class="link-btn" data-action="top-toggle" data-key="${esc(row.key)}" aria-expanded="${open}">${open ? 'Dölj detaljer' : 'Visa detaljer'}</button></td>
+        </tr>
+        ${open ? details : ''}`;
+    }).join('');
+    return `
+      <div class="table-wrap">
+        <table>
+          <caption class="sr-only">Topp fem återkommande problem på ${esc(ship.name)}</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="num">#</th><th scope="col">Kategori</th><th scope="col">Plats</th>
+              <th scope="col" class="num">Antal senaste 30 dagarna</th><th scope="col">Senast loggad</th>
+              <th scope="col" class="num">Öppna nu</th><th scope="col"><span class="sr-only">Detaljer</span></th>
+            </tr>
+          </thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>`;
+  }
+
+  /* ---------- V-8 Arkiv och sök ---------- */
+
+  const DEFAULT_ARCHIVE_FILTER = { q: '', unit: '', category: '', status: '', period: '365' };
+
+  function viewArchive(ctx) {
+    const filter = ui.archive ?? DEFAULT_ARCHIVE_FILTER;
+    const hits = searchArchive(filter);
+    const shown = hits.slice(0, ui.archiveLimit);
+    const option = (value, label, selected) => `<option value="${esc(value)}"${value === selected ? ' selected' : ''}>${esc(label)}</option>`;
+    return `
+      ${deskTop(ctx, 'v-8', 'Arkivet är skrivskyddat: stängda problem kan inte ändras eller öppnas igen. Inget raderas.')}
+      <div class="desk-content stack">
+        <div>
+          <h1>Arkiv: stängda problem</h1>
+          <p class="muted">Sök bland alla stängda problem på rutten, minst ett år bakåt.</p>
+        </div>
+        <form data-form="archive" class="filters" role="search">
+          <div class="field field-wide">
+            <label for="f-q">Sök i plats, beskrivning och notering</label>
+            <input id="f-q" name="q" type="search" value="${esc(filter.q)}" placeholder="t.ex. hytt 7312">
+          </div>
+          <div class="field">
+            <label for="f-unit">Enhet</label>
+            <select id="f-unit" name="unit">${option('', 'Alla enheter', filter.unit)}${UNIT_IDS.map(id => option(id, UNITS[id].name, filter.unit)).join('')}</select>
+          </div>
+          <div class="field">
+            <label for="f-category">Kategori</label>
+            <select id="f-category" name="category">${option('', 'Alla', filter.category)}${CATEGORIES.map(c => option(c, c, filter.category)).join('')}</select>
+          </div>
+          <div class="field">
+            <label for="f-status">Läge</label>
+            <select id="f-status" name="status">${option('', 'Alla stängda', filter.status)}${option('fixed', STATUS_LABEL.fixed, filter.status)}${option('notFixable', STATUS_LABEL.notFixable, filter.status)}</select>
+          </div>
+          <div class="field">
+            <label for="f-period">Period</label>
+            <select id="f-period" name="period">${option('30', 'Senaste 30 dagarna', filter.period)}${option('365', 'Senaste året', filter.period)}${option('all', 'Hela arkivet', filter.period)}</select>
+          </div>
+          <div class="field"><button type="submit" class="btn btn-primary">Sök</button></div>
+        </form>
+        <section class="stack" aria-labelledby="hits-h">
+          <h2 id="hits-h" class="h-small" aria-live="polite">${hits.length} ${hits.length === 1 ? 'träff' : 'träffar'}, senast stängda först</h2>
+          ${hits.length ? archiveTable(shown) + `
+            <div class="row-between">
+              <p class="meta">Visar ${shown.length} av ${hits.length}</p>
+              ${shown.length < hits.length ? '<button type="button" class="btn btn-small" data-action="archive-more">Visa fler</button>' : ''}
+            </div>` : '<p class="empty">Inga stängda problem matchar sökningen.</p>'}
+        </section>
+      </div>`;
+  }
+
+  function archiveTable(problems) {
+    return `
+      <div class="table-wrap">
+        <table>
+          <caption class="sr-only">Stängda problem</caption>
+          <thead>
+            <tr>
+              <th scope="col">Stängd</th><th scope="col">Enhet</th><th scope="col">Kategori</th><th scope="col">Plats</th>
+              <th scope="col">Beskrivning</th><th scope="col">Läge</th><th scope="col">Stängningsnotering</th><th scope="col">Stängd av</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${problems.map(p => `
+              <tr>
+                <td class="nowrap">${dayYear(p.closedAt)}<br><span class="meta">${clock(p.closedAt)}</span></td>
+                <td>${esc(UNITS[p.unitId].name)}</td>
+                <td>${esc(p.category)}</td>
+                <td>${esc(p.place)}</td>
+                <td>${esc(p.description)}</td>
+                <td>${STATUS_LABEL[p.status]}</td>
+                <td>${esc(p.closingNote)}</td>
+                <td>${esc(p.closedBy)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  /* ---------- V-9 Avgångsmeddelanden ---------- */
+
+  function viewMessages(ctx) {
+    const unit = UNITS[ctx.user.unitId];
+    const dep = currentDeparture(unit.id);
+    const all = state.messages.filter(m => m.departureId === dep.id).sort((a, b) => b.publishedAt - a.publishedAt);
+    const active = all.filter(m => !m.hidden);
+    const editing = ui.editingMessageId ? state.messages.find(m => m.id === ui.editingMessageId) : null;
+    const text = ui.form?.text ?? editing?.text ?? '';
+    const over = charCount(text) - MESSAGE_MAX;
+    const errors = ui.errors ?? {};
+    const item = m => `
+      <li class="message">
+        ${messageText(m.text)}
+        <p class="meta">Publicerat ${clock(m.publishedAt)} av ${esc(m.by)}${m.editedAt ? ` · ändrat ${clock(m.editedAt)}` : ''}</p>
+        <div class="btn-row">
+          <button type="button" class="btn btn-small" data-action="message-edit" data-id="${m.id}">Ändra</button>
+          <button type="button" class="btn btn-small" data-action="message-hide" data-id="${m.id}">Dölj</button>
+        </div>
+      </li>`;
+    return `
+      ${subbar(ctx.link('v-2'), '‹ Översikt', 'Meddelanden')}
+      <div class="content stack">
+        ${flashHtml()}
+        <div>
+          <h2 class="h-medium">${esc(unit.name)}</h2>
+          <p class="meta">Avgång ${departureLabel(dep)}</p>
+        </div>
+        <p class="notice">${bang('i')}<span>Meddelandet visas för alla på avgångens publika sida, utan inloggning. <a href="${ctx.link('v-10', dep.id)}">Visa publika sidan</a></span></p>
+        <form data-form="message" class="stack" novalidate>
+          <div class="field${errors.text ? ' invalid' : ''}">
+            <label for="f-message">${editing ? 'Ändra meddelandet *' : 'Nytt meddelande till passagerarna *'}</label>
+            <textarea id="f-message" name="text" rows="4" data-counter${invalidAttrs('text', errors.text, 'message-hint message-counter')}>${esc(text)}</textarea>
+            <div class="row-between">
+              <p class="hint-text" id="message-hint">Högst ${MESSAGE_MAX} tecken</p>
+              <p class="counter" id="message-counter">${charCount(text)}/${MESSAGE_MAX}</p>
+            </div>
+            <p class="field-error" id="message-over" role="status"${over > 0 ? '' : ' hidden'}>${bang()}<span data-over-text>${over} tecken för mycket</span></p>
+            ${fieldError('text', errors.text)}
+          </div>
+          <div class="btn-row">
+            <button type="submit" class="btn btn-primary" data-limited${over > 0 ? ' disabled' : ''}>${editing ? 'Spara ändring' : 'Publicera'}</button>
+            ${editing ? '<button type="button" class="btn" data-action="message-cancel-edit">Avbryt ändring</button>' : ''}
+          </div>
+        </form>
+        <section class="stack" aria-labelledby="published-h">
+          <h3 id="published-h" class="h-small">Publicerade på avgången (${active.length})</h3>
+          ${active.length ? `<ul class="msg-list">${active.map(item).join('')}</ul>` : '<p class="empty">Inga publicerade meddelanden på avgången.</p>'}
+        </section>
+      </div>`;
+  }
+
+  /* ---------- V-10 Publik avgångssida ---------- */
+
+  function viewPublicPage(ctx) {
+    const dep = ctx.param ? TODAY.find(d => d.id === ctx.param) : null;
+    const notFound = Boolean(ctx.param) && !dep;
+    const openedFromApp = ctx.role.views.includes('v-9')
+      ? `<p class="proto-note">Prototyp: sidan öppnades från V-9. <a href="${ctx.link('v-9')}">Tillbaka till Avgångsmeddelanden</a></p>`
+      : '';
+    const messages = dep
+      ? state.messages.filter(m => m.departureId === dep.id && !m.hidden).sort((a, b) => b.publishedAt - a.publishedAt)
+      : [];
+    const departures = `
+      <section class="stack" aria-labelledby="departures-h">
+        <h2 id="departures-h" class="h-small">Välj avgång i dag, ${dayLabel(state.now)}</h2>
+        <ul class="dep-list">
+          ${TODAY.map(d => `
+            <li><a class="dep" href="${ctx.link('v-10', d.id)}"${dep && d.id === dep.id ? ' aria-current="true"' : ''}>
+              <strong>${clock(d.time)}</strong><span>${d.from} → ${d.to}</span>
+            </a></li>`).join('')}
+        </ul>
+      </section>`;
+    const selected = dep ? `
+      <section class="stack" aria-labelledby="messages-h">
+        <div>
+          <h2 id="messages-h" class="h-small">Meddelanden för din avgång</h2>
+          <p class="meta">${clock(dep.time)} ${dep.from} → ${dep.to} · ${esc(UNITS[dep.shipId].name)}</p>
+        </div>
+        ${messages.length
+          ? `<ul class="msg-list">${messages.map(m => `<li class="message">${messageText(m.text)}<p class="meta">Publicerat ${clock(m.publishedAt)}</p></li>`).join('')}</ul>`
+          : '<p class="empty">Inga serviceavvikelser har publicerats för avgången.</p>'}
+      </section>` : '<p class="muted">Välj din avgång för att se meddelandena.</p>';
+    return `
+      ${openedFromApp}
+      <header class="public-head">
+        <h1>Avgångsinformation</h1>
+        <p class="muted">Rutten Göteborg–Frederikshavn</p>
+      </header>
+      <div class="content stack">
+        ${notFound
+          ? `<div class="error-box" role="alert">${bang()}<p><strong>Avgången hittades inte.</strong><br><a href="${ctx.link('v-10')}">Till dagens avgångar</a></p></div>`
+          : departures + selected}
+        <p class="meta">Frågor? Prata med personalen ombord.</p>
+      </div>`;
+  }
+
+  /* ---------- V-2 Översikt för enheten, läsläge vid dator för Ruttansvarig ---------- */
+
+  function viewReadOnlyOverview(ctx) {
+    const unitId = UNIT_IDS.includes(ctx.param) ? ctx.param : UNIT_IDS[0];
+    const unit = UNITS[unitId];
+    const problems = openProblems(unitId);
+    const dep = unit.type === 'ship' ? currentDeparture(unitId) : null;
+    const when = dep
+      ? `${state.now - dep.time < CROSSING ? 'Pågående' : 'Senaste'} avgång ${departureLabel(dep)}`
+      : `I dag ${dayLabel(state.now)}`;
+    const unitLink = id => `
+      <li><a href="${ctx.link('v-2', id)}"${id === unitId ? ' aria-current="page"' : ''}>
+        <span>${esc(UNITS[id].name)}</span>
+      </a></li>`;
+    const table = `
+      <div class="table-wrap">
+        <table>
+          <caption class="sr-only">Öppna problem på ${esc(unit.name)}</caption>
+          <thead><tr><th scope="col">Nivå</th><th scope="col">Plats</th><th scope="col">Kategori</th><th scope="col">Beskrivning</th><th scope="col">Loggad</th><th scope="col">Ansvarig</th></tr></thead>
+          <tbody>
+            ${problems.map(p => `
+              <tr${isOverdueHigh(p) ? ' class="flagged-row"' : ''}>
+                <td>${levelBadge(p.level)}</td>
+                <td><strong>${esc(p.place)}</strong>${isOverdueHigh(p) ? overdueFlag() : ''}</td>
+                <td>${esc(p.category)}</td>
+                <td>${esc(p.description)}</td>
+                <td>${dayTime(p.createdAt)} · ${esc(p.createdBy)}</td>
+                <td>${p.assignee ? esc(p.assignee) : '–'}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+    return `
+      ${deskTop(ctx, 'v-2', READ_ONLY_BANNER)}
+      <div class="desk-content split">
+        <nav class="unit-nav" aria-labelledby="units-h">
+          <h2 id="units-h" class="h-small">Enheter på rutten</h2>
+          <h3 class="label meta">Fartyg</h3>
+          <ul>${SHIP_IDS.map(unitLink).join('')}</ul>
+          <h3 class="label meta">Terminaler</h3>
+          <ul>${TERMINAL_IDS.map(unitLink).join('')}</ul>
+        </nav>
+        <section class="stack">
+          <div>
+            <h1>${esc(unit.name)}</h1>
+            <p class="muted">${esc(when)}</p>
+          </div>
+          ${handoverCard(latestNote(unitId), null)}
+          <div class="row-between">
+            <h2 class="h-medium">Öppna problem (${problems.length})</h2>
+            <span class="meta">Hög först</span>
+          </div>
+          ${problems.length ? table : '<p class="empty">Inga öppna problem på enheten.</p>'}
+        </section>
+      </div>`;
+  }
+
+  /* ---------- Start page, denied and unknown views ---------- */
+
+  function startPage() {
+    const roleCard = ([key, role]) => `
+      <li class="role-card">
+        <h2>${role.label}</h2>
+        <p>${role.intro}</p>
+        <p>${role.goal}</p>
+        <p class="flowline meta">Huvudflöde: ${role.flow.map(v => VIEWS[v].id).join(' › ')} · ${role.useCases}</p>
+        <a class="btn btn-primary btn-block" href="#/${key}/${role.entry}">Starta som ${role.label.toLowerCase()}</a>
+      </li>`;
+    return `
+      <div class="start stack">
+        ${flashHtml()}
+        <h1>Välj roll</h1>
+        <p>Klickbar prototyp av Servicelogg, en logg för serviceproblem per avgång på rutten Göteborg–Frederikshavn. Prototypen bygger på wireframes V-1–V-10. Varje vy visar sitt V-id och namn överst, och raden Huvudflöde visar var i rollens flöde du är. Det som bygger på kundens svar på följdfrågorna är märkt med sitt KF-id. Skiftet i terminalen, 8 timmar från att problemet loggades, är fortfarande ett antagande och är märkt så.</p>
+        <p class="muted">Allt är simulerat och inget skickas någonstans. Det du loggar, ändrar, stänger eller publicerar finns kvar tills sidan laddas om, även när du byter roll. Alla fartyg, terminaler, hytter och personer är påhittade.</p>
+        <ul class="role-grid">${Object.entries(ROLES).map(roleCard).join('')}</ul>
+        <details>
+          <summary>Fler tillstånd att prova</summary>
+          <ul class="try-list">
+            <li>Personal ombord: spara ett tomt formulär i V-3 (UC-1.F1).</li>
+            <li>Personal ombord: logga Städ på Toalett däck 8 akter och få en varning om liknande problem (UC-1.A3, önskvärt; KF-12).</li>
+            <li>Personal ombord: öppna Hytt 7312, ditt eget problem från en tidigare avgång, 7 dec 20:00 (UC-2.F1, KF-11), eller Butik däck 7, en kollegas problem (UC-2.F2).</li>
+            <li>Personal ombord: byt enhet i adressen till <a href="#/personal-ombord/v-2/sydvind">M/S Sydvind</a>, som ändå visar M/S Nordvind eftersom enheten följer med kontot (MB-1.3). <a href="#/personal-ombord/v-4/7">Ett problem på M/S Sydvind</a> hittas inte (MB-1.1), och inte heller <a href="#/personal-ombord/v-4/13">ett stängt problem</a>, eftersom arkivet läses av Ruttansvarig (UC-4.A1).</li>
+            <li>Personal i hamn: Väntehall gate 2 har varit öppen mer än 8 timmar och går inte längre att rätta (UC-2.A2, UC-2.F1, KF-11; i terminalen antagande).</li>
+            <li>Skiftledare ombord: stäng utan notering (UC-3.F1), välj Kan inte åtgärdas ombord (UC-3.A1) eller tilldela en ansvarig person i fritext (UC-3.A3, önskvärt).</li>
+            <li>Skiftledare ombord: skriv mer än 200 tecken (UC-5.F1), eller ändra och dölj ett meddelande på den pågående avgången (UC-5.A1).</li>
+            <li>Ruttansvarig: välj M/S Sydvind i topp fem, som bara har två återkommande problem (UC-4.A2), visa tomtillståndet (UC-4.A3) och sök fram ett problem som skiftledaren har stängt.</li>
+            <li>Passagerare: välj 08:00 (UC-6.A1), öppna <a href="#/passagerare/v-10/finns-inte">en avgång som inte finns</a> (UC-6.F1) eller <a href="#/passagerare/v-2">en intern vy utan inloggning</a> (UC-6.F2).</li>
+          </ul>
+        </details>
+        <p><button type="button" class="btn" data-action="reset">Återställ den påhittade datan</button></p>
+      </div>`;
+  }
+
+  function deniedView(ctx, viewKey) {
+    const group = ctx.user.role === 'Personal' ? 'personal' : ctx.roleKey;
+    const reason = DENIALS[group]?.[viewKey] ?? `Rollen ${ctx.role.label.toLowerCase()} har inte tillgång till vyn.`;
+    return `
+      <div class="content stack">
+        <h1 class="h-large">Ingen behörighet</h1>
+        <div class="error-box" role="alert">${bang()}<p>${esc(reason)}</p></div>
+        <a class="btn btn-primary btn-block" href="${ctx.link(ctx.role.home)}">Till startvyn</a>
+      </div>`;
+  }
+
+  function unknownView(ctx) {
+    return `
+      <div class="content stack">
+        <h1 class="h-large">Vyn finns inte</h1>
+        <p>Adressen pekar inte på någon vy i prototypen.</p>
+        <a class="btn btn-primary btn-block" href="${ctx.link(ctx.role.home)}">Till startvyn</a>
+      </div>`;
+  }
+
+  /* ---------- Routing and rendering ---------- */
+
+  const protoBar = document.getElementById('proto');
+  const app = document.getElementById('app');
+  let lastHash = null;
+  let currentCtx = null;
+
+  function safeDecode(part) {
+    try {
+      return decodeURIComponent(part);
+    } catch {
+      return part;
+    }
+  }
+
+  function parseRoute() {
+    const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(safeDecode);
+    const [roleKey, viewKey, param, sub] = parts;
+    return { roleKey, viewKey, param, sub };
+  }
+
+  function resolve({ roleKey, viewKey, param, sub }) {
+    const role = Object.hasOwn(ROLES, roleKey ?? '') ? ROLES[roleKey] : null;
+    if (!role) return { layout: 'start', ctx: null, html: startPage() };
+    const ctx = {
+      roleKey, role, user: role.user, param, sub,
+      link: (...parts) => `#/${[roleKey, ...parts].map(encodeURIComponent).join('/')}`,
+    };
+    const key = viewKey || role.entry;
+    if (!Object.hasOwn(VIEWS, key)) return { layout: 'mobile', ctx, html: unknownView(ctx) };
+    if (!PUBLIC_VIEWS.includes(key) && !role.views.includes(key)) {
+      if (!role.user) {
+        ui.flash = { kind: 'info', text: 'Vyn kräver inloggning. Du har skickats till inloggningen.' };
+        location.replace(ctx.link('v-1'));
+        return null;
+      }
+      return { layout: 'mobile', ctx, viewKey: key, denied: true, html: deniedView(ctx, key) };
+    }
+    const view = VIEWS[key];
+    const layout = typeof view.layout === 'function' ? view.layout(ctx) : view.layout;
+    return { layout, ctx, viewKey: key, html: view.render(ctx) };
+  }
+
+  // A view can occur several times in a flow, so the position moves to the next matching step.
+  function flowStepIndex(ctx, viewKey) {
+    const flow = ctx.role.flow;
+    const last = ui.flowStep.roleKey === ctx.roleKey ? ui.flowStep.index : -1;
+    if (flow[last] === viewKey) return last;
+    const next = flow.indexOf(viewKey, last + 1);
+    const index = next === -1 ? flow.indexOf(viewKey) : next;
+    if (index !== -1) ui.flowStep = { roleKey: ctx.roleKey, index };
+    return index;
+  }
+
+  function guideHtml(ctx, viewKey) {
+    const current = flowStepIndex(ctx, viewKey);
+    const steps = ctx.role.flow
+      .map((v, i) => `<li><span class="step"${i === current ? ' aria-current="step"' : ''}>${VIEWS[v].id}</span></li>`)
+      .join('');
+    const hint = HINTS[ctx.roleKey]?.[viewKey];
+    return `
+      <nav class="guide" aria-label="Rollens huvudflöde">
+        <span>Huvudflöde (${ctx.role.useCases}):</span> <ol>${steps}</ol>
+        ${hint ? `<p class="hint">${hint}</p>` : ''}
+      </nav>`;
+  }
+
+  function renderProtoBar(result) {
+    const ctx = result.ctx;
+    protoBar.innerHTML = `
+      <div class="banner">
+        <strong>Prototyp – påhittad data</strong>
+        ${ctx ? `<span class="role">Roll: ${ctx.role.label} <a href="#/">Byt roll</a></span>` : ''}
+      </div>
+      ${ctx ? guideHtml(ctx, result.viewKey) : ''}`;
+  }
+
+  function stageHtml(result) {
+    const view = result.viewKey ? VIEWS[result.viewKey] : null;
+    const tag = view
+      ? `<p class="vtag"><span class="vid">${view.id}</span> <span class="vname">${view.name}</span>${result.denied ? ' <span class="vnote">· ingen behörighet för rollen</span>' : ''}</p>`
+      : '';
+    return `<div class="stage stage-${result.layout}">${tag}<div class="frame frame-${result.layout}">${result.html}</div></div>`;
+  }
+
+  function render({ focus } = {}) {
+    const hash = location.hash || '#/';
+    const routeChanged = hash !== lastHash;
+    if (routeChanged) {
+      for (const key of TRANSIENT_UI) delete ui[key];
+      lastHash = hash;
+    }
+    const result = resolve(parseRoute());
+    if (!result) return;
+    currentCtx = result.ctx;
+    renderProtoBar(result);
+    app.innerHTML = stageHtml(result);
+    const view = result.viewKey ? VIEWS[result.viewKey] : null;
+    document.title = view ? `${view.id} ${view.name} – Servicelogg prototyp` : 'Välj roll – Servicelogg prototyp';
+    const highlighted = ui.highlightId ? document.getElementById(`p-${ui.highlightId}`) : null;
+    ui.flash = null;
+    ui.highlightId = null;
+    ui.highlightIsNew = false;
+
+    if (focus) {
+      const target = app.querySelector(focus);
+      if (target && !target.matches('a[href], button, input, select, textarea, [tabindex]')) target.setAttribute('tabindex', '-1');
+      target?.focus();
+    } else if (routeChanged) {
+      window.scrollTo(0, 0);
+      const heading = app.querySelector('h1');
+      if (heading) {
+        heading.setAttribute('tabindex', '-1');
+        heading.focus({ preventScroll: true });
+      }
+      highlighted?.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  function go(hash) {
+    if (location.hash === hash) render();
+    else location.hash = hash;
+  }
+
+  function rerender(patch, focus) {
+    Object.assign(ui, patch);
+    render({ focus });
+  }
+
+  const flash = (text, kind = 'ok') => { ui.flash = { text, kind }; };
+
+  /* ---------- Simulated actions ---------- */
+
+  const FORMS = {
+    login(form, ctx) {
+      const email = (new FormData(form).get('email') ?? '').trim();
+      if (ui.loginError === 'locked') return rerender({}, '#f-email');
+      if (!ctx.user || !email) {
+        const attempts = (ui.loginAttempts ?? 0) + 1;
+        return rerender({
+          loginAttempts: attempts,
+          loginError: attempts > LOGIN_ATTEMPT_LIMIT ? 'locked' : 'invalid',
+          form: { email },
+        }, '#f-email');
+      }
+      go(ctx.link(ctx.role.home));
+    },
+
+    'log-problem'(form, ctx, submitter) {
+      const values = readProblemForm(form);
+      const errors = validateProblem(values);
+      if (Object.keys(errors).length) return rerender({ form: values, errors, similarId: null }, '[aria-invalid="true"]');
+      const similar = findSimilarOpen(ctx.user.unitId, values.category, values.place);
+      if (similar && submitter?.value !== 'yes') {
+        return rerender({ form: values, errors: null, similarId: similar.id }, '#similar-warning');
+      }
+      const problem = createProblem(ctx.user, values);
+      ui.highlightId = problem.id;
+      ui.highlightIsNew = true;
+      flash('Problemet är sparat och syns i listan.');
+      go(ctx.link('v-2'));
+    },
+
+    'edit-problem'(form, ctx) {
+      const problem = findProblem(form.dataset.id);
+      if (!problem || !canEdit(ctx.user, problem)) return go(ctx.link('v-4', form.dataset.id));
+      const values = readProblemForm(form);
+      const errors = validateProblem(values);
+      if (Object.keys(errors).length) return rerender({ form: values, errors }, '[aria-invalid="true"]');
+      Object.assign(problem, values);
+      flash('Ändringarna är sparade.');
+      go(ctx.link('v-4', problem.id));
+    },
+
+    'close-problem'(form, ctx) {
+      const problem = findProblem(form.dataset.id);
+      if (!problem || problem.status !== 'open' || editRight(ctx.user, problem) !== 'lead') return go(ctx.link('v-2'));
+      const data = new FormData(form);
+      const values = { status: data.get('status') ?? 'fixed', note: (data.get('note') ?? '').trim() };
+      if (!values.note) return rerender({ form: values, errors: { note: 'Skriv en kort notering för att stänga.' } }, '#f-note');
+      const unit = UNITS[problem.unitId];
+      Object.assign(problem, {
+        status: values.status,
+        closingNote: values.note,
+        closedAt: tick(),
+        closedBy: ctx.user.name,
+        resolvedDeparture: unit.type === 'ship' ? currentDeparture(unit.id) : null,
+      });
+      flash('Problemet är stängt och arkiverat.');
+      go(ctx.link('v-2'));
+    },
+
+    handover(form, ctx) {
+      const text = (new FormData(form).get('text') ?? '').trim();
+      if (!text) return rerender({ form: { text }, errors: { text: 'Skriv en anteckning för att spara.' } }, '#f-handover');
+      state.notes.push({ unitId: ctx.user.unitId, by: ctx.user.name, at: tick(), text });
+      flash('Anteckningen är sparad och visas överst för nästa skift.');
+      go(ctx.link('v-2'));
+    },
+
+    message(form, ctx) {
+      const text = (new FormData(form).get('text') ?? '').trim();
+      const over = charCount(text) - MESSAGE_MAX;
+      const error = !text ? 'Skriv ett meddelande för att publicera.' : over > 0 ? `${over} tecken för mycket.` : null;
+      if (error) return rerender({ form: { text }, errors: { text: error } }, '#f-message');
+      const editing = state.messages.find(m => m.id === ui.editingMessageId);
+      if (editing) {
+        Object.assign(editing, { text, editedAt: tick() });
+        flash('Meddelandet är ändrat.');
+      } else {
+        const dep = currentDeparture(ctx.user.unitId);
+        state.messages.push({
+          id: `m${state.nextMessageId++}`, departureId: dep.id, by: ctx.user.name,
+          publishedAt: tick(), editedAt: null, hidden: false, text,
+        });
+        flash('Meddelandet är publicerat och syns på den publika sidan.');
+      }
+      rerender({ form: null, errors: null, editingMessageId: null }, '.flash');
+    },
+
+    assign(form, ctx) {
+      const problem = findProblem(form.dataset.id);
+      if (!problem || editRight(ctx.user, problem) !== 'lead') return go(ctx.link('v-2'));
+      const name = (new FormData(form).get('assignee') ?? '').trim();
+      if (!name) return rerender({ assignOpen: true, errors: { assignee: 'Skriv vem som är ansvarig.' } }, '#f-assignee');
+      problem.assignee = name;
+      flash(`${name} är ansvarig.`);
+      rerender({ assignOpen: false, errors: null }, '.flash');
+    },
+
+    archive(form) {
+      const data = new FormData(form);
+      const filter = Object.fromEntries(Object.keys(DEFAULT_ARCHIVE_FILTER).map(key => [key, data.get(key) ?? '']));
+      rerender({ archive: filter, archiveLimit: ARCHIVE_PAGE }, '#hits-h');
+    },
+  };
+
+  const ACTIONS = {
+    'toggle-menu'(button) {
+      const menu = document.getElementById('menu');
+      const open = menu.hidden;
+      menu.hidden = !open;
+      button.setAttribute('aria-expanded', String(open));
+    },
+    logout(_, ctx) {
+      flash('Du är utloggad.', 'info');
+      go(ctx.link('v-1'));
+    },
+    'cancel-similar'(_, ctx) {
+      ui.highlightId = ui.similarId;
+      flash('Inget nytt problem sparades. Det liknande problemet finns i listan.', 'info');
+      go(ctx.link('v-2'));
+    },
+    'assign-open'() { rerender({ assignOpen: true }, '#f-assignee'); },
+    'assign-cancel'() { rerender({ assignOpen: false, errors: null }); },
+    'message-edit'(button) { rerender({ editingMessageId: button.dataset.id, form: null, errors: null }, '#f-message'); },
+    'message-cancel-edit'() { rerender({ editingMessageId: null, form: null, errors: null }, '#f-message'); },
+    'message-hide'(button) {
+      state.messages.find(m => m.id === button.dataset.id).hidden = true;
+      flash('Meddelandet är dolt och syns inte längre på den publika sidan.');
+      rerender({}, '.flash');
+    },
+    'top-toggle'(button) {
+      const key = button.dataset.key;
+      ui.topOpen[key] = !ui.topOpen[key];
+      render({ focus: `[data-action="top-toggle"][data-key="${CSS.escape(key)}"]` });
+    },
+    'top-all'(button) {
+      const key = button.dataset.key;
+      ui.topAll[key] = true;
+      render({ focus: `[data-action="top-toggle"][data-key="${CSS.escape(key)}"]` });
+    },
+    'archive-more'() {
+      ui.archiveLimit += ARCHIVE_PAGE;
+      render({ focus: '[data-action="archive-more"]' });
+    },
+    reset() {
+      state = seedState();
+      ui = freshUi();
+      flash('Den påhittade datan är återställd.');
+      render({ focus: '.flash' });
+    },
+  };
+
+  function updateCounter(textarea) {
+    const over = charCount(textarea.value) - MESSAGE_MAX;
+    document.getElementById('message-counter').textContent = `${charCount(textarea.value)}/${MESSAGE_MAX}`;
+    const overBox = document.getElementById('message-over');
+    overBox.hidden = over <= 0;
+    overBox.querySelector('[data-over-text]').textContent = `${over} tecken för mycket`;
+    app.querySelector('[data-limited]').disabled = over > 0;
+  }
+
+  app.addEventListener('click', event => {
+    const target = event.target.closest('[data-action]');
+    if (!target || !ACTIONS[target.dataset.action]) return;
+    event.preventDefault();
+    ACTIONS[target.dataset.action](target, currentCtx);
+  });
+
+  app.addEventListener('submit', event => {
+    const form = event.target.closest('form[data-form]');
+    if (!form || !FORMS[form.dataset.form]) return;
+    event.preventDefault();
+    FORMS[form.dataset.form](form, currentCtx, event.submitter);
+  });
+
+  app.addEventListener('input', event => {
+    if (event.target.matches('[data-counter]')) updateCounter(event.target);
+  });
+
+  app.addEventListener('change', event => {
+    if (event.target.matches('select[data-nav]')) go(event.target.value);
+  });
+
+  window.addEventListener('hashchange', () => render());
+  render();
+})();
+</script>
+</body>
+</html>
