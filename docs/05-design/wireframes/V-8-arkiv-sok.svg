@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1056" width="1200" height="1056" font-family="Arial, Helvetica, sans-serif" fill="#222222">
+  <title>V-8 Arkiv och sök – wireframe</title>
+  <rect x="0" y="0" width="1200" height="1056" fill="#ffffff"/>
+  <rect x="0.0" y="0.0" width="1200.0" height="72.0" rx="0" fill="#e4e4e4" stroke="none" stroke-width="1.5"/>
+  <text x="24.0" y="36.0" font-size="24" font-weight="bold">V-8 Arkiv och sök</text>
+  <text x="24.0" y="60.0" font-size="14" fill="#444444">Roll: Ruttansvarig · Dator · UC-4.A1, UC-4.F1</text>
+  <text x="1176.0" y="36.0" font-size="13" text-anchor="end" fill="#666666">Wireframe · påhittad data</text>
+  <rect x="25.5" y="97.5" width="1149.0" height="38.0" rx="9" fill="#f2f2f2" stroke="none" stroke-width="1.5"/>
+  <line x1="25.0" y1="136.0" x2="1175.0" y2="136.0" stroke="#bbbbbb" stroke-width="1.5"/>
+  <circle cx="44.0" cy="116.0" r="6" fill="#fff" stroke="#666666" stroke-width="1.2"/>
+  <circle cx="62.0" cy="116.0" r="6" fill="#fff" stroke="#666666" stroke-width="1.2"/>
+  <circle cx="80.0" cy="116.0" r="6" fill="#fff" stroke="#666666" stroke-width="1.2"/>
+  <rect x="124.0" y="105.0" width="952.0" height="22.0" rx="11" fill="#fff" stroke="#bbbbbb" stroke-width="1"/>
+  <text x="140.0" y="121.0" font-size="13" fill="#666666">servicelogg.example</text>
+  <text x="48.0" y="172.0" font-size="20" font-weight="bold">Servicelogg</text>
+  <text x="224.0" y="171.0" font-size="15" fill="#444444">Öppna problem</text>
+  <text x="363.4" y="171.0" font-size="15" fill="#444444">Topp fem</text>
+  <text x="463.0" y="171.0" font-size="15" font-weight="bold">Arkiv</text>
+  <rect x="463.0" y="186.0" width="43.5" height="4.0" rx="1" fill="#222222" stroke="none" stroke-width="1.5"/>
+  <text x="1152.0" y="171.0" font-size="14" text-decoration="underline" text-anchor="end">Logga ut</text>
+  <text x="1066.0" y="171.0" font-size="14" text-anchor="end">Eva Nyman · Ruttansvarig</text>
+  <line x1="26.0" y1="190.0" x2="1174.0" y2="190.0" stroke="#bbbbbb" stroke-width="1.5"/>
+  <rect x="48.0" y="206.0" width="1104.0" height="36.0" rx="4" fill="#f2f2f2" stroke="none" stroke-width="1.5"/>
+  <rect x="48.0" y="206.0" width="6.0" height="36.0" rx="0" fill="#222222" stroke="none" stroke-width="1.5"/>
+  <text x="68.0" y="229.0" font-size="14">Arkivet är skrivskyddat: stängda problem kan inte ändras eller öppnas igen. Inget raderas.</text>
+  <text x="48.0" y="282.0" font-size="22" font-weight="bold">Arkiv: stängda problem</text>
+  <text x="48.0" y="306.0" font-size="14" fill="#666666">Sök bland alla stängda problem på rutten, minst ett år bakåt.</text>
+  <text x="48.0" y="340.0" font-size="14" font-weight="bold">Sök i plats, beskrivning och notering</text>
+  <rect x="48.0" y="348.0" width="300.0" height="40.0" rx="6" fill="#fff" stroke="#666666" stroke-width="1.5"/>
+  <text x="60.0" y="373.2" font-size="15">hytt 7312</text>
+  <text x="360.0" y="340.0" font-size="14" font-weight="bold">Enhet</text>
+  <rect x="360.0" y="348.0" width="170.0" height="40.0" rx="6" fill="#fff" stroke="#666666" stroke-width="1.5"/>
+  <text x="372.0" y="373.2" font-size="15">Alla enheter</text>
+  <polyline points="504.0,365.0 510.0,371.0 516.0,365.0" fill="none" stroke="#222222" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="542.0" y="340.0" font-size="14" font-weight="bold">Kategori</text>
+  <rect x="542.0" y="348.0" width="170.0" height="40.0" rx="6" fill="#fff" stroke="#666666" stroke-width="1.5"/>
+  <text x="554.0" y="373.2" font-size="15">Alla</text>
+  <polyline points="686.0,365.0 692.0,371.0 698.0,365.0" fill="none" stroke="#222222" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="724.0" y="340.0" font-size="14" font-weight="bold">Läge</text>
+  <rect x="724.0" y="348.0" width="170.0" height="40.0" rx="6" fill="#fff" stroke="#666666" stroke-width="1.5"/>
+  <text x="736.0" y="373.2" font-size="15">Alla stängda</text>
+  <polyline points="868.0,365.0 874.0,371.0 880.0,365.0" fill="none" stroke="#222222" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="906.0" y="340.0" font-size="14" font-weight="bold">Period</text>
+  <rect x="906.0" y="348.0" width="170.0" height="40.0" rx="6" fill="#fff" stroke="#666666" stroke-width="1.5"/>
+  <text x="918.0" y="373.2" font-size="15">Senaste året</text>
+  <polyline points="1050.0,365.0 1056.0,371.0 1062.0,365.0" fill="none" stroke="#222222" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="1088.0" y="348.0" width="64.0" height="40.0" rx="8" fill="#222222" stroke="#222222" stroke-width="1.5"/>
+  <text x="1120.0" y="373.2" font-size="15" font-weight="bold" text-anchor="middle" fill="#fff">Sök</text>
+  <text x="48.0" y="424.0" font-size="15" font-weight="bold">12 träffar, senast stängda först</text>
+  <rect x="48.0" y="436.0" width="1104.0" height="36.0" rx="0" fill="#e4e4e4" stroke="none" stroke-width="1.5"/>
+  <text x="58.0" y="459.0" font-size="13" font-weight="bold">Stängd</text>
+  <text x="168.0" y="459.0" font-size="13" font-weight="bold">Enhet</text>
+  <text x="288.0" y="459.0" font-size="13" font-weight="bold">Kategori</text>
+  <text x="438.0" y="459.0" font-size="13" font-weight="bold">Plats</text>
+  <text x="538.0" y="459.0" font-size="13" font-weight="bold">Beskrivning</text>
+  <text x="708.0" y="459.0" font-size="13" font-weight="bold">Läge</text>
+  <text x="848.0" y="459.0" font-size="13" font-weight="bold">Stängningsnotering</text>
+  <text x="1052.0" y="459.0" font-size="13" font-weight="bold">Stängd av</text>
+  <text x="58.0" y="497.0" font-size="13">5 dec 2026</text>
+  <text x="58.0" y="515.0" font-size="13">10:40</text>
+  <text x="168.0" y="497.0" font-size="13">M/S Nordvind</text>
+  <text x="288.0" y="497.0" font-size="13">Hytt</text>
+  <text x="438.0" y="497.0" font-size="13">Hytt 7312</text>
+  <text x="538.0" y="497.0" font-size="13">Kortläsaren blinkar</text>
+  <text x="538.0" y="515.0" font-size="13">rött</text>
+  <text x="708.0" y="497.0" font-size="13">Åtgärdad</text>
+  <text x="848.0" y="497.0" font-size="13">Bytte batteri i</text>
+  <text x="848.0" y="515.0" font-size="13">kortläsaren</text>
+  <text x="1052.0" y="497.0" font-size="13">Henrik Berg</text>
+  <line x1="48.0" y1="532.0" x2="1152.0" y2="532.0" stroke="#bbbbbb" stroke-width="1"/>
+  <text x="58.0" y="557.0" font-size="13">3 dec 2026</text>
+  <text x="58.0" y="575.0" font-size="13">22:10</text>
+  <text x="168.0" y="557.0" font-size="13">M/S Nordvind</text>
+  <text x="288.0" y="557.0" font-size="13">Hytt</text>
+  <text x="438.0" y="557.0" font-size="13">hytt 7312</text>
+  <text x="538.0" y="557.0" font-size="13">Dörren går inte att</text>
+  <text x="538.0" y="575.0" font-size="13">låsa</text>
+  <text x="708.0" y="557.0" font-size="13">Kan inte åtgärdas</text>
+  <text x="708.0" y="575.0" font-size="13">ombord</text>
+  <text x="848.0" y="557.0" font-size="13">Låset måste bytas av</text>
+  <text x="848.0" y="575.0" font-size="13">tekniker i land</text>
+  <text x="1052.0" y="557.0" font-size="13">Sara Ek</text>
+  <line x1="48.0" y1="592.0" x2="1152.0" y2="592.0" stroke="#bbbbbb" stroke-width="1"/>
+  <text x="58.0" y="617.0" font-size="13">1 dec 2026</text>
+  <text x="58.0" y="635.0" font-size="13">16:30</text>
+  <text x="168.0" y="617.0" font-size="13">M/S Nordvind</text>
+  <text x="288.0" y="617.0" font-size="13">Hytt</text>
+  <text x="438.0" y="617.0" font-size="13">Hytt 7312</text>
+  <text x="538.0" y="617.0" font-size="13">Låset hakar upp sig</text>
+  <text x="708.0" y="617.0" font-size="13">Åtgärdad</text>
+  <text x="848.0" y="617.0" font-size="13">Smorde och justerade låset</text>
+  <text x="1052.0" y="617.0" font-size="13">Henrik Berg</text>
+  <line x1="48.0" y1="652.0" x2="1152.0" y2="652.0" stroke="#bbbbbb" stroke-width="1"/>
+  <text x="58.0" y="677.0" font-size="13">26 nov 2026</text>
+  <text x="58.0" y="695.0" font-size="13">09:15</text>
+  <text x="168.0" y="677.0" font-size="13">M/S Nordvind</text>
+  <text x="288.0" y="677.0" font-size="13">Hytt</text>
+  <text x="438.0" y="677.0" font-size="13">Hytt 7312</text>
+  <text x="538.0" y="677.0" font-size="13">Dörrstängaren slår</text>
+  <text x="538.0" y="695.0" font-size="13">igen hårt</text>
+  <text x="708.0" y="677.0" font-size="13">Åtgärdad</text>
+  <text x="848.0" y="677.0" font-size="13">Justerade dörrstängaren</text>
+  <text x="1052.0" y="677.0" font-size="13">Sara Ek</text>
+  <line x1="48.0" y1="712.0" x2="1152.0" y2="712.0" stroke="#bbbbbb" stroke-width="1"/>
+  <text x="48.0" y="742.0" font-size="13" fill="#666666">Visar 4 av 12</text>
+  <rect x="520.0" y="726.0" width="160.0" height="36.0" rx="8" fill="#fff" stroke="#222222" stroke-width="1.5"/>
+  <text x="600.0" y="748.9" font-size="14" font-weight="bold" text-anchor="middle">Visa fler</text>
+  <rect x="24.0" y="96.0" width="1152.0" height="684.0" rx="10" fill="none" stroke="#222222" stroke-width="2.5"/>
+  <circle cx="520.5" cy="146.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
+  <text x="520.5" y="150.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">1</text>
+  <circle cx="1144.0" cy="206.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
+  <text x="1144.0" y="210.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">2</text>
+  <circle cx="338.0" cy="330.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
+  <text x="338.0" y="334.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">3</text>
+  <circle cx="1066.0" cy="330.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
+  <text x="1066.0" y="334.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">4</text>
+  <circle cx="36.0" cy="550.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
+  <text x="36.0" y="554.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">5</text>
+  <text x="24.0" y="820.0" font-size="16" font-weight="bold">Anteckningar</text>
+  <circle cx="35.0" cy="845.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
+  <text x="35.0" y="849.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">1</text>
+  <text x="54.0" y="850.0" font-size="14">Fliken Arkiv (UC-4.A1). Ruttansvarig ser stängda problem från alla</text>
+  <text x="54.0" y="869.0" font-size="14">fartyg och terminaler på rutten (1 dec 1). Arkivet läses bara av</text>
+  <text x="54.0" y="888.0" font-size="14">Ruttansvarig. Personal och skiftledare ser bara öppna problem på sin</text>
+  <text x="54.0" y="907.0" font-size="14">enhet.</text>
+  <circle cx="35.0" cy="933.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
+  <text x="35.0" y="937.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">2</text>
+  <text x="54.0" y="938.0" font-size="14">Skrivskyddat: inga knappar för att ändra eller öppna igen, och ett</text>
+  <text x="54.0" y="957.0" font-size="14">direkt anrop mot en skriv-endpoint nekas (UC-4.F1). Inget raderas</text>
+  <text x="54.0" y="976.0" font-size="14">(KF-6).</text>
+  <circle cx="35.0" cy="1002.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
+  <text x="35.0" y="1006.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">3</text>
+  <text x="54.0" y="1007.0" font-size="14">Fritext i plats, beskrivning och stängningsnotering. Filter på enhet</text>
+  <text x="54.0" y="1026.0" font-size="14">(fartyg eller terminal), kategori och läge (UC-4.A1).</text>
+  <circle cx="627.0" cy="845.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
+  <text x="627.0" y="849.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">4</text>
+  <text x="646.0" y="850.0" font-size="14">Perioden går minst ett år bakåt (30 nov 4).</text>
+  <circle cx="627.0" cy="876.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
+  <text x="627.0" y="880.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">5</text>
+  <text x="646.0" y="881.0" font-size="14">Platsen står som den skrevs. Sökningen hittar ”Hytt 7312” och ”hytt</text>
+  <text x="646.0" y="900.0" font-size="14">7312” (KF-12). Inga träffar: ”Inga stängda problem matchar sökningen.”</text>
+</svg>
