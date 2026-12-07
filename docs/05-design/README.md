@@ -42,9 +42,9 @@ söker i arkivet.
 | V-id | Namn | Bildfil | Roll | Use case-flöden |
 |---|---|---|---|---|
 | V-1 | Inloggning | [V-1-inloggning.svg](wireframes/V-1-inloggning.svg) | Personal, Skiftledare, Ruttansvarig | Ingången till alla inloggade flöden, UC-6.F2 |
-| V-2 | Översikt för enheten | [V-2-oversikt-enhet.svg](wireframes/V-2-oversikt-enhet.svg) | Personal, Skiftledare, Ruttansvarig | UC-1.H steg 1 och 4, UC-2.H steg 1–3, UC-3.H steg 3, UC-1.A1, UC-2.A2, UC-2.A3, UC-3.A2 |
-| V-3 | Logga problem | [V-3-logga-problem.svg](wireframes/V-3-logga-problem.svg) | Personal, Skiftledare | UC-1.H steg 1–3, UC-1.A2, UC-1.A3, UC-1.F1, UC-1.F2 |
-| V-4 | Problemdetalj och redigera | [V-4-problemdetalj-redigera.svg](wireframes/V-4-problemdetalj-redigera.svg) | Personal, Skiftledare | UC-2.H steg 4–5, UC-3.H steg 1, UC-2.A1, UC-2.F1, UC-2.F2, UC-3.A3 |
+| V-2 | Översikt för enheten | [V-2-oversikt-enhet.svg](wireframes/V-2-oversikt-enhet.svg) | Personal, Skiftledare, Ruttansvarig | UC-1.H steg 1 och 4, UC-2.H steg 1–3, UC-3.H steg 3, UC-1.A1, UC-2.A2, UC-2.A3, UC-2.F3, UC-3.A2 |
+| V-3 | Logga problem | [V-3-logga-problem.svg](wireframes/V-3-logga-problem.svg) | Personal, Skiftledare | UC-1.H steg 1–3, UC-1.A2, UC-1.A3, UC-1.F1, UC-1.F2, UC-1.F3 |
+| V-4 | Problemdetalj och redigera | [V-4-problemdetalj-redigera.svg](wireframes/V-4-problemdetalj-redigera.svg) | Personal, Skiftledare | UC-2.H steg 4–5, UC-3.H steg 1, UC-2.A1, UC-2.F1, UC-2.F2, UC-2.F3, UC-3.A3 |
 | V-5 | Stäng problem | [V-5-stang-problem.svg](wireframes/V-5-stang-problem.svg) | Skiftledare | UC-3.H steg 1–3, UC-3.A1, UC-3.F1, UC-3.F2 |
 | V-6 | Skriv överlämningsanteckning | [V-6-overlamningsanteckning.svg](wireframes/V-6-overlamningsanteckning.svg) | Skiftledare | UC-3.H steg 4, UC-2.H steg 2, UC-3.A2 |
 | V-7 | Topp fem återkommande per fartyg | [V-7-topp-fem.svg](wireframes/V-7-topp-fem.svg) | Ruttansvarig | UC-4.H steg 1–3, UC-4.A2, UC-4.A3 |
@@ -68,7 +68,8 @@ Så läses bilderna: de numrerade ringarna hör till anteckningarna bredvid elle
 etiketten *Önskvärt* är en funktion som är önskvärd men inte nödvändig för kärnflödet. Etiketten *Bara skiftledare*
 visar ett element som bara syns för den rollen. Rutorna märkta *Tillstånd* visar fel- och tomtillstånd. Av
 följdfrågorna KF-11–KF-14 vilar bara skiftet i terminalen fortfarande på ett antagande, märkt *KF-11; i terminalen
-antagande*.
+antagande*. Att Kan inte åtgärdas ombord är ett stängt läge vilar också på ett antagande, om svaret 30 nov 5, och är
+märkt så i V-5.
 
 ### V-1 Inloggning
 
@@ -115,7 +116,8 @@ Här skriver skiftledaren den anteckning i fritext som visas överst i översikt
 
 ### V-7 Topp fem återkommande per fartyg
 
-Vyn visar ruttansvarig de fem vanligaste återkommande problemen per fartyg de senaste 30 dagarna, i läsläge.
+Ruttansvarigs startvy efter inloggningen visar de fem vanligaste återkommande problemen per fartyg de senaste 30
+dagarna, i läsläge.
 
 ![V-7 Topp fem återkommande per fartyg, wireframe](wireframes/V-7-topp-fem.svg)
 

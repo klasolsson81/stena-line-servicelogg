@@ -45,7 +45,7 @@
   <text x="788.0" y="392.0" font-size="14">7 dec</text>
   <text x="938.0" y="392.0" font-size="14">1</text>
   <line x1="48.0" y1="409.0" x2="1152.0" y2="409.0" stroke="#bbbbbb" stroke-width="1"/>
-  <text x="1140.0" y="397.0" font-size="14" text-decoration="underline" text-anchor="end">Dölj detaljer</text>
+  <text x="1140.0" y="392.0" font-size="14" text-decoration="underline" text-anchor="end">Dölj detaljer</text>
   <rect x="98.0" y="417.0" width="1054.0" height="36.0" rx="0" fill="#e4e4e4" stroke="none" stroke-width="1.5"/>
   <text x="106.0" y="440.0" font-size="13" font-weight="bold">Avgång</text>
   <text x="416.0" y="440.0" font-size="13" font-weight="bold">Svårighetsgrad</text>
@@ -99,10 +99,10 @@
   <text x="788.0" y="759.0" font-size="14">8 dec</text>
   <text x="938.0" y="759.0" font-size="14">1</text>
   <line x1="48.0" y1="776.0" x2="1152.0" y2="776.0" stroke="#bbbbbb" stroke-width="1"/>
-  <text x="1140.0" y="635.0" font-size="14" text-decoration="underline" text-anchor="end">Visa detaljer</text>
-  <text x="1140.0" y="678.0" font-size="14" text-decoration="underline" text-anchor="end">Visa detaljer</text>
-  <text x="1140.0" y="721.0" font-size="14" text-decoration="underline" text-anchor="end">Visa detaljer</text>
-  <text x="1140.0" y="764.0" font-size="14" text-decoration="underline" text-anchor="end">Visa detaljer</text>
+  <text x="1140.0" y="630.0" font-size="14" text-decoration="underline" text-anchor="end">Visa detaljer</text>
+  <text x="1140.0" y="673.0" font-size="14" text-decoration="underline" text-anchor="end">Visa detaljer</text>
+  <text x="1140.0" y="716.0" font-size="14" text-decoration="underline" text-anchor="end">Visa detaljer</text>
+  <text x="1140.0" y="759.0" font-size="14" text-decoration="underline" text-anchor="end">Visa detaljer</text>
   <text x="48.0" y="806.0" font-size="13" fill="#666666">Återkommande betyder samma kategori och samma plats minst två gånger inom 30 dagar. Platsen jämförs utan mellanslag i början och slutet och utan skillnad på</text>
   <text x="48.0" y="824.0" font-size="13" fill="#666666">stora och små bokstäver. Både öppna och stängda problem räknas, även ”Kan inte åtgärdas ombord”.</text>
   <rect x="24.0" y="96.0" width="1152.0" height="752.0" rx="10" fill="none" stroke="#222222" stroke-width="2.5"/>

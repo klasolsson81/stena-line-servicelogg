@@ -3,7 +3,7 @@
   <rect x="0" y="0" width="900" height="1361" fill="#ffffff"/>
   <rect x="0.0" y="0.0" width="900.0" height="72.0" rx="0" fill="#e4e4e4" stroke="none" stroke-width="1.5"/>
   <text x="24.0" y="36.0" font-size="24" font-weight="bold">V-4 Problemdetalj och redigera</text>
-  <text x="24.0" y="60.0" font-size="14" fill="#444444">Roll: Personal, Skiftledare · Mobil 390 × 844 · UC-2.H steg 4–5, UC-3.H steg 1, UC-2.A1, UC-2.F1, UC-2.F2, UC-3.A3</text>
+  <text x="24.0" y="60.0" font-size="14" fill="#444444">Roll: Personal, Skiftledare · Mobil 390 × 844 · UC-2.H steg 4–5, UC-3.H steg 1, UC-2.A1, UC-2.F1, UC-2.F2, UC-2.F3, UC-3.A3</text>
   <text x="876.0" y="36.0" font-size="13" text-anchor="end" fill="#666666">Wireframe · påhittad data</text>
   <rect x="24.0" y="96.0" width="390.0" height="844.0" rx="36" fill="#fff" stroke="#222222" stroke-width="3"/>
   <text x="54.0" y="121.0" font-size="13" font-weight="bold">14:58</text>
@@ -85,8 +85,10 @@
   <rect x="478.0" y="568.0" width="358.0" height="92.0" rx="6" fill="#fff" stroke="#666666" stroke-width="1.5"/>
   <text x="490.0" y="592.0" font-size="15">Läcker vatten under handfatet. Golvet är</text>
   <text x="490.0" y="613.0" font-size="15">blött och toaletten är avstängd.</text>
-  <rect x="478.0" y="682.0" width="358.0" height="48.0" rx="8" fill="#222222" stroke="#222222" stroke-width="1.5"/>
-  <text x="657.0" y="711.2" font-size="15" font-weight="bold" text-anchor="middle" fill="#fff">Spara ändringar</text>
+  <text x="478.0" y="678.0" font-size="12" fill="#666666">Skriv inte passagerarens namn eller andra</text>
+  <text x="478.0" y="693.0" font-size="12" fill="#666666">personuppgifter i beskrivningen.</text>
+  <rect x="478.0" y="712.0" width="358.0" height="48.0" rx="8" fill="#222222" stroke="#222222" stroke-width="1.5"/>
+  <text x="657.0" y="741.2" font-size="15" font-weight="bold" text-anchor="middle" fill="#fff">Spara ändringar</text>
   <line x1="400.0" y1="210.0" x2="427.0" y2="210.0" stroke="#666666" stroke-width="1.2" stroke-dasharray="2 2"/>
   <circle cx="438.0" cy="210.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
   <text x="438.0" y="214.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">1</text>
@@ -108,9 +110,9 @@
   <line x1="838.0" y1="262.0" x2="859.0" y2="262.0" stroke="#666666" stroke-width="1.2" stroke-dasharray="2 2"/>
   <circle cx="870.0" cy="262.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
   <text x="870.0" y="266.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">7</text>
-  <line x1="838.0" y1="706.0" x2="859.0" y2="706.0" stroke="#666666" stroke-width="1.2" stroke-dasharray="2 2"/>
-  <circle cx="870.0" cy="706.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
-  <text x="870.0" y="710.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">8</text>
+  <line x1="838.0" y1="736.0" x2="859.0" y2="736.0" stroke="#666666" stroke-width="1.2" stroke-dasharray="2 2"/>
+  <circle cx="870.0" cy="736.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
+  <text x="870.0" y="740.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">8</text>
   <text x="24.0" y="980.0" font-size="16" font-weight="bold">Anteckningar</text>
   <circle cx="35.0" cy="1005.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
   <text x="35.0" y="1009.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">1</text>
@@ -118,7 +120,7 @@
   <text x="54.0" y="1029.0" font-size="14">Exemplet är Malin Linds eget problem från pågående</text>
   <text x="54.0" y="1048.0" font-size="14">avgång. Personal och skiftledare når bara öppna</text>
   <text x="54.0" y="1067.0" font-size="14">problem på sin egen enhet. Ett stängt problem eller</text>
-  <text x="54.0" y="1086.0" font-size="14">ett problem på en annan enhet ger 404 (MB-1.1).</text>
+  <text x="54.0" y="1086.0" font-size="14">ett problem på en annan enhet ger 404 (UC-2.F3, MB-1.1).</text>
   <circle cx="35.0" cy="1112.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
   <text x="35.0" y="1116.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">2</text>
   <text x="54.0" y="1117.0" font-size="14">Avgången där problemet rapporterades. Problemet</text>
@@ -149,9 +151,9 @@
   <text x="496.0" y="1136.0" font-size="14">knapp för att radera (UC-3.F2).</text>
   <circle cx="477.0" cy="1162.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
   <text x="477.0" y="1166.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">7</text>
-  <text x="496.0" y="1167.0" font-size="14">Samma fält, hänvisning och validering som i V-3</text>
-  <text x="496.0" y="1186.0" font-size="14">(UC-2.H steg 5). Läget ändras inte här, det görs i</text>
-  <text x="496.0" y="1205.0" font-size="14">V-5.</text>
+  <text x="496.0" y="1167.0" font-size="14">Samma fält, hänvisning, påminnelse och validering</text>
+  <text x="496.0" y="1186.0" font-size="14">som i V-3 (UC-2.H steg 5). Läget ändras inte här,</text>
+  <text x="496.0" y="1205.0" font-size="14">det görs i V-5.</text>
   <circle cx="477.0" cy="1231.0" r="11" fill="#222222" stroke="#fff" stroke-width="2"/>
   <text x="477.0" y="1235.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">8</text>
   <text x="496.0" y="1236.0" font-size="14">”Spara ändringar” går tillbaka till detaljen.</text>
