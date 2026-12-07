@@ -16,18 +16,18 @@ Stena Line har verksamhet i Skandinavien, runt Storbritannien och i Baltikum, oc
 
 ## Intressenter
 
-*Antagande: Behoven nedan bygger på kundmejlet och är preliminära tills svaren på kundfrågorna kommer in, särskilt när det gäller vem som får skicka meddelanden till passagerare.*
+*Behoven nedan bygger på kundmejlet och kundens svar i tråden 7 december 2026 (se [02 Kundfrågor](02-kundfragor.md)).*
 
 ### Användare
 
 - **Personal ombord:** Loggar problem som uppstår ombord och följer upp vad som händer mellan skiften.
 - **Personal i hamn:** Loggar problem i terminalen eller vid avgång och påverkas av hur ärenden hanteras inför och under avgången.
-- **Skiftledare:** Har överblick vid skiftbytet, tar emot överlämnade problem och samordnar åtgärder, och skickar eventuellt korta meddelanden till passagerare om det ingår i rollen.
+- **Skiftledare:** Har överblick vid skiftbytet, tar emot överlämnade problem och samordnar åtgärder, och är den enda som får skriva korta meddelanden till passagerarna.
 - **Ruttansvarig:** Följer mönster och återkommande problem över tid inom sin linje, där varje linje ansvarar för sin egen lönsamhet.
 
 ### Övriga som berörs eller har intresse
 
-- **Passagerare:** Påverkas av att problem ombord och i terminalen åtgärdas, av korta meddelanden (till exempel när restaurangen stänger tidigare) och av informationen i appen My Trips (Mina Resor).
+- **Passagerare:** Påverkas av att problem ombord och i terminalen åtgärdas, och av korta meddelanden (till exempel när restaurangen stänger tidigare) på en publik sida för avgången, som de når utan inloggning.
 - **Personal som åtgärdar problemen (till exempel underhåll, teknik eller butik):** Behöver tydlig information om vad som är fel för att kunna laga utrustning, rätta skyltning eller hantera stängda ytor.
 - **Driftchef ombordservice:** Har intresse av att serviceproblem fångas upp, lämnas över mellan skiften och blir färre när återkommande brister uppmärksammas.
 - **Fackliga företrädare och skyddsombud:** Bevakar arbetsmiljön och hur uppföljningen per skift används, så att loggen inte upplevs som kontroll eller övervakning av personalen.
