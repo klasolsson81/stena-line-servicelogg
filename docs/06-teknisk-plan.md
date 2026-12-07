@@ -2,9 +2,447 @@
 
 ## Domänmodell
 
+Modellen bygger på kundens svar i [02 Kundfrågor](02-kundfragor.md), på [use cases](03-use-cases.md), på
+[user stories](04-user-stories.md) och på [behörighetsmatrisen](#behörighetsmatris). Entiteter och fält har de namn
+de får i koden. Ett fält som kan sakna värde står som "null" i kommentaren.
+
+```mermaid
+erDiagram
+    Route ||--o{ Departure : "har"
+    Ship ||--o{ Departure : "seglar"
+    Terminal ||--o{ Departure : "avgår från"
+    Terminal ||--o{ Departure : "ankommer till"
+    Ship |o--o{ Problem : "äger"
+    Terminal |o--o{ Problem : "äger"
+    Departure |o--o{ Problem : "rapporterat på"
+    Departure |o--o{ Problem : "stängt på"
+    Ship |o--o{ HandoverNote : "gäller"
+    Terminal |o--o{ HandoverNote : "gäller"
+    Departure ||--o{ PassengerMessage : "har"
+    Ship |o--o{ AppUser : "arbetar på"
+    Terminal |o--o{ AppUser : "arbetar i"
+    AppUser ||--o{ Problem : "skapar"
+    AppUser |o--o{ Problem : "stänger"
+    AppUser ||--o{ HandoverNote : "skriver"
+    AppUser ||--o{ PassengerMessage : "skriver"
+    AppUser |o--o{ PassengerMessage : "ändrade senast"
+    AppUser ||--o{ RefreshToken : "har"
+
+    Route {
+        int Id PK
+        string Name "Göteborg–Frederikshavn"
+    }
+    Ship {
+        int Id PK
+        string Name "M/S Nordvind eller M/S Sydvind"
+    }
+    Terminal {
+        int Id PK
+        string Name "Terminal Göteborg eller Terminal Frederikshavn"
+    }
+    Departure {
+        int Id PK
+        string Code UK "t.ex. AVG-101"
+        int RouteId FK
+        int ShipId FK
+        int FromTerminalId FK
+        int ToTerminalId FK
+        DateTimeOffset DepartsAt "UTC"
+        DateTimeOffset ArrivesAt "UTC"
+    }
+    Problem {
+        Guid Id PK
+        int ShipId FK "ägare ombord, annars null"
+        int TerminalId FK "ägare i terminalen, annars null"
+        int ReportedDepartureId FK "avgången där det rapporterades, null i terminalen"
+        int ResolvedDepartureId FK "avgången där det stängdes, null om öppet eller i terminalen"
+        ProblemCategory Category "fast lista"
+        string Location "fritext, 1–100 tecken"
+        ProblemSeverity Severity "Low, Medium, High"
+        string Description "1–500 tecken"
+        ProblemStatus Status "Open, Fixed, CannotBeFixedOnboard. Stängt är arkiverat"
+        string ClosingNote "krävs vid stängning, null om öppet"
+        string AssigneeName "önskvärt, fritext, null"
+        string CreatedById FK
+        DateTimeOffset CreatedAt "UTC"
+        string ClosedById FK "null om öppet"
+        DateTimeOffset ClosedAt "UTC, null om öppet"
+    }
+    HandoverNote {
+        Guid Id PK
+        int ShipId FK "enheten ombord, annars null"
+        int TerminalId FK "enheten i terminalen, annars null"
+        string Text "fritext, 1–1000 tecken"
+        string CreatedById FK "skiftledaren"
+        DateTimeOffset CreatedAt "UTC, den senaste visas"
+    }
+    PassengerMessage {
+        Guid Id PK
+        int DepartureId FK
+        string Text "1–200 tecken, ren text"
+        bool IsHidden "dold i stället för raderad"
+        string CreatedById FK "skiftledaren ombord"
+        DateTimeOffset CreatedAt "UTC"
+        string ChangedById FK "senast ändrat eller dolt av, null om aldrig ändrat"
+        DateTimeOffset ChangedAt "UTC, null om aldrig ändrat"
+    }
+    AppUser {
+        string Id PK "Identity"
+        string Email UK "inloggning"
+        string PasswordHash "Identity, aldrig klartext"
+        string DisplayName "påhittat namn"
+        string Role "via Identitys rolltabeller, en roll per användare"
+        int ShipId FK "personal ombord, annars null"
+        int TerminalId FK "personal i hamn, annars null"
+    }
+    RefreshToken {
+        Guid Id PK
+        string UserId FK
+        string TokenHash UK "SHA-256, aldrig klartext"
+        Guid FamilyId "kedjan som återkallas"
+        DateTimeOffset CreatedAt "UTC"
+        DateTimeOffset ExpiresAt "UTC, 7 dagar"
+        DateTimeOffset UsedAt "UTC, null tills den roterats"
+        DateTimeOffset RevokedAt "UTC, null tills den återkallats"
+    }
+```
+
+### Beslut i modellen
+
+- **Ett problem ägs av ett fartyg eller en terminal** (KF-2, 30 nov 3). En check constraint i databasen kräver att
+  precis ett av `ShipId` och `TerminalId` är satt, och att `ReportedDepartureId` är satt för problem ombord och saknas
+  för problem i terminalen. Alla öppna problem på fartyget visas på den pågående avgången, oavsett vilken avgång de
+  rapporterades på, så inget flyttas mellan avgångar (UC-3.A2). `ResolvedDepartureId` sätts när ett problem ombord
+  stängs.
+- **Arkiverat är detsamma som stängt** (KF-6, 30 nov 4, 30 nov 5). Stängningen sätter `Status` till `Fixed` eller
+  `CannotBeFixedOnboard` och fyller i `ClosingNote`, `ClosedById` och `ClosedAt`. Att `CannotBeFixedOnboard` är ett
+  stängt läge bygger på UC-3.A1 och AK-2.1.2 (antagande om svaret 30 nov 5). Det finns ingen egen arkivflagga eller
+  arkivtabell som kan komma i otakt med läget, och inget raderas. Arkivet består av alla stängda problem, så hela
+  historiken går att söka, även mer än ett år bakåt.
+- **Återkommande räknas fram och lagras inte** (KF-4, 30 nov 6). Topp fem för ett fartyg räknas vid anropet: de
+  problem på fartyget som skapades de senaste 30 dygnen räknat från aktuell tid (`TimeProvider`), i alla lägen,
+  grupperade på kategori och normaliserad plats (`Trim` och skiftlägesokänsligt, KF-12). En grupp med minst
+  två problem är återkommande. Grupperna sorteras med flest problem först, och vid lika antal visas den grupp som
+  senast rapporterades först (AK-3.1.2). De fem första visas (UC-4.A2, UC-4.A3). `CannotBeFixedOnboard` räknas med,
+  så att ruttansvarig ser mönstret (UC-3.A1, AK-2.1.2; antagande om svaret 30 nov 5). Terminalens problem ingår inte,
+  eftersom kunden vill se topp fem per fartyg.
+- **Kategori, svårighetsgrad och läge är fasta listor** (enums), så att formuläret, valideringen och regeln för
+  återkommande problem använder samma värden. I JSON skickas värdena som text.
+
+  | Enum | Värden i koden | I gränssnittet |
+  |---|---|---|
+  | `ProblemCategory` | `Cabin`, `RestaurantAndShop`, `Cleaning`, `SignageAndWayfinding`, `TechnologyAndWifi`, `Other` | Hytt, Restaurang/butik, Städ, Skyltning/hitta, Teknik/wifi, Övrigt (KF-14). Ingen kategori för säkerhet (30 nov 9) |
+  | `ProblemSeverity` | `Low`, `Medium`, `High` | Låg, Medel, Hög (KF-3). Ordningen används när listan sorteras med Hög överst (KF-8) |
+  | `ProblemStatus` | `Open`, `Fixed`, `CannotBeFixedOnboard` | Öppen, Åtgärdad, Kan inte åtgärdas ombord (30 nov 5) |
+
+- **Skift är ingen tabell** (KF-11). Skiftet räknas fram på servern ur de seedade avgångarna och aktuell tid från
+  `TimeProvider`. `Departure` har heller inget fält som säger att avgången är avslutad.
+  - Ombord är ett skift en avgång (KF-11). Skiftet är fartygets pågående avgång: den första av fartygets avgångar som
+    inte har ankommit (`ArrivesAt` efter nu). Skiftet slutar när fartyget ankommer, så tiden i hamn mellan två
+    avgångar hör till nästa avgång.
+  - En avgång räknas som avslutad och överlämnad när fartygets nästa avgång är pågående (KF-11, AK-1.3.3, AK-2.3.1).
+  - I terminalen, som inte har egna avgångar, är skiftet 8 timmar från problemets `CreatedAt` (KF-11; i terminalen
+    antagande).
+  - Personal får rätta ett eget problem samma skift, alltså innan avgången är avslutad och överlämnad: så länge
+    `ReportedDepartureId` är fartygets pågående avgång, eller i terminalen så länge mindre än 8 timmar har gått sedan
+    `CreatedAt` (KF-6, AK-1.3.1–AK-1.3.3, KF-11; i terminalen antagande).
+  - Ett öppet problem med Hög har varit öppet mer än ett skift när det har följt med till minst en avgång till, alltså
+    när `ReportedDepartureId` inte längre är den pågående avgången, eller i terminalen när 8 timmar eller mer har gått
+    sedan `CreatedAt` (1 dec 4, AK-2.3.1, AK-2.3.2, KF-11; i terminalen antagande). Då markeras det. Markeringen
+    visas för alla som ser enhetens lista, inte bara för skiftledaren (UC-2.A2,
+    [behörighetsmatrisen](#behörighetsmatris)).
+- **Dataavgränsningen enligt behörighetsmatrisen** bygger på fälten nedan. Inget av dem kan sättas av klienten.
+  - `AppUser.ShipId` eller `AppUser.TerminalId` blir `unit_type` och `unit_id` i token vid inloggningen. Namnen
+    `unit_type` och `unit_id` är förslag som bestäms i #41. Ruttansvarig har ingen av dem och läser hela rutten, som
+    är den enda i version 1 (KF-5).
+  - Ett fartygs- eller terminal-id i anropet är bara ett filter för Ruttansvarig. För Personal och Skiftledare
+    ignoreras det, och svaret gäller den egna enheten i token (MB-1.3, AK-1.2.3).
+  - `unit_type` avgör vilken kolumn som jämförs med `unit_id`: `Problem.ShipId` och `HandoverNote.ShipId` när
+    `unit_type` är `Ship`, och `Problem.TerminalId` och `HandoverNote.TerminalId` när den är `Terminal`. Fartyg och
+    terminaler har var sin id-serie, så samma id kan finnas i båda. Ett avgångsmeddelande avgränsas genom sin avgångs
+    `ShipId`.
+  - `Problem.Status` ingår i avgränsningen för Personal och Skiftledare, som bara ser de öppna problemen på sin enhet.
+    Ett stängt problem ger dem 404, eftersom arkivet läses av Ruttansvarig (UC-4.A1).
+  - `Problem.CreatedById` jämförs med `sub` när Personal rättar ett problem.
+- **Användare och roller.** `AppUser` är en användare i ASP.NET Core Identity (#41) med en roll, som lagras i
+  Identitys rolltabeller (`AspNetUserRoles`). Kontona seedas (#38), och det finns ingen registrering. En ändrad enhet
+  syns i token först vid nästa inloggning eller förnyelse av token.
+- **Överlämningsanteckningen** sparas per enhet, och den senaste visas överst för nästa skift (4 dec 6). Äldre
+  anteckningar ligger kvar. I terminalen skrivs den av skiftledaren i terminalen (KF-13).
+- **Avgångsmeddelandet hör till en avgång**, inte till ett problem (KF-7). `IsHidden` tar bort det från den publika
+  sidan utan att radera det (UC-5.A1).
+- **Avgångens kod** (`Code`, till exempel `AVG-101`) är det namn som acceptanskriterierna och testdatan använder för en
+  avgång. Koden seedas och är unik.
+- **Refresh tokens** (#44) sparas bara som SHA-256-hash. `FamilyId` är kedjan som återkallas när en redan använd token
+  dyker upp igen.
+- **Tid** sparas i UTC som `DateTimeOffset` och visas i `Europe/Stockholm` (#37).
+- **Rutt, fartyg, terminaler, avgångar och användare seedas** (KF-5, #38). Det finns ingen admin-roll och inga
+  endpoints för att ändra dem.
+
+### Must-stories i modellen
+
+Acceptanskriterierna i varje Must-story i [04 User stories](04-user-stories.md) går att uppfylla med entiteterna och
+fälten ovan.
+
+| Story | Det i modellen som acceptanskriterierna bygger på |
+|---|---|
+| US-1.1 Logga ett nytt serviceproblem | `Problem` med `Category`, `Location`, `Severity`, `Description`, `CreatedById` och `CreatedAt`. Ombord sätts `ShipId` och `ReportedDepartureId`, i terminalen bara `TerminalId` (AK-1.1.1, AK-1.1.2). Ett klagomål från en passagerare är ett vanligt `Problem` (AK-1.1.3). `Category`, `Location`, `Severity` och `Description` krävs, och en plats eller beskrivning med bara blanksteg räknas som tom (AK-1.1.4). `ProblemCategory` saknar säkerhet (AK-1.1.5). `AppUser.Role` avgör att Ruttansvarig inte får logga problem (AK-1.1.6) |
+| US-1.2 Visa öppna problem sorterade efter svårighetsgrad | `Problem.Status`, `Severity` och `CreatedAt` för sorteringen (AK-1.2.1). `Ship` och `Terminal` för ruttansvarigs val (AK-1.2.2). `Problem.ShipId` och `TerminalId` jämförs med enheten i token (AK-1.2.3) |
+| US-1.3 Redigera problem under rätt behörighetsfönster | `Problem.CreatedById`, `ReportedDepartureId` och `CreatedAt`, tillsammans med `Departure.ArrivesAt` för skiftregeln (AK-1.3.1–AK-1.3.5, KF-11; i terminalen antagande) |
+| US-2.1 Stänga ett problem med notering och arkivering | `Problem.Status` (`Fixed` eller `CannotBeFixedOnboard`), `ClosingNote`, `ClosedById`, `ClosedAt` och `ResolvedDepartureId` (AK-2.1.1, AK-2.1.2). `ClosingNote` krävs vid stängning, och en notering med bara blanksteg räknas som tom (AK-2.1.3). `AppUser.Role` avgör att Personal inte får stänga, och inget raderas (AK-2.1.4) |
+| US-2.2 Skriva och ta emot överlämning mellan skift | `Problem.ShipId` som ägare, så att öppna problem följer fartyget till nästa avgång (AK-2.2.1). `HandoverNote` per enhet med `CreatedAt`, där den senaste visas (AK-2.2.2, AK-2.2.3; terminalen: KF-13). `AppUser.Role` avgör att Personal inte får skriva anteckningen (AK-2.2.4) |
+| US-2.3 Eskalera Hög-problem som varit öppet mer än ett skift | `Problem.Severity`, `Status`, `ReportedDepartureId` och `CreatedAt`, tillsammans med `Departure.ArrivesAt` för markeringen (AK-2.3.1, AK-2.3.2, KF-11; i terminalen antagande) |
+| US-3.1 Visa topp fem återkommande problem per fartyg | `Problem.ShipId`, `Category`, `Location` och `CreatedAt` i alla lägen, räknat fram vid anropet (AK-3.1.1–AK-3.1.3, KF-12) |
+| US-3.2 Söka i det historiska arkivet | Stängda problem med ursprungsdata, `ClosingNote` och `ClosedAt`. Inget raderas, så ett år bakåt finns kvar. `ShipId`, `TerminalId` och `Category` används som filter (AK-3.2.1). Inget i modellen återöppnar ett stängt problem (AK-3.2.2) |
+
 ## Arkitektur
 
+Systemet är en React-app som anropar ett .NET 10 Web API med JSON över HTTPS. API:t har lagren controllers → services
+→ repositories → EF Core, och EF Core läser och skriver databasen. Inloggningen sker med ASP.NET Core Identity och en
+kortlivad JWT med roll och enhet (#41). Databasmotorn väljs och motiveras i #38.
+
+```mermaid
+flowchart LR
+    subgraph Klient["Webbläsare, mobil först"]
+        SPA["React-app<br/>Vite och TypeScript"]
+    end
+    subgraph Api[".NET 10 Web API"]
+        MW["Middleware<br/>HTTPS, CORS, rate limiting,<br/>fel som ProblemDetails"]
+        AUTH["JwtBearer och policyer<br/>401 utan giltig token,<br/>403 vid fel roll"]
+        AC["AuthController"]
+        ASVC["AuthService och TokenService<br/>lösenord, lockout och tokens"]
+        UM["Identity UserManager och<br/>RefreshTokenRepository"]
+        C["Controllers<br/>tunna: DTO in, DTO ut"]
+        S["Services<br/>affärsregler och avgränsning ur token,<br/>tid från TimeProvider"]
+        DL["Domänlogik<br/>skift, markering, plats, stängning"]
+        R["Repositories<br/>frågor filtrerade på enheten"]
+        EF["EF Core<br/>IdentityDbContext och migreringar"]
+    end
+    DB[("Databas")]
+
+    SPA -->|"JSON över HTTPS,<br/>Authorization: Bearer"| MW
+    MW --> AUTH
+    AUTH -->|"login, refresh, logout:<br/>öppna"| AC
+    AUTH -->|"fallback-policyn: token krävs,<br/>utom för publika läsningar"| C
+    AC --> ASVC
+    ASVC --> UM
+    UM --> EF
+    AC -.->|"JWT med sub, role,<br/>unit_type och unit_id"| SPA
+    C -->|"request-DTO och CurrentUser"| S
+    S --> DL
+    S --> R
+    R --> EF
+    EF -->|"SQL med parametrar"| DB
+```
+
+### Lagren
+
+Affärsreglerna ligger i services och i domänlogiken. Controllers är tunna, DTO:er används vid gränsen mot klienten,
+alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37).
+
+| Lager | Ansvar | Hör inte hit |
+|---|---|---|
+| React-app | Vyer per roll, mobil först. Formulär med samma valideringsregler som servern för snabb återkoppling. En gemensam API-klient som skickar access token. Döljer knappar som rollen saknar | Behörighetsbeslut. Det är API:t som nekar |
+| Middleware, JwtBearer och policyer | HTTPS, CORS för den egna frontenden (`Frontend:Origin`), rate limiting, `UseExceptionHandler` som ger ProblemDetails, JWT-validering (401), fallback-policyn och namngivna rollpolicyer (403) | Avgränsning per post |
+| Controllers | Tar emot request-DTO:n, som `[ApiController]` validerar (400). Läser `CurrentUser` (`sub`, `role`, `unit_type`, `unit_id`) ur claims, anropar en service och översätter resultatet till statuskod och response-DTO. `AuthController` anropar `AuthService` på samma sätt | `DbContext` och affärsregler |
+| Services | Affärsreglerna: avgränsningen ur token, vem som får ändra, stängning, markering, pågående avgång och topp fem. Vid inloggningen kontrollerar `AuthService` lösenordet och `TokenService` utfärdar tokens. Får sina beroenden via konstruktorn och returnerar resultat och DTO:er, aldrig HTTP-typer eller entiteter | HTTP och SQL |
+| Domänlogik | Rena regler utan beroenden: skiftregeln, markeringen, normaliseringen av plats och livscykeln, till exempel `Problem.Close(...)` som kräver notering. Testas med enhetstester | Databas och HTTP |
+| Repositories | Interface med EF Core bakom. Filtrerar i databasfrågan, även på enheten, med LINQ och parametrar. Vid inloggningen fungerar Identitys `UserManager` och ett `RefreshTokenRepository` som repositories | Affärsregler |
+| EF Core och Identity | `IdentityDbContext`, relationer, migreringar och seed (#38). Identity hashar lösenorden | |
+| Databas | Relationsdatabas. Motorn väljs i #38 | |
+
+### Inloggning och roller
+
+1. Användaren loggar in med e-post och lösenord (`POST /api/auth/login`). `AuthService` låter Identitys `UserManager`
+   jämföra lösenordet med hashen, och kontot låses efter fem misslyckade försök (#41). Rate limitern begränsar
+   antalet försök per minut och svarar 429 över taket (#45, MB-4.1).
+2. `TokenService` utfärdar en JWT (HS256, 15 minuter) med `sub`, `role`, `unit_type` och `unit_id` från `AppUser`, och
+   en refresh token (#44), som sparas som hash via `RefreshTokenRepository`. Tokenen innehåller inget namn och ingen
+   e-post.
+3. React-appen skickar access token i `Authorization`-headern. Appen läser `role` och `unit_type` ur tokenen för att
+   välja vyer, men det är bara för visningen.
+4. API:t kontrollerar varje anrop i den ordning som behörighetsmatrisen anger: token (401), roll (403), avgränsning i
+   databasfrågan (404) och sist reglerna för en post som rollen får se. En token med ändrat claim har fel signatur och
+   ger 401 (MB-4.2).
+
+### Ett anrop genom lagren
+
+Exemplet är Personal som rättar ett problem (UC-2.H steg 4–5, US-1.3), `PUT /api/problems/{id}`.
+
+```mermaid
+flowchart TD
+    A["React-app skickar PUT /api/problems/{id}<br/>med Bearer-token och UpdateProblemRequest"] --> B{"JwtBearer:<br/>giltig token?"}
+    B -->|"nej"| E401["401 ProblemDetails"]
+    B -->|"ja"| C{"Rollpolicy:<br/>Personal eller Skiftledare?"}
+    C -->|"nej"| E403R["403 ProblemDetails"]
+    C -->|"ja"| D{"ProblemsController:<br/>giltig request-DTO?"}
+    D -->|"nej"| E400["400 ProblemDetails med felen per fält"]
+    D -->|"ja"| F["ProblemsController läser CurrentUser ur claims<br/>och anropar ProblemService"]
+    F --> G["ProblemService hämtar via ProblemRepository<br/>ett öppet problem med id, unit_type och unit_id ur token,<br/>i samma databasfråga"]
+    G --> H{"Hittat?"}
+    H -->|"nej"| E404["404 ProblemDetails"]
+    H -->|"ja"| I{"Domänlogik med aktuell tid från ProblemService:<br/>Skiftledare, eller skaparen under samma skift?"}
+    I -->|"nej"| E403P["403 ProblemDetails:<br/>bara skiftledaren får ändra nu"]
+    I -->|"ja"| J["ProblemService uppdaterar entiteten,<br/>repositoryt sparar med EF Core"]
+    J --> K["ProblemsController svarar 200 med ProblemDto"]
+```
+
+Formen på indata, som obligatoriska fält, längder och tillåtna värden, prövas med attributen på request-DTO:n. Regler
+som beror på data, tid eller vem som anropar, som enhet, skapare, skift och läge, prövas i servicen och domänlogiken.
+Servicen returnerar ett resultat, och controllern gör om det till statuskod: hittades inte blir 404, nekat blir 403
+och lyckat blir 200 med en DTO.
+
 ## API-endpoints
+
+Alla sökvägar under `/api` tar emot och returnerar JSON. Request och response är DTO:er, aldrig entiteter, och
+felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
+
+- **Öppet eller inloggat.** Fallback-policyn kräver inloggning för allt som inte är markerat **Öppen** i tabellen.
+  Öppna är `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /health` och de två publika
+  läs-endpointerna för avgångssidan. Det finns ingen registrering. Ett anrop till något annat utan giltig token ger 401
+  (MB-3.1, MB-4.2).
+- **Roller.** Kolumnen Roller följer [behörighetsmatrisen](#behörighetsmatris). En inloggad roll som inte står i
+  kolumnen får 403. Egen enhet är fartyget eller terminalen i token. En post på en annan enhet ger 404, samma svar som
+  när posten inte finns (MB-1.1, MB-1.2). Personal och Skiftledare ser bara de öppna problemen på sin enhet, så ett
+  stängt problem ger dem också 404. Arkivet med de stängda problemen läses av Ruttansvarig (UC-4.A1).
+- **Skiftledare i terminalen** (KF-13) har samma behörighet som skiftledaren ombord, men för terminalen: att
+  ändra andras öppna problem, stänga, tilldela ansvarig person och skriva överlämningsanteckningen. Det gäller
+  `PUT /api/problems/{id}`, `POST /api/problems/{id}/close`, `PUT /api/problems/{id}/assignee` och
+  `POST /api/handover-notes`. Skiftledaren i terminalen skriver inga avgångsmeddelanden (UC-5.F2).
+- **Inget i anropet styr avgränsningen.** Ingen sökväg, query, header eller request-DTO tar emot roll, egen enhet,
+  skapare, skift eller tidpunkter som servern sätter (`CreatedAt`, `ClosedAt`). Ett id i sökvägen pekar bara ut
+  posten. Ett fartygs- eller terminal-id i query, `shipId` eller `terminalId`, är bara ett filter för Ruttansvarig,
+  som får se hela rutten och väljer en enhet inom den. För Personal och Skiftledare ignoreras det: enheten läses
+  alltid ur token, och svaret är 200 med den egna enhetens data (MB-1.3, AK-1.2.3). En enskild post utanför den egna
+  enheten ger 404 (MB-1.1, MB-1.2). Okända fält i JSON ignoreras, så ett extra fält som `shipId` eller `role` i en
+  body, eller `status` när ett problem skapas eller rättas, ändrar ingenting (MB-2.3). Läget ändras bara när
+  skiftledaren stänger ett problem (`CloseProblemRequest.status`).
+- **Statuskoder** har samma betydelse i alla endpoints (#37): 200 med data, 201 med `Location` när något skapas, 204
+  utan innehåll, 400 vid ogiltig indata med felen per fält, 401, 403 och 404 enligt behörighetsmatrisen, 405 för en
+  metod som sökvägen inte har, 409 vid krock med ett tillstånd och 429 med `Retry-After` över taket för antal anrop.
+  Varje endpoint med body kan också ge 413 och 415, och varje endpoint kan ge 500 utan stacktrace. 405, 413, 415 och
+  500 står inte på varje rad.
+- **(önskvärt)** betyder att endpointen hör till ett önskvärt flöde och byggs efter kärnan (30 nov 7).
+- **Use case och User story.** Kolumnen Use case pekar ut flödena i [use cases](03-use-cases.md), och kolumnen User
+  story pekar ut storyn i [04 User stories](04-user-stories.md). Inloggningen och `/health` hör inte till någon user
+  story.
+
+| Metod | Sökväg | Roller | Request-DTO | Response-DTO | Statuskoder | Use case | User story |
+|---|---|---|---|---|---|---|---|
+| POST | `/api/auth/login` | **Öppen**, utan access token | `LoginRequest` | `TokenResponse` | 200, 400, 401, 429 | Förvillkor i UC-1–UC-5 | Behövs inte |
+| POST | `/api/auth/refresh` | **Öppen**, utan access token | `RefreshRequest` | `TokenResponse` | 200, 400, 401 | Förvillkor i UC-1–UC-5 | Behövs inte |
+| POST | `/api/auth/logout` | **Öppen**, utan access token | `RefreshRequest` | – | 204, 400 | – | Behövs inte |
+| GET | `/health` | **Öppen**, utan access token | – | Text: `Healthy` eller `Unhealthy` | 200, 503 | – | Behövs inte |
+| GET | `/api/problems` | Personal, Skiftledare: egen enhet ur token. Ruttansvarig: vald enhet | Query, bara för Ruttansvarig: `shipId` eller `terminalId` | `UnitProblemsDto` | 200, 400, 401, 404 | UC-2.H steg 1 och 3, UC-1.A1, UC-2.A2, UC-2.A3, UC-2.F3, UC-3.A2 | US-1.2, US-2.2, US-2.3 |
+| POST | `/api/problems` | Personal, Skiftledare: egen enhet | `CreateProblemRequest` | `ProblemDto` | 201, 400, 401, 403, 409 | UC-1.H, UC-1.A2, UC-1.F1, UC-1.F2, UC-1.F3 | US-1.1 |
+| GET | `/api/problems/similar` (önskvärt) | Personal, Skiftledare: egen enhet | Query: `category`, `location` | `ProblemDto[]` | 200, 400, 401, 403 | UC-1.A3 | US-1.4 |
+| GET | `/api/problems/{id}` | Personal, Skiftledare: öppna problem på egen enhet. Ruttansvarig: alla, även stängda | – | `ProblemDto` | 200, 401, 404 | UC-2.H steg 4, UC-2.A3, UC-2.F3, UC-3.H steg 1, UC-4.H steg 3, UC-4.A1 | US-1.2, US-1.3, US-2.1, US-3.1, US-3.2 |
+| PUT | `/api/problems/{id}` | Personal: eget öppet problem under samma skift. Skiftledare: öppna problem på egen enhet | `UpdateProblemRequest` | `ProblemDto` | 200, 400, 401, 403, 404 | UC-2.H steg 4–5, UC-2.A1, UC-2.F1, UC-2.F2, UC-2.F3, UC-4.F1 | US-1.2, US-1.3, US-3.2 |
+| POST | `/api/problems/{id}/close` | Skiftledare: öppna problem på egen enhet | `CloseProblemRequest` | `ProblemDto` | 200, 400, 401, 403, 404, 409 | UC-3.H steg 1–3, UC-3.A1, UC-3.F1, UC-3.F2, UC-4.F1 | US-2.1, US-3.2 |
+| PUT | `/api/problems/{id}/assignee` (önskvärt) | Skiftledare: öppna problem på egen enhet | `AssignProblemRequest` | `ProblemDto` | 200, 400, 401, 403, 404 | UC-3.A3 | US-2.4 |
+| GET | `/api/handover-notes/latest` | Personal, Skiftledare: egen enhet ur token. Ruttansvarig: vald enhet | Query, bara för Ruttansvarig: `shipId` eller `terminalId` | `HandoverNoteDto` | 200, 204, 400, 401, 404 | UC-2.H steg 2, UC-2.A3 | US-1.2, US-2.2 |
+| POST | `/api/handover-notes` | Skiftledare: egen enhet | `CreateHandoverNoteRequest` | `HandoverNoteDto` | 201, 400, 401, 403 | UC-3.H steg 4 | US-2.2 |
+| GET | `/api/ships` | Ruttansvarig | – | `UnitDto[]` | 200, 401, 403 | UC-2.A3, UC-4.H steg 1, UC-4.A1 | US-1.2, US-3.1, US-3.2 |
+| GET | `/api/terminals` | Ruttansvarig | – | `UnitDto[]` | 200, 401, 403 | UC-2.A3, UC-4.A1 | US-1.2, US-3.2 |
+| GET | `/api/recurring-problems` | Ruttansvarig | Query: `shipId` (krävs) | `RecurringProblemDto[]` | 200, 400, 401, 403, 404 | UC-4.H, UC-4.A2, UC-4.A3 | US-3.1 |
+| GET | `/api/archive` | Ruttansvarig | Query: `ArchiveQuery` | `PagedResult<ProblemDto>` | 200, 400, 401, 403 | UC-4.A1, UC-4.F1 | US-3.2 |
+| GET | `/api/departures` (önskvärt) | Skiftledare ombord: eget fartyg | – | `ShipDepartureDto[]` | 200, 401, 403 | UC-5.H steg 1, UC-5.A1 | US-3.3 |
+| POST | `/api/departures/{departureId}/messages` (önskvärt) | Skiftledare ombord: eget fartygs pågående avgång | `CreatePassengerMessageRequest` | `PassengerMessageDto` | 201, 400, 401, 403, 404, 409 | UC-5.H, UC-5.A2, UC-5.F1, UC-5.F2 | US-3.3 |
+| PUT | `/api/departures/{departureId}/messages/{messageId}` (önskvärt) | Skiftledare ombord: alla meddelanden på eget fartygs pågående avgång | `UpdatePassengerMessageRequest` | `PassengerMessageDto` | 200, 400, 401, 403, 404, 409 | UC-5.A1, UC-5.F1 | US-3.3 |
+| POST | `/api/departures/{departureId}/messages/{messageId}/hide` (önskvärt) | Skiftledare ombord: alla meddelanden på eget fartygs pågående avgång | – | – | 204, 401, 403, 404, 409 | UC-5.A1 | US-3.3 |
+| GET | `/api/public/departures` (önskvärt) | **Öppen**, utan access token | – | `PublicDepartureDto[]` | 200, 429 | UC-6.H steg 1, UC-6.A2 | US-3.4 |
+| GET | `/api/public/departures/{departureId}` (önskvärt) | **Öppen**, utan access token | – | `PublicDepartureDetailDto` | 200, 400, 404, 429 | UC-6.H steg 2, UC-5.H steg 3, UC-6.A1, UC-6.F1 | US-3.3, US-3.4 |
+
+### Kommentarer till endpointerna
+
+- **Inloggningen** ger samma 401 för fel e-post och fel lösenord (#41). Refresh och logout tar emot refresh token i
+  body. Väljer #44 en cookie i stället, flyttas den dit och `RefreshRequest` försvinner. Logout svarar 204 även när
+  refresh token är okänd eller redan återkallad, så att svaret inte avslöjar något.
+- **`GET /api/problems`** returnerar de öppna problemen på en enhet, med Hög först, sedan Medel och Låg, och äldst
+  först inom samma nivå (KF-8, UC-1.A1, AK-1.2.1). Personal och Skiftledare får alltid enheten i token, även om
+  anropet har `shipId` eller `terminalId`, och svaret är då 200 med den egna enhetens problem (AK-1.2.3, MB-1.3).
+  Ruttansvarig måste ange precis ett av `shipId` och `terminalId`, annars 400, och en enhet som inte finns ger 404.
+- **`POST /api/problems`** sätter ägaren från `unit_type` och `unit_id`, `ReportedDepartureId` till fartygets pågående
+  avgång, `CreatedById` från `sub` och `CreatedAt` från `TimeProvider`. 409 betyder att fartyget saknar en pågående
+  avgång bland de seedade avgångarna. `Location` pekar på `GET /api/problems/{id}`.
+- **`GET /api/problems/similar`** returnerar öppna problem på egen enhet med samma kategori och normaliserad plats
+  (KF-12), så att formuläret kan varna innan problemet sparas.
+- **Problemets och avgångsmeddelandets id är `Guid`**, så att id:n inte går att räkna upp. De interna routerna har
+  villkoren `{id:guid}`, `{departureId:int}` och `{messageId:guid}`. Ett id i fel format matchar då ingen route och
+  ger 404 för den som är inloggad, samma som ett id som inte finns, och 401 utan token enligt fallback-policyn.
+- **`PUT /api/problems/{id}`** ger 403 till Personal som inte skapade problemet eller vars skift har slutat, med
+  beskedet att bara skiftledaren får ändra nu (UC-2.F1, UC-2.F2, AK-1.3.2–AK-1.3.4). Skiftet har slutat ombord när
+  fartyget har ankommit och nästa avgång är pågående (AK-1.3.3, KF-11), och i terminalen när 8 timmar har gått sedan
+  problemet skapades (AK-1.3.2, KF-11; i terminalen antagande). Ett stängt problem ger 404 för Personal och
+  Skiftledare, enligt behörighetsmatrisen, så det går inte att ändra eller återöppna (UC-4.F1).
+- **`POST /api/problems/{id}/close`** stänger och arkiverar problemet och svarar 200 med det stängda problemet som
+  `ProblemDto` (AK-2.1.1). Servern sätter `ClosedById`, `ClosedAt` och, ombord, `ResolvedDepartureId` till fartygets
+  pågående avgång. 409 betyder, som i `POST /api/problems`, att fartyget saknar en pågående avgång. Ett redan stängt
+  problem ger 404, och Personal får 403 (AK-2.1.4, MB-2.1).
+- **Radering.** Inget raderas (KF-6). `DELETE /api/problems/{id}` finns inte och ger 405 för inloggade (AK-2.1.4).
+  Utan token ger den 401 enligt fallback-policyn.
+- **`GET /api/handover-notes/latest`** ger 204 när enheten inte har någon anteckning än. Personal och Skiftledare får
+  alltid enheten i token, och Ruttansvarig måste ange precis ett av `shipId` och `terminalId`, som i
+  `GET /api/problems`.
+- **`POST /api/handover-notes`** sparar en ny anteckning för enheten i token, och äldre anteckningar ligger kvar.
+  `Location` pekar på `GET /api/handover-notes/latest`, som visar den nya anteckningen tills en nyare skrivs. Det
+  finns ingen endpoint för en enskild anteckning, eftersom bara den senaste visas (UC-2.H steg 2, AK-2.2.2). Personal
+  får 403 (AK-2.2.4, MB-2.1).
+- **`GET /api/recurring-problems`** ger 0–5 rader, sorterade med högst `count` först. Vid lika antal visas den grupp
+  som senast rapporterades först, enligt `lastReportedAt` (AK-3.1.2). En tom lista visas som tomtillståndet i UC-4.A3
+  (AK-3.1.3). Ett fartyg som inte finns ger 404.
+- **`GET /api/archive`** söker bland stängda problem, sorterade med det senast stängda först.
+- **`GET /api/departures`** returnerar fartygets avgångar som inte har ankommit, med den pågående markerad
+  (`isCurrent`) och med avgångarnas meddelanden, även dolda.
+- **Avgångsmeddelanden** publiceras, redigeras och döljs bara på det egna fartygets pågående avgång (UC-5.H, UC-5.A1,
+  AK-3.3.1). Skiftledaren ombord får redigera och dölja alla meddelanden på den avgången, även de som en annan
+  skiftledare har skrivit (AK-3.3.2). Servicen sätter då `ChangedById` från `sub` och `ChangedAt` från `TimeProvider`,
+  så det syns vem som senast ändrade eller dolde ett meddelande (se hotmodellen, #35). En annan avgång på det
+  egna fartyget, till exempel en som har ankommit eller en senare, ger 409 i `POST .../messages`,
+  `PUT .../messages/{messageId}` och `POST .../messages/{messageId}/hide`. En avgång på ett annat fartyg, eller ett
+  meddelande som inte hör till avgången, ger 404. Personal och skiftledare i terminalen får 403 (UC-5.F2, AK-3.3.4,
+  MB-2.2, KF-13). `Location` från `POST .../messages` pekar på `GET /api/public/departures/{departureId}`, där
+  meddelandet visas. Det finns ingen endpoint för ett enskilt meddelande.
+- **De publika endpointerna** visar bara meddelanden som inte är dolda. Listan visar dagens avgångar i
+  `Europe/Stockholm`, och detaljen visar varje seedad avgång, så att länken från `POST .../messages` fungerar även när
+  den pågående avgången avgår i morgon. Ett avgångs-id som inte finns ger 404, och ett som inte är ett heltal ger 400
+  (UC-6.F1, AK-3.4.3). Frontend visar samma felsida för båda. Den publika routen har inget villkor som
+  `{departureId:int}`, eftersom en sökväg som ingen route matchar faller under fallback-policyn och då ger 401 till en
+  besökare utan inloggning. Taket för antal anrop ligger i #57 (MB-3.2) och ger 429 med `Retry-After`.
+- **Mätvärdena** (#34) räknas fram ur fälten och endpointerna ovan och kräver inga nya, se [Mätvärden](#mätvärden).
+
+### DTO:er
+
+Fälten skickas i camelCase. Enums skickas som text, till exempel `"High"`. Textfält prövas efter `Trim` och sparas
+trimmade, så att en text med bara blanksteg ger 400 (AK-1.1.4, AK-2.1.3). Response-DTO:erna innehåller inga
+användar-id:n, e-postadresser eller lösenordshashar. Vem som loggade eller stängde ett problem och vem som skrev en
+anteckning eller ett meddelande visas med visningsnamnet (`AppUser.DisplayName`) i vyerna. Om den som anropar får
+ändra ett problem räknas ut på servern (`canEdit`). Den publika sidan visar inga namn.
+
+| DTO | Fält | Regler och kommentar |
+|---|---|---|
+| `LoginRequest` | `email`, `password` | Båda krävs |
+| `TokenResponse` | `accessToken`, `expiresAt`, `refreshToken`, `displayName` | Access token gäller 15 minuter (#41) och refresh token 7 dagar (#44). `displayName` är namnet som appen visar för den inloggade, eftersom tokenen inte innehåller något namn |
+| `RefreshRequest` | `refreshToken` | Krävs |
+| `CreateProblemRequest` | `category`, `location`, `severity`, `description` | Alla krävs (KF-3, UC-1.F1, AK-1.1.4). `category` är ett av värdena i `ProblemCategory`. `location` 1–100 tecken efter `Trim`. `description` 1–500 tecken efter `Trim`. Inga fält för enhet, avgång, skapare eller tid |
+| `UpdateProblemRequest` | `category`, `location`, `severity`, `description` | Samma regler som `CreateProblemRequest` |
+| `CloseProblemRequest` | `status`, `closingNote` | `status` är `Fixed` eller `CannotBeFixedOnboard`. `closingNote` 1–500 tecken efter `Trim` (30 nov 5, UC-3.F1, AK-2.1.3) |
+| `AssignProblemRequest` | `assigneeName` | 1–100 tecken efter `Trim`, fritext (önskvärt, 1 dec 5) |
+| `ProblemDto` | `id`, `unitType`, `unitId`, `unitName`, `reportedDeparture`, `resolvedDeparture`, `category`, `location`, `severity`, `description`, `status`, `closingNote`, `assigneeName`, `createdByName`, `createdAt`, `closedByName`, `closedAt`, `isFlagged`, `canEdit` | `reportedDeparture` och `resolvedDeparture` är `DepartureRefDto` eller null. `createdByName` och `closedByName` är visningsnamn, `closedByName` null om öppet. `isFlagged` är sant för ett öppet problem med Hög som varit öppet mer än ett skift (KF-11, 1 dec 4), och skickas till alla som ser problemet. `canEdit` räknas för den som anropar |
+| `UnitProblemsDto` | `unitType`, `unitId`, `unitName`, `currentDeparture`, `problems` | `currentDeparture` är `DepartureRefDto`, null i terminalen. `problems` är `ProblemDto[]` i sorteringsordning |
+| `DepartureRefDto` | `id`, `code`, `from`, `to`, `departsAt` | `code` är avgångens kod, till exempel `AVG-101`. `from` och `to` är terminalernas namn |
+| `CreateHandoverNoteRequest` | `text` | 1–1000 tecken efter `Trim` |
+| `HandoverNoteDto` | `id`, `text`, `authorName`, `createdAt` | `authorName` är skiftledarens visningsnamn |
+| `UnitDto` | `id`, `name` | För fartyg och terminaler |
+| `RecurringProblemDto` | `category`, `location`, `count`, `openCount`, `lastReportedAt`, `problemIds` | `count` är minst 2. `openCount` är hur många av dem som är öppna nu. `lastReportedAt` är det senaste `createdAt` i gruppen och avgör ordningen vid lika antal. `location` är den senast rapporterade stavningen. `problemIds` leder till `GET /api/problems/{id}` |
+| `ArchiveQuery` | `q`, `category`, `status`, `shipId`, `terminalId`, `from`, `to`, `page`, `pageSize` | Alla valfria. `q` söker i plats, beskrivning och stängningsnotering. `status` är `Fixed` eller `CannotBeFixedOnboard`. `from` och `to` gäller `closedAt`. `pageSize` högst 50 |
+| `PagedResult<ProblemDto>` | `items`, `page`, `pageSize`, `totalCount` | |
+| `ShipDepartureDto` | `id`, `code`, `from`, `to`, `departsAt`, `arrivesAt`, `isCurrent`, `messages` | `messages` är `PassengerMessageDto[]` |
+| `CreatePassengerMessageRequest` | `text` | 1–200 tecken efter `Trim` (30 nov 8, 4 dec 9, UC-5.F1, AK-3.3.3). Texten sparas och returneras oförändrad, bortsett från `Trim`. Den tolkas aldrig som HTML, och frontend visar den som text (MB-5.1, MB-5.2) |
+| `UpdatePassengerMessageRequest` | `text` | Samma regler som `CreatePassengerMessageRequest` |
+| `PassengerMessageDto` | `id`, `departureId`, `text`, `isHidden`, `authorName`, `createdAt`, `changedByName`, `changedAt` | `authorName` är visningsnamnet på skiftledaren som skrev meddelandet och `changedByName` på den som senast ändrade eller dolde det. `changedByName` och `changedAt` är null om meddelandet aldrig har ändrats. Bara i den interna listan, aldrig på den publika sidan |
+| `PublicDepartureDto` | `id`, `shipName`, `from`, `to`, `departsAt`, `arrivesAt` | |
+| `PublicDepartureDetailDto` | `id`, `shipName`, `from`, `to`, `departsAt`, `arrivesAt`, `messages` | `messages` är `PublicMessageDto[]` med `text` och `publishedAt`, bara meddelanden som inte är dolda. Inga id:n för meddelanden och inga uppgifter om personalen |
 
 ## Behörighetsmatris
 
@@ -103,10 +541,12 @@ Namnen `unit_type` och `unit_id` är förslag. De slutliga namnen bestäms med i
 | Ruttansvarig | Hela rutten Göteborg–Frederikshavn: alla fartyg och terminaler, öppna problem, överlämningsanteckningar, arkivet minst ett år bakåt och de fem vanligaste återkommande problemen per fartyg (1 dec 1, KF-4, 30 nov 4) | Inget, bara läsning (1 dec 1) | `role` = Ruttansvarig. Tokenen har ingen enhet. Version 1 har en rutt (KF-5), så rollen räcker |
 | Passagerare (oinloggad) | Bara den publika avgångssidan: avgångarna på rutten och de aktiva meddelandena för varje avgång (30 nov 8, 1 dec 9). Inga problem, anteckningar eller uppgifter om personalen | Inget | Ingen token. Bara de endpoints som uttryckligen är öppna: `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /health` och de publika läs-endpointerna för avgångssidan. Allt annat ligger bakom fallback-policyn |
 
-- **Inget i anropet styr avgränsningen.** Request-DTO:er har inga fält för roll, enhet, skapare, skift eller läge.
-  Fält som klienten ändå skickar med, till exempel `role` eller `status`, ignoreras (MB-2.3). Skaparen sätts från
-  `sub` och enheten från `unit_type` och `unit_id`. Den aktiva avgången och skiftet räknas ut på servern från de
-  seedade avgångarna och aktuell tid (`TimeProvider`).
+- **Inget i anropet styr avgränsningen.** Request-DTO:er har inga fält för roll, enhet, skapare eller skift. Läget
+  ändras bara när skiftledaren stänger ett problem och väljer Åtgärdad eller Kan inte åtgärdas ombord
+  (`CloseProblemRequest.status`, AK-2.1.1, AK-2.1.2). Fält som klienten ändå skickar med, till exempel `role`, eller
+  `status` när ett problem skapas eller rättas, ignoreras (MB-2.3). Skaparen sätts från `sub` och enheten från
+  `unit_type` och `unit_id`. Den aktiva avgången och skiftet räknas ut på servern från de seedade avgångarna och
+  aktuell tid (`TimeProvider`).
 - **Ett id i URL:en pekar bara ut posten.** Ett problems, en avgångs eller ett avgångsmeddelandes id i URL:en säger
   bara vilken post anropet gäller. För Personal och Skiftledare jämför API:t postens fartyg eller terminal med
   `unit_id` i token, och stämmer de inte blir svaret 404, samma som när posten inte finns (MB-1.1, MB-1.2). För dem
