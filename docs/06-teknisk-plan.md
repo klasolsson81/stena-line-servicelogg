@@ -454,13 +454,13 @@ anteckning eller ett meddelande visas med visningsnamnet (`AppUser.DisplayName`)
 ## Behörighetsmatris
 
 Matrisen bygger på kundens svar i [02 Kundfrågor](02-kundfragor.md), på [use cases](03-use-cases.md) och på user
-stories och missbruksberättelser i [04 User stories](04-user-stories.md). Role-fältet har tre roller: Personal,
-Skiftledare och Ruttansvarig (4 dec 1). Personal finns både ombord och i hamn, och Skiftledare även i terminalen
-(KF-13). Båda har en kolumn för ombord och en för i hamn, eftersom enhetstypen i token (fartyg eller terminal) ändrar
-några regler. Passagerare är ingen roll i Role-fältet utan en besökare utan inloggning (UC-6). Två regler i matrisen
-vilar fortfarande på antaganden i [Frågor som saknar svar](02-kundfragor.md#frågor-som-saknar-svar) och gäller tills
-kunden svarar: skiftet i terminalen, 8 timmar från att problemet skapades, märkt "(KF-11; i terminalen antagande)",
-och att Kan inte åtgärdas ombord är ett stängt läge (svar 30 nov 5, UC-3.A1, AK-2.1.2).
+stories och missbruksberättelser i [04 User stories](04-user-stories.md). Appen har tre roller (`AppUser.Role`, claim
+`role`): Personal, Skiftledare och Ruttansvarig (4 dec 1). Personal finns både ombord och i hamn, och Skiftledare även
+i terminalen (KF-13). Båda har en kolumn för ombord och en för i hamn, eftersom enhetstypen i token (fartyg eller
+terminal) ändrar några regler. Passagerare är ingen roll i appen utan en besökare utan inloggning (UC-6). Två regler i
+matrisen vilar fortfarande på antaganden i [Frågor som saknar svar](02-kundfragor.md#frågor-som-saknar-svar) och
+gäller tills kunden svarar: skiftet i terminalen, 8 timmar från att problemet skapades, märkt "(KF-11; i terminalen
+antagande)", och att Kan inte åtgärdas ombord är ett stängt läge (svar 30 nov 5, UC-3.A1, AK-2.1.2).
 
 ### Vad varje roll får göra
 

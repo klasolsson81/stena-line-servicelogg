@@ -16,7 +16,7 @@ Omfattar registrering, visning, redigering och säkerhetsavgränsning av service
 
 Som Personal vill jag snabbt kunna registrera ett service- eller komfortproblem på mitt fartyg eller min terminal via mobilen så att felet dokumenteras och inte glöms bort.
 
-- **Prio:** Must · **Size:** M · **Role:** Personal · **Use case:** UC-1.H, UC-1.A2, UC-1.F1, UC-1.F2, UC-1.F3 · **Vy:** V-3 · **Kundfråga:** KF-3, KF-11, 30 nov 2, 30 nov 3, 30 nov 9, 1 dec 1, 1 dec 10
+- **Prio:** Must · **Size:** M · **Role:** Personal · **Use case:** UC-1.H, UC-1.A2, UC-1.F1, UC-1.F2, UC-1.F3 · **Vy:** V-3 · **Kundfråga:** KF-3, KF-11, KF-14, 30 nov 2, 30 nov 3, 30 nov 9, 1 dec 1, 1 dec 10
 - **Acceptanskriterier:**
   - **AK-1.1.1 (UC-1.H)** Givet att en användare med rollen Personal eller Skiftledare är inloggad och kopplad till fartyg "M/S Nordvind" med aktiv avgång "AVG-101", när användaren skickar in ett problem med kategori "Hytt", plats "Hytt 412", svårighetsgrad "Medel" och beskrivning "Trasig läslampa", så sparas problemet med skaparens ID, koppling till fartyget, ursprungsavgång "AVG-101" och skapandetidpunkt i UTC (visas i `Europe/Stockholm`).
   - **AK-1.1.2 (UC-1.H – Terminal)** Givet att en användare med rollen Personal är inloggad och kopplad till "Terminal Göteborg", när användaren skickar in ett giltigt problem, så sparas problemet kopplat till "Terminal Göteborg" utan avgångs-ID.
@@ -74,7 +74,7 @@ Som Skiftledare vill jag kunna stänga ett problem med statusen "Åtgärdad" ell
 
 Som Skiftledare vill jag att olösta problem automatiskt följer med till nästa skift och att jag kan skriva en överlämningsanteckning som syns överst för nästa skift så att ingen viktig information tappas bort vid skiftbyte.
 
-- **Prio:** Must · **Size:** M · **Role:** Skiftledare · **Use case:** UC-3.H, UC-3.A2, UC-2.H · **Vy:** V-6, V-2 · **Kundfråga:** KF-1, KF-2, KF-11, 1 dec 2, 4 dec 6
+- **Prio:** Must · **Size:** M · **Role:** Skiftledare · **Use case:** UC-3.H, UC-3.A2, UC-2.H · **Vy:** V-6, V-2 · **Kundfråga:** KF-1, KF-2, KF-11, KF-13, 1 dec 2, 4 dec 6
 - **Acceptanskriterier:**
   - **AK-2.2.1 (UC-3.A2)** Givet att ett problem på "M/S Nordvind" skapades under avgång "AVG-101" och fortfarande har status "Öppen" när avgång "AVG-102" blir aktiv, när en inloggad användare på "M/S Nordvind" öppnar V-2 under "AVG-102", så visas problemet fortsatt utan att ha kopierats eller flyttats manuellt.
   - **AK-2.2.2 (UC-3.H, UC-2.H steg 2)** Givet att en Skiftledare på "M/S Nordvind" sparar överlämningsanteckningen "Tekniker bokad till hamnuppehållet kl. 14:00" i V-6, när nästa skift öppnar översikten V-2 för "M/S Nordvind", så visas den senaste överlämningsanteckningen tydligt överst ovanför problemlistan.
@@ -216,12 +216,12 @@ Prioriteringen följer kundens ordning i 30 nov 7 och avgränsningen i #30 så a
 
 | Story | Epic | Prio | Size | Role | Use case | Vy | Kundfråga | Issue |
 |---|---|---|---|---|---|---|---|---|
-| US-1.1 | E1 | Must | M | Personal | UC-1.H, UC-1.A2, UC-1.F1, UC-1.F2, UC-1.F3 | V-3 | KF-3, KF-11, 30 nov 2, 30 nov 3, 30 nov 9, 1 dec 1, 1 dec 10 | [#74](https://github.com/klasolsson81/stena-line-servicelogg/issues/74) |
+| US-1.1 | E1 | Must | M | Personal | UC-1.H, UC-1.A2, UC-1.F1, UC-1.F2, UC-1.F3 | V-3 | KF-3, KF-11, KF-14, 30 nov 2, 30 nov 3, 30 nov 9, 1 dec 1, 1 dec 10 | [#74](https://github.com/klasolsson81/stena-line-servicelogg/issues/74) |
 | US-1.2 | E1 | Must | M | Personal | UC-2.H, UC-1.A1, UC-2.A3, UC-2.F3 | V-2 | KF-2, KF-8, 30 nov 3, 1 dec 1 | [#75](https://github.com/klasolsson81/stena-line-servicelogg/issues/75) |
 | US-1.3 | E1 | Must | M | Personal | UC-2.H, UC-2.A1, UC-2.F1, UC-2.F2 | V-4 | KF-6, KF-11, 1 dec 2 | [#76](https://github.com/klasolsson81/stena-line-servicelogg/issues/76) |
 | US-1.4 | E1 | Could | S | Personal | UC-1.A3 | V-3 | KF-10, KF-12 | [#77](https://github.com/klasolsson81/stena-line-servicelogg/issues/77) |
 | US-2.1 | E2 | Must | M | Skiftledare | UC-3.H, UC-3.A1, UC-3.F1, UC-3.F2 | V-5 | KF-6, KF-13, 30 nov 4, 30 nov 5, 1 dec 2 | [#78](https://github.com/klasolsson81/stena-line-servicelogg/issues/78) |
-| US-2.2 | E2 | Must | M | Skiftledare | UC-3.H, UC-3.A2, UC-2.H | V-6, V-2 | KF-1, KF-2, KF-11, 1 dec 2, 4 dec 6 | [#79](https://github.com/klasolsson81/stena-line-servicelogg/issues/79) |
+| US-2.2 | E2 | Must | M | Skiftledare | UC-3.H, UC-3.A2, UC-2.H | V-6, V-2 | KF-1, KF-2, KF-11, KF-13, 1 dec 2, 4 dec 6 | [#79](https://github.com/klasolsson81/stena-line-servicelogg/issues/79) |
 | US-2.3 | E2 | Must | S | Skiftledare | UC-2.A2 | V-2 | KF-8, KF-11, 1 dec 4 | [#80](https://github.com/klasolsson81/stena-line-servicelogg/issues/80) |
 | US-2.4 | E2 | Could | S | Skiftledare | UC-3.A3 | V-4 | 1 dec 5 | [#81](https://github.com/klasolsson81/stena-line-servicelogg/issues/81) |
 | US-3.1 | E3 | Must | M | Ruttansvarig | UC-4.H, UC-4.A2, UC-4.A3 | V-7 | KF-4, KF-10, KF-12, 30 nov 6, 30 nov 7 | [#82](https://github.com/klasolsson81/stena-line-servicelogg/issues/82) |

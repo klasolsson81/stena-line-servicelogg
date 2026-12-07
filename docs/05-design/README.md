@@ -43,7 +43,7 @@ typsnitt eller CDN.
 Startvyn är vyn som rollen kommer till efter inloggningen, som under [Wireframes](#wireframes). Ingången är vyn där
 rollens flöde börjar i prototypen.
 
-| Roll | Role-fältet | Persona och enhet | Ingång | Startvy |
+| Roll | Roll i appen | Persona och enhet | Ingång | Startvy |
 |---|---|---|---|---|
 | Personal ombord | Personal | Malin Lind, M/S Nordvind | V-1 Inloggning | V-2 Översikt för enheten |
 | Personal i hamn | Personal | Patrik Holm, Terminal Göteborg | V-1 Inloggning | V-2 Översikt för enheten |
@@ -170,7 +170,7 @@ skiftledaren just har stängt. Adressen till V-3 ger Ingen behörighet för Rutt
 
 ### Passagerare (oinloggad)
 
-Flöde: V-10. Följer UC-6 och hör till de önskvärda passagerarmeddelandena. Passagerare är ingen roll i Role-fältet.
+Flöde: V-10. Följer UC-6 och hör till de önskvärda passagerarmeddelandena. Passagerare är ingen roll i appen.
 
 | Steg | Vy | Vad användaren gör | Use case |
 |---|---|---|---|
