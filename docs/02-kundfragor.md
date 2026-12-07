@@ -59,24 +59,20 @@ för frågelistan och frågans nummer i den. Svaren på frågelistan från 4 dec
 ## Följdfrågor
 
 Ställda i kundens tråd på casesidan på Learnpoint 7 december 2026, efter kundens svar. Numreringen fortsätter efter
-KF-10 och är densamma som i tråden.
+KF-10 och är densamma som i tråden. Kunden svarade i tråden samma dag.
 
 | Id | Fråga | Svar | Vad svaret ändrade |
 |---|---|---|---|
-| KF-11 | Vad menas med ett skift i systemet, när ni säger "rätta samma skift" och "öppet mer än ett skift"?| Väntar på svar. | Antagande tills vidare, se Frågor som saknar svar. |
-| KF-12 | Hur ska systemet veta att två eller fler problem gäller samma plats, när platsen skrivs i fritext?| Väntar på svar. | Antagande tills vidare, se Frågor som saknar svar. |
-| KF-13 | Vem är ansvarig för att stänga problem i terminalen?| Väntar på svar. | Antagande tills vidare, se Frågor som saknar svar. |
-| KF-14 | Vilka kategorier behövs när man loggar ett problem?| Väntar på svar. | Antagande tills vidare, se Frågor som saknar svar. |
+| KF-11 | Vad menas med ett skift i systemet, när ni säger "rätta samma skift" och "öppet mer än ett skift"?| Väntar på svar. | Ett skift = en avgång. "Rätta samma skift" betyder innan avgången är avslutad och överlämnad. "Öppet mer än ett skift" betyder att problemet har följt med till minst en avgång till. | Bekräftar antagandet ombord. Förtydligar att skiftet slutar när avgången är avslutad och överlämnad, vilket påverkar domänmodellen (`docs/06`, #9). Märkningarna för skift ombord tas bort i `docs/03` (UC-1, UC-2.A2, UC-2.F1). Terminalen nämns inte, så antagandet om 8 timmar i terminalen står kvar (se Frågor som saknar svar). |
+| KF-12 | Hur ska systemet veta att två eller fler problem gäller samma plats, när platsen skrivs i fritext?| Väntar på svar. | Systemet behöver inte vara smart här. Två problem gäller samma plats när platsen är exakt samma text, utan hänsyn till stora/små bokstäver och mellanslag i början/slutet ("Hytt 7312" = "hytt 7312 "). Att det missar stavfel är okej i första versionen. Vill ni göra det bättre får ni gärna låta användaren välja plats ur en lista, men det är inget krav. | Bekräftar antagandet. Märkningen tas bort i `docs/03` (UC-1.A3, UC-4.H). Att välja plats ur en lista är inget krav och ingår inte i första versionen. |
+| KF-13 | Vem är ansvarig för att stänga problem i terminalen?| Väntar på svar. | Skiftledaren på terminalen stänger problem i terminalen, på samma sätt som skiftledaren ombord gör för fartyget. | Bekräftar antagandet. Märkningen tas bort i `docs/03` (UC-3, UC-5.F2) och i personan Henrik Berg i `docs/01`. |
+| KF-14 | Vilka kategorier behövs när man loggar ett problem?| Väntar på svar. | Hytt, Restaurang/butik, Städ, Skyltning/hitta, Teknik/wifi, Övrigt. Ingen kategori för säkerhet (se svaret om säkerhetsrapporteringen). | Ersätter antagandet om fem kategorier. Kategorierna används i formuläret (`docs/05-design`, #8, #32), domänmodellen (`docs/06`, #9) och acceptanskriterierna (`docs/04`, #6), där "Hytt & Inredning" byts mot "Hytt". |
 
 ## Frågor som saknar svar
 
-KF-1–KF-10 besvarades i tråden 7 december 2026. Följdfrågorna KF-11–KF-14 väntar på svar, och en sak i svaren är
-fortfarande oklar. Tills kunden svarar gäller antagandena nedan.
+KF-1–KF-14 är besvarade. Två antaganden står kvar, eftersom kunden inte har svarat på dem.
 
 | Fråga | Antagande tills kunden svarar | Påverkar |
 |---|---|---|
-| KF-11 Vad är ett skift? | Ombord (fartyg): ett skift motsvarar en avgång (samma avgångs-id som när problemet skapades), inte en fristående tidsperiod. Då går rättningsfönstret, överlämningen och markeringen av problem med Hög att räkna ut utan en separat skifttabell. I terminalen: ett skift motsvarar en 8-timmarsperiod från det att problemet skapades (eller samma kalenderdag), vilket styr både hamnpersonalens rättningsfönster och när ett olöst problem med Hög markeras. | Rätt att rätta under samma skift (KF-6), markeringen när Hög varit öppet mer än ett skift (svar 1 dec 4), överlämningsanteckningen (svar 4 dec 6) |
-| KF-12 Hur känns samma plats igen? | Normaliserad exakt jämförelse av fritexten (`Trim()` och skiftlägesokänsligt, till exempel `ToLowerInvariant()`), så att "Hytt 402" och "hytt 402 " matchar utan att platsfältet låses i en fast struktur i version 1. | Regeln för återkommande problem och topp fem per fartyg (KF-4, svar 30 nov 6) |
-| KF-13 Vem stänger problem i terminalen? | En skiftledare i terminalen, med samma behörighetslogik som ombord men kopplad till terminalen. Vanlig hamnpersonal kan bara skapa och rätta egna ärenden under samma skift. | Behörighetsmatrisen för terminalen (svar 30 nov 3) |
-| KF-14 Vilka kategorier finns? | Fem fasta kategorier som täcker både fartyg och terminal: Hytt & Inredning, Skyltar & Information, VVS & Sanitet, El & Belysning och Övrigt. | Formuläret, regeln för återkommande problem och seedad data (KF-3) |
+| KF-11 Vad är ett skift i terminalen? | Kunden svarade att ett skift är en avgång men nämnde inte terminalen, som inte har egna avgångar. I terminalen motsvarar ett skift därför 8 timmar från att problemet skapades. | Hamnpersonalens rätt att rätta under samma skift (AK-1.3.2) och markeringen av problem med Hög i terminalen (AK-2.3.2) |
 | Vad händer med ett problem som inte kan åtgärdas ombord? (svar 30 nov 5) | "Kan inte åtgärdas ombord" räknas som ett stängt läge, med obligatorisk stängningsnotering, så att problemet inte ligger kvar och markeras i den operativa listan för avgången. Det räknas ändå med i 30-dagarsstatistiken för återkommande problem, så att ruttansvarig ser mönstret och kan planera en åtgärd i land. | Livscykeln för ett problem (svar 30 nov 5), topp fem (KF-4) |
