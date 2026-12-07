@@ -56,8 +56,18 @@ för frågelistan och frågans nummer i den. Svaren på frågelistan från 4 dec
 | Tråden, frågor 4 dec, nr 9 | Hur ska personalen skicka korta meddelanden till passagerarna? | På en publik sida för avgången, utan inloggning, max 200 tecken. Ingen koppling till Mina Resor i första versionen. | |
 | Tråden, frågor 4 dec, nr 10 | Finns det särskilda säkerhetskrav eller begränsningar? | Ingen säkerhetsrapportering alls. Appen visar i stället en tydlig hänvisning till säkerhetsrapporteringssystemet. | |
 
-## Följdfrågor på frågestunden
+## Följdfrågor
+
+Ställda i kundens tråd på casesidan på Learnpoint 7 december 2026, efter kundens svar. Numreringen fortsätter efter
+KF-10 och är densamma som i tråden.
+
+| Id | Fråga | Svar | Vad svaret ändrade |
+|---|---|---|---|
+| KF-11 | Vad menas med ett skift i systemet, när ni säger "rätta samma skift" och "öppet mer än ett skift"? | | |
+| KF-12 | Hur ska systemet veta att två eller fler problem gäller samma plats, när platsen skrivs i fritext? | | |
+| KF-13 | Vem är ansvarig för att stänga problem i terminalen? | | |
+| KF-14 | Vilka kategorier behövs när man loggar ett problem? | | |
 
 ## Frågor som saknar svar
 
-Alla tio frågor (KF-1–KF-10) besvarades i tråden 7 december 2026.
+KF-1–KF-10 besvarades i tråden 7 december 2026. KF-11–KF-14 väntar på svar.
