@@ -56,12 +56,12 @@ Stena Line har verksamhet i Skandinavien, runt Storbritannien och i Baltikum, oc
 
 ### Henrik Berg – Skiftledare ombord (Role: Skiftledare)
 
-- **Arbetsplats och arbetsdag:** Leder det operativa arbetet under ett skift ombord på ett fartyg (KF-11, 1 dec 2). Samordnar personal och tekniker, tar beslut om prioriteringar och sköter överlämningen till nästa skift (KF-8, 1 dec 2, 1 dec 5). *Antagande: I terminalen finns en motsvarande skiftledare som stänger terminalens problem men inte skriver passagerarmeddelanden, eftersom ett meddelande hör till en avgång (KF-13, KF-7).*
+- **Arbetsplats och arbetsdag:** Leder det operativa arbetet under ett skift ombord på ett fartyg (KF-11, 1 dec 2). Samordnar personal och tekniker, tar beslut om prioriteringar och sköter överlämningen till nästa skift (KF-8, 1 dec 2, 1 dec 5). I terminalen finns en motsvarande skiftledare som stänger terminalens problem (KF-13). Den skriver inte passagerarmeddelanden, eftersom ett meddelande hör till en avgång (KF-7).
 - **Mål:** Ha full koll på alla olösta problem direkt när skiftet startar, se till att de allvarligaste felen åtgärdas först och lämna över en tydlig bild till nästa skiftledare utan att något tappas bort (KF-2, KF-8, KF-10, 4 dec 6).
 - **Frustrationer i dag:** Lägger mycket tid på att svara på frågor från personalen och jaga information från föregående skift (KF-1, KF-8). Det är svårt att snabbt se vilka allvarliga fel som har släpat efter över flera skift (1 dec 4).
 - **Behov i systemet:** En översikt där olösta problem från föregående skift ligger kvar och problem med hög svårighetsgrad syns tydligt överst, med en extra markering om ett hög-problem har varit öppet mer än ett skift (KF-2, KF-8, 1 dec 4). Behöver kunna stänga problem med en kort kommentar när de är lösta eller inte kan åtgärdas ombord (30 nov 5, 1 dec 2), skriva en överlämningsanteckning (4 dec 6) och publicera korta meddelanden (max 200 tecken) kopplade till en avgång för passagerarna (KF-7, 1 dec 2, 1 dec 9, 4 dec 9).
 - **Teknik och förutsättningar:** Använder sin jobbtelefon i farten under skiftet (30 nov 2). *Antagande: Kan även använda en arbetsstation vid skiftbyte och är van vid att fatta snabba beslut under press och kommunicera tydligt till resenärer.*
-- **Bygger på:** KF-1, KF-2, KF-7, KF-8, KF-10, KF-11, KF-13, 30 nov 2, 30 nov 5, 1 dec 2, 1 dec 4, 1 dec 5, 1 dec 9, 4 dec 6, 4 dec 9. Antagande: tillgång till arbetsstation vid skiftbyte, vana vid operativ ledning och en motsvarande skiftledare i terminalen.
+- **Bygger på:** KF-1, KF-2, KF-7, KF-8, KF-10, KF-11, KF-13, 30 nov 2, 30 nov 5, 1 dec 2, 1 dec 4, 1 dec 5, 1 dec 9, 4 dec 6, 4 dec 9. Antagande: tillgång till arbetsstation vid skiftbyte och vana vid operativ ledning.
 
 ### Eva Nyman – Ruttansvarig (Role: Ruttansvarig)
 
