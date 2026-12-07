@@ -120,7 +120,7 @@ Som Ruttansvarig vill jag kunna söka och filtrera bland arkiverade problem mins
 - **Prio:** Must · **Size:** M · **Role:** Ruttansvarig · **Use case:** UC-4.A1, UC-4.F1 · **Vy:** V-8 · **Kundfråga:** KF-6, 30 nov 4, 1 dec 1
 - **Acceptanskriterier:**
   - **AK-3.2.1 (UC-4.A1)** Givet att det finns arkiverade problem på "M/S Nordvind" skapade för 364 dagar sedan respektive 10 dagar sedan i UTC, när Ruttansvarig öppnar V-8 och filtrerar på "M/S Nordvind", kategori eller fritext, så returneras båda problemen med ursprungsdata och stängningsnotering.
-  - **AK-3.2.2 (UC-4.F1)** Givet att Ruttansvarig öppnar V-8, så visas inga kontroller för att redigera, radera eller återöppna problem, och anrop från Ruttansvarig mot PUT/PATCH/POST-endpoints för problem nekas med HTTP 403.
+  - **AK-3.2.2 (UC-4.F1)** Givet att Ruttansvarig öppnar V-8, så visas inga kontroller för att redigera, radera eller återöppna problem, och anrop från Ruttansvarig mot PUT/POST-endpoints för problem nekas med HTTP 403.
 
 #### US-3.3 Publicera och hantera avgångsmeddelanden (önskvärt)
 
