@@ -25,14 +25,14 @@ för frågelistan och frågans nummer i den. Svaren på frågelistan från 4 dec
 
 | Källa | Fråga (kortad) | Svar | Vad svaret ändrade |
 |---|---|---|---|
-| Tråden, frågor 30 nov, nr 1 | Vem får markera ett problem som åtgärdat, och vem får skicka meddelanden till passagerarna? | Skiftledaren markerar ett problem som åtgärdat. Bara skiftledaren får skriva ett meddelande till passagerarna. | |
+| Tråden, frågor 30 nov, nr 1 | Vem får markera ett problem som åtgärdat, och vem får skicka meddelanden till passagerarna? | Skiftledaren markerar ett problem som åtgärdat. Bara skiftledaren får skriva ett meddelande till passagerarna. || `docs/01-foretaget.md`, Intressenter: Skiftledare är den enda som får skriva meddelanden till passagerarna. |
 | Tråden, frågor 30 nov, nr 2 | Har all personal en egen jobbtelefon, eller delar de enheter? | All personal har en egen jobbtelefon. Det viktigaste flödet, att logga ett problem, måste fungera i mobilen. | |
 | Tråden, frågor 30 nov, nr 3 | Hur loggas problem som inte hör till en avgång, t.ex. en skylt i terminalen, och vem ser dem? | Problem i terminalen loggas på terminalen, inte på en avgång. Hamnpersonalen ser sin terminal, besättningen sitt fartyg. | |
 | Tråden, frågor 30 nov, nr 4 | Hur länge sparas ett loggat problem, och ska gamla problem gå att söka fram? | Inget raderas. Lösta problem arkiveras och ska gå att söka fram, minst ett år bakåt. | |
 | Tråden, frågor 30 nov, nr 5 | Vilka lägen kan ett problem ha, och måste man skriva vad som gjordes när det åtgärdas? | Tre lägen räcker: Öppen, Åtgärdad, Kan inte åtgärdas ombord. När man stänger ett problem skriver man kort vad som gjordes. | |
 | Tråden, frågor 30 nov, nr 6 | När räknas två problem som samma problem, och vad vill ni göra när ett problem kommer tillbaka? | Samma problem = samma kategori och samma plats (t.ex. hytt 7312) inom 30 dagar. Då vill vi att det markeras "återkommande" och syns för ruttansvarig. | |
 | Tråden, frågor 30 nov, nr 7 | Vad är viktigast att systemet kan från start? | Logga och lämna över problem mellan skift. Mönster kommer i andra hand, passagerarmeddelanden sist. | |
-| Tråden, frågor 30 nov, nr 8 | Var ska passagerarna se meddelandena? | På en publik sida för avgången, utan inloggning. Kort text, max 200 tecken. Ingen koppling till Mina Resor i första versionen. | |
+| Tråden, frågor 30 nov, nr 8 | Var ska passagerarna se meddelandena? | På en publik sida för avgången, utan inloggning. Kort text, max 200 tecken. Ingen koppling till Mina Resor i första versionen. || `docs/01-foretaget.md`, Intressenter: Passagerare ser meddelandena på en publik sida för avgången i stället för i appen My Trips. |
 | Tråden, frågor 30 nov, nr 9 | Vad ska hända om någon loggar något som egentligen är en säkerhetsfråga? | Säkerhet ska inte loggas här. Appen ska visa en tydlig hänvisning till säkerhetsrapporteringen när man väljer kategori, och kategorin "säkerhet" ska inte finnas. | |
 | Tråden, frågor 30 nov, nr 10 | Måste systemet fungera utan internet ombord? | Det är inte viktigt i första versionen. Vi utgår från att det finns uppkoppling. | |
 | Tråden, frågor 1 dec, nr 1 | Var går gränsen för vem som får se och ändra loggade problem? | Per fartyg för besättningen och per terminal för hamnpersonalen. Ruttansvarig ser allt men kan bara läsa. | |
