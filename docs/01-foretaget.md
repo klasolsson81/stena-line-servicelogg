@@ -63,7 +63,7 @@ Stena Line har verksamhet i Skandinavien, runt Storbritannien och i Baltikum, oc
 - **Teknik och förutsättningar:** Använder sin jobbtelefon i farten under skiftet (30 nov 2). *Antagande: Kan även använda en arbetsstation vid skiftbyte och är van vid att fatta snabba beslut under press och kommunicera tydligt till resenärer.*
 - **Bygger på:** KF-1, KF-2, KF-7, KF-8, KF-10, KF-11, KF-13, 30 nov 2, 30 nov 5, 1 dec 2, 1 dec 4, 1 dec 5, 1 dec 9, 4 dec 6, 4 dec 9. Antagande: tillgång till arbetsstation vid skiftbyte, vana vid operativ ledning och en motsvarande skiftledare i terminalen.
 
-### Sara Nyman – Ruttansvarig (Role: Ruttansvarig)
+### Eva Nyman – Ruttansvarig (Role: Ruttansvarig)
 
 - **Arbetsplats och arbetsdag:** Har övergripande ansvar för rutten Göteborg–Frederikshavn (KF-4, KF-5). Deltar inte i den dagliga felavhjälpningen ombord eller i terminalen utan följer upp trender och beställer en riktig lagning när samma fel återkommer (KF-4, 1 dec 1).
 - **Mål:** Identifiera återkommande problem på respektive fartyg för att kunna beställa en riktig lagning, så att samma hytt eller utrustning inte behöver felanmälas gång på gång (KF-4, KF-10).
