@@ -174,7 +174,8 @@ erDiagram
 - **Avgångens kod** (`Code`, till exempel `AVG-101`) är det namn som acceptanskriterierna och testdatan använder för en
   avgång. Koden seedas och är unik.
 - **Refresh tokens** (#44) sparas bara som SHA-256-hash. `FamilyId` är kedjan som återkallas när en redan använd token
-  dyker upp igen.
+  dyker upp igen. En refresh token från rotation får samma utgångstid som den den ersätter, så kedjan lever högst 7
+  dagar från inloggningen.
 - **Tid** sparas i UTC som `DateTimeOffset` och visas i `Europe/Stockholm` (#37).
 - **Rutt, fartyg, terminaler, avgångar och användare seedas** (KF-5, #38). Det finns ingen admin-roll och inga
   endpoints för att ändra dem.
@@ -256,8 +257,9 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
 ### Inloggning och roller
 
 1. Användaren loggar in med e-post och lösenord (`POST /api/auth/login`). `AuthService` låter Identitys `UserManager`
-   jämföra lösenordet med hashen, och kontot låses efter fem misslyckade försök (#41). Rate limitern begränsar
-   antalet försök per minut och svarar 429 över taket (#45, MB-4.1).
+   jämföra lösenordet med hashen, och kontot låses efter fem misslyckade försök (#41). Finns inte e-posten jämförs
+   lösenordet ändå mot en påhittad hash, så att svarstiden inte avslöjar om kontot finns (#41). Rate limitern
+   begränsar antalet försök per minut och svarar 429 över taket (#45, MB-4.1).
 2. `TokenService` utfärdar en JWT (HS256, 15 minuter) med `sub`, `role`, `unit_type` och `unit_id` från `AppUser`, och
    en refresh token (#44), som sparas som hash via `RefreshTokenRepository`. Tokenen innehåller inget namn och ingen
    e-post.
@@ -332,8 +334,8 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
 | Metod | Sökväg | Roller | Request-DTO | Response-DTO | Statuskoder | Use case | User story |
 |---|---|---|---|---|---|---|---|
 | POST | `/api/auth/login` | **Öppen**, utan access token | `LoginRequest` | `TokenResponse` | 200, 400, 401, 429 | Förvillkor i UC-1–UC-5 | Behövs inte |
-| POST | `/api/auth/refresh` | **Öppen**, utan access token | `RefreshRequest` | `TokenResponse` | 200, 400, 401 | Förvillkor i UC-1–UC-5 | Behövs inte |
-| POST | `/api/auth/logout` | **Öppen**, utan access token | `RefreshRequest` | – | 204, 400 | – | Behövs inte |
+| POST | `/api/auth/refresh` | **Öppen**, utan access token | `RefreshRequest` | `TokenResponse` | 200, 400, 401, 429 | Förvillkor i UC-1–UC-5 | Behövs inte |
+| POST | `/api/auth/logout` | **Öppen**, utan access token | `RefreshRequest` | – | 204, 400, 429 | – | Behövs inte |
 | GET | `/health` | **Öppen**, utan access token | – | Text: `Healthy` eller `Unhealthy` | 200, 503 | – | Behövs inte |
 | GET | `/api/problems` | Personal, Skiftledare: egen enhet ur token. Ruttansvarig: vald enhet | Query, bara för Ruttansvarig: `shipId` eller `terminalId` | `UnitProblemsDto` | 200, 400, 401, 404 | UC-2.H steg 1 och 3, UC-1.A1, UC-2.A2, UC-2.A3, UC-2.F3, UC-3.A2 | US-1.2, US-2.2, US-2.3 |
 | POST | `/api/problems` | Personal, Skiftledare: egen enhet | `CreateProblemRequest` | `ProblemDto` | 201, 400, 401, 403, 409 | UC-1.H, UC-1.A2, UC-1.F1, UC-1.F2, UC-1.F3 | US-1.1 |
@@ -359,7 +361,8 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
 
 - **Inloggningen** ger samma 401 för fel e-post och fel lösenord (#41). Refresh och logout tar emot refresh token i
   body. Väljer #44 en cookie i stället, flyttas den dit och `RefreshRequest` försvinner. Logout svarar 204 även när
-  refresh token är okänd eller redan återkallad, så att svaret inte avslöjar något.
+  refresh token är okänd eller redan återkallad, så att svaret inte avslöjar något. Taket `auth` gäller login, refresh
+  och logout och räknas per klient (#45).
 - **`GET /api/problems`** returnerar de öppna problemen på en enhet, med Hög först, sedan Medel och Låg, och äldst
   först inom samma nivå (KF-8, UC-1.A1, AK-1.2.1). Personal och Skiftledare får alltid enheten i token, även om
   anropet har `shipId` eller `terminalId`, och svaret är då 200 med den egna enhetens problem (AK-1.2.3, MB-1.3).
@@ -410,7 +413,8 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
   den pågående avgången avgår i morgon. Ett avgångs-id som inte finns ger 404, och ett som inte är ett heltal ger 400
   (UC-6.F1, AK-3.4.3). Frontend visar samma felsida för båda. Den publika routen har inget villkor som
   `{departureId:int}`, eftersom en sökväg som ingen route matchar faller under fallback-policyn och då ger 401 till en
-  besökare utan inloggning. Taket för antal anrop ligger i #57 (MB-3.2) och ger 429 med `Retry-After`.
+  besökare utan inloggning. Taket för antal anrop ligger i #57 (MB-3.2), räknas per klient och ger 429 med
+  `Retry-After`.
 - **Mätvärdena** (#34) räknas fram ur fälten och endpointerna ovan och kräver inga nya, se [Mätvärden](#mätvärden).
 
 ### DTO:er
