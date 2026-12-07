@@ -65,7 +65,7 @@ designen och den tekniska planen finns.
 | [04 User stories](docs/04-user-stories.md) | User stories med acceptanskriterier och MoSCoW, missbruksberättelser och spårbarhet | [#6](https://github.com/klasolsson81/stena-line-servicelogg/issues/6), [#31](https://github.com/klasolsson81/stena-line-servicelogg/issues/31), [#7](https://github.com/klasolsson81/stena-line-servicelogg/issues/7) |
 | [05 Design](docs/05-design/README.md) | Skisser, wireframes och klickbar prototyp | [#8](https://github.com/klasolsson81/stena-line-servicelogg/issues/8), [#32](https://github.com/klasolsson81/stena-line-servicelogg/issues/32) |
 | [06 Teknisk plan](docs/06-teknisk-plan.md) | Domänmodell, arkitektur, API-endpoints, behörighetsmatris och mätvärden | [#9](https://github.com/klasolsson81/stena-line-servicelogg/issues/9), [#33](https://github.com/klasolsson81/stena-line-servicelogg/issues/33), [#34](https://github.com/klasolsson81/stena-line-servicelogg/issues/34) |
-| Hotmodell | Vad som skyddas, var förtroendegränserna går och de största hoten. Skrivs i `docs/hotmodell.md`, som länkas från 06 | [#35](https://github.com/klasolsson81/stena-line-servicelogg/issues/35) |
+| [Hotmodell](docs/hotmodell.md) | Vad som skyddas, var förtroendegränserna går och de största hoten, länkad från 06 | [#35](https://github.com/klasolsson81/stena-line-servicelogg/issues/35) |
 | [AI-logg](docs/ai-logg.md) | Vad AI användes till och vad som ändrades | [#10](https://github.com/klasolsson81/stena-line-servicelogg/issues/10) |
 | [Board](docs/board/) | Skärmdumpar av varje vy i GitHub Project vid varje leverans | [#11](https://github.com/klasolsson81/stena-line-servicelogg/issues/11), [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20) |
 
@@ -209,14 +209,14 @@ stena-line-servicelogg/
 │   ├── 05-design/               # skisser, wireframes och länk till prototypen
 │   ├── 06-teknisk-plan.md
 │   ├── ai-logg.md
+│   ├── hotmodell.md
 │   └── board/                   # skärmdumpar av GitHub Project
 ├── CLAUDE.md                    # regler för AI-assistenten i repot
 ├── CONTRIBUTING.md              # arbetsflöde från issue till main
 └── README.md
 ```
 
-`docs/hotmodell.md` tillkommer i [#35](https://github.com/klasolsson81/stena-line-servicelogg/issues/35). Backend,
-frontend och CI-workflows läggs till i byggfasen.
+Backend, frontend och CI-workflows läggs till i byggfasen.
 
 ## Kom igång
 
