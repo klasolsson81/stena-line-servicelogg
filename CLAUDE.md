@@ -6,8 +6,10 @@ Läs [README](README.md) för länkar, tidslinje, arbetssätt och id-konventione
 
 ## Spelregler
 
-- Analysen av kunden, personas, kundfrågorna, use cases och user stories är Klas eget arbete. Claude får strukturera,
-  granska och ställa motfrågor, men skriver inte innehållet.
+- Analysen av kunden och kundfrågorna är Klas eget arbete. Claude får strukturera, granska och ställa motfrågor, men
+  skriver inte innehållet.
+- Allt annat, som kod, tester, workflows och dokumentation, får Claude skriva på Klas begäran. Klas granskar det i
+  PR:en och ska kunna förklara allt som lämnas in, eftersom Inlämningsuppgift 3 är en kodintervju.
 - All AI-hjälp loggas i `docs/ai-logg.md`: vad den användes till och vad som ändrades.
 - Ingen logotyp, bara påhittad data (inga riktiga personer, adresser eller personnummer).
 - Testa aldrig Stena Lines riktiga system, sidor eller appar. Säkerhetstester bara mot vår egen app.
