@@ -18,7 +18,7 @@ Som Personal vill jag snabbt kunna registrera ett service- eller komfortproblem 
 
 - **Prio:** Must · **Size:** M · **Role:** Personal · **Use case:** UC-1.H, UC-1.A2, UC-1.F1, UC-1.F2, UC-1.F3 · **Vy:** V-3 · **Kundfråga:** KF-3, KF-11, 30 nov 2, 30 nov 3, 30 nov 9, 1 dec 1, 1 dec 10
 - **Acceptanskriterier:**
-  - **AK-1.1.1 (UC-1.H)** Givet att en användare med rollen Personal eller Skiftledare är inloggad och kopplad till fartyg "M/S Nordvind" med aktiv avgång "AVG-101", när användaren skickar in ett problem med kategori "Hytt & Inredning", plats "Hytt 412", svårighetsgrad "Medel" och beskrivning "Trasig läslampa", så sparas problemet med skaparens ID, koppling till fartyget, ursprungsavgång "AVG-101" och skapandetidpunkt i UTC (visas i `Europe/Stockholm`).
+  - **AK-1.1.1 (UC-1.H)** Givet att en användare med rollen Personal eller Skiftledare är inloggad och kopplad till fartyg "M/S Nordvind" med aktiv avgång "AVG-101", när användaren skickar in ett problem med kategori "Hytt", plats "Hytt 412", svårighetsgrad "Medel" och beskrivning "Trasig läslampa", så sparas problemet med skaparens ID, koppling till fartyget, ursprungsavgång "AVG-101" och skapandetidpunkt i UTC (visas i `Europe/Stockholm`).
   - **AK-1.1.2 (UC-1.H – Terminal)** Givet att en användare med rollen Personal är inloggad och kopplad till "Terminal Göteborg", när användaren skickar in ett giltigt problem, så sparas problemet kopplat till "Terminal Göteborg" utan avgångs-ID.
   - **AK-1.1.3 (UC-1.A2)** Givet att Personal tar emot ett passagerarklagomål om kaffeautomaten, när användaren loggar detta via samma problemformulär med kategori "Övrigt", plats "Café däck 7", svårighetsgrad "Låg" och beskrivning "Passagerare påpekar att mjölken är slut", så sparas det som ett vanligt problem utan separat ärendetyp.
   - **AK-1.1.4 (UC-1.F1)** Givet att användaren försöker skicka in formuläret när något av fälten kategori, plats (tomt eller enbart blanksteg), svårighetsgrad eller beskrivning saknas, så nekas registreringen med HTTP 400 och de saknade fälten markeras i gränssnittet.
@@ -53,7 +53,7 @@ Som Personal vill jag få en varning om det redan finns ett öppet problem med s
 
 - **Prio:** Could · **Size:** S · **Role:** Personal · **Use case:** UC-1.A3 · **Vy:** V-3 · **Kundfråga:** KF-10, KF-12
 - **Acceptanskriterier:**
-  - **AK-1.4.1 (UC-1.A3)** Givet att det finns ett öppet problem på "M/S Nordvind" med kategori "Hytt & Inredning" och plats "Hytt 402", när Personal anger kategori "Hytt & Inredning" och plats "  hytt 402 " (normaliserat med Trim och skiftlägesokänsligt) i V-3, så visas en varning om befintligt öppet problem där användaren kan välja att avbryta eller ändå skicka in.
+  - **AK-1.4.1 (UC-1.A3)** Givet att det finns ett öppet problem på "M/S Nordvind" med kategori "Hytt" och plats "Hytt 402", när Personal anger kategori "Hytt" och plats "  hytt 402 " (normaliserat med Trim och skiftlägesokänsligt) i V-3, så visas en varning om befintligt öppet problem där användaren kan välja att avbryta eller ändå skicka in.
 
 ### E2 – Överlämning och stängning av problem
 
@@ -109,7 +109,7 @@ Som Ruttansvarig vill jag se de fem vanligaste återkommande problemen per farty
 - **Prio:** Must · **Size:** M · **Role:** Ruttansvarig · **Use case:** UC-4.H, UC-4.A2, UC-4.A3 · **Vy:** V-7 · **Kundfråga:** KF-4, KF-10, KF-12, 30 nov 6, 30 nov 7
 - **Motivering till prio:** Kunden satte mönster efter loggning och överlämning i 30 nov 7, men topp fem är satt som Must enligt beslutet i #30 för att hela problemmeningen (ruttansvarigs uppföljning av återkommande brister) ska lösas i första leveransen.
 - **Acceptanskriterier:**
-  - **AK-3.1.1 (UC-4.H – 30-dagarsfönster och gruppering)** Givet att "M/S Nordvind" har fyra registrerade problem med kategori "Hytt & Inredning" och plats "Hytt 402" skapade inom de senaste 30 dygnen (inklusive stängda med "Kan inte åtgärdas ombord"), samt ett äldre problem med samma kategori och plats skapat 31 dygn före aktuell tidpunkt i UTC, när Ruttansvarig öppnar V-7 och väljer "M/S Nordvind", så räknas enbart de fyra problemen inom 30-dagarsfönstret och kombinationen sorteras efter högst antal förekomster.
+  - **AK-3.1.1 (UC-4.H – 30-dagarsfönster och gruppering)** Givet att "M/S Nordvind" har fyra registrerade problem med kategori "Hytt" och plats "Hytt 402" skapade inom de senaste 30 dygnen (inklusive stängda med "Kan inte åtgärdas ombord"), samt ett äldre problem med samma kategori och plats skapat 31 dygn före aktuell tidpunkt i UTC, när Ruttansvarig öppnar V-7 och väljer "M/S Nordvind", så räknas enbart de fyra problemen inom 30-dagarsfönstret och kombinationen sorteras efter högst antal förekomster.
   - **AK-3.1.2 (UC-4.H, UC-4.A2 – Max fem och färre än fem)** Givet att "M/S Nordvind" har sju problemkombinationer som vardera förekommit minst två gånger de senaste 30 dagarna, när Ruttansvarig öppnar V-7, så visas enbart de fem vanligaste, och vid lika antal förekomster visas den kombination som senast förekom först; om "M/S Sydvind" bara har två kombinationer som förekommit minst två gånger visas enbart de två.
   - **AK-3.1.3 (UC-4.A3)** Givet att "M/S Nordvind" inte har några problemkombinationer (samma kategori och normaliserad plats) som förekommit mer än en gång de senaste 30 dagarna, när Ruttansvarig öppnar V-7, så visas ett tydligt tomtillstånd i stället för en tom tabell.
 
