@@ -101,7 +101,7 @@ erDiagram
         string TokenHash UK "SHA-256, aldrig klartext"
         Guid FamilyId "kedjan som återkallas"
         DateTimeOffset CreatedAt "UTC"
-        DateTimeOffset ExpiresAt "UTC, 7 dagar"
+        DateTimeOffset ExpiresAt "UTC, högst 7 dagar från inloggningen"
         DateTimeOffset UsedAt "UTC, null tills den roterats"
         DateTimeOffset RevokedAt "UTC, null tills den återkallats"
     }
@@ -257,9 +257,9 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
 ### Inloggning och roller
 
 1. Användaren loggar in med e-post och lösenord (`POST /api/auth/login`). `AuthService` låter Identitys `UserManager`
-   jämföra lösenordet med hashen, och kontot låses efter fem misslyckade försök (#41). Finns inte e-posten jämförs
-   lösenordet ändå mot en påhittad hash, så att svarstiden inte avslöjar om kontot finns (#41). Rate limitern
-   begränsar antalet försök per minut och svarar 429 över taket (#45, MB-4.1).
+   jämföra lösenordet med hashen, och kontot låses efter fem misslyckade försök (#41). Finns inte e-posten, eller är
+   kontot låst, jämförs lösenordet ändå mot en hash, så att svarstiden inte avslöjar om kontot finns (#41). Rate
+   limitern begränsar antalet försök per minut och svarar 429 över taket (#45, MB-4.1).
 2. `TokenService` utfärdar en JWT (HS256, 15 minuter) med `sub`, `role`, `unit_type` och `unit_id` från `AppUser`, och
    en refresh token (#44), som sparas som hash via `RefreshTokenRepository`. Tokenen innehåller inget namn och ingen
    e-post.
@@ -402,8 +402,8 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
 - **Avgångsmeddelanden** publiceras, redigeras och döljs bara på det egna fartygets pågående avgång (UC-5.H, UC-5.A1,
   AK-3.3.1). Skiftledaren ombord får redigera och dölja alla meddelanden på den avgången, även de som en annan
   skiftledare har skrivit (AK-3.3.2). Servicen sätter då `ChangedById` från `sub` och `ChangedAt` från `TimeProvider`,
-  så det syns vem som senast ändrade eller dolde ett meddelande (se [hotmodellen](hotmodell.md), G-1 Repudiation). En annan avgång på det
-  egna fartyget, till exempel en som har ankommit eller en senare, ger 409 i `POST .../messages`,
+  så det syns vem som senast ändrade eller dolde ett meddelande (se [hotmodellen](hotmodell.md), G-1 Repudiation). En
+  annan avgång på det egna fartyget, till exempel en som har ankommit eller en senare, ger 409 i `POST .../messages`,
   `PUT .../messages/{messageId}` och `POST .../messages/{messageId}/hide`. En avgång på ett annat fartyg, eller ett
   meddelande som inte hör till avgången, ger 404. Personal och skiftledare i terminalen får 403 (UC-5.F2, AK-3.3.4,
   MB-2.2, KF-13). `Location` från `POST .../messages` pekar på `GET /api/public/departures/{departureId}`, där
@@ -428,7 +428,7 @@ anteckning eller ett meddelande visas med visningsnamnet (`AppUser.DisplayName`)
 | DTO | Fält | Regler och kommentar |
 |---|---|---|
 | `LoginRequest` | `email`, `password` | Båda krävs |
-| `TokenResponse` | `accessToken`, `expiresAt`, `refreshToken`, `displayName` | Access token gäller 15 minuter (#41) och refresh token 7 dagar (#44). `displayName` är namnet som appen visar för den inloggade, eftersom tokenen inte innehåller något namn |
+| `TokenResponse` | `accessToken`, `expiresAt`, `refreshToken`, `displayName` | Access token gäller 15 minuter (#41) och refresh token högst 7 dagar från inloggningen (#44). `displayName` är namnet som appen visar för den inloggade, eftersom tokenen inte innehåller något namn |
 | `RefreshRequest` | `refreshToken` | Krävs |
 | `CreateProblemRequest` | `category`, `location`, `severity`, `description` | Alla krävs (KF-3, UC-1.F1, AK-1.1.4). `category` är ett av värdena i `ProblemCategory`. `location` 1–100 tecken efter `Trim`. `description` 1–500 tecken efter `Trim`. Inga fält för enhet, avgång, skapare eller tid |
 | `UpdateProblemRequest` | `category`, `location`, `severity`, `description` | Samma regler som `CreateProblemRequest` |
