@@ -12,7 +12,8 @@ Tagna 7 december 2026, när alla issues i Del A var Done utom
 
 ### Board
 
-Status för alla issues. Del A ligger i Done utom #10 och #11 i In progress, och Del B väntar i Backlog.
+Status för alla issues. Del A ligger i Done utom #10 och #11 i In progress, och Del B väntar i Backlog. Bilden visar
+de första 27 av 45 korten i Backlog. Resten, #73–#90, syns i Epics och Roadmap.
 
 ![Vyn Board i GitHub Project vid leveransen av Del A](del-a-board.png)
 
