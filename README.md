@@ -244,9 +244,13 @@ Repot, GitHub Project, backlogen, mallarna och dokumentationen av arbetssättet 
 reglerna i [CLAUDE.md](CLAUDE.md). Det är också den tekniska planens domänmodell, arkitektur, endpointlista och
 behörighetsmatris, hotmodellen, skisserna, wireframes och den klickbara prototypen, som AI tog fram på min begäran för
 att hålla tempot i förstudien. Jag har granskat dem och avgjort frågorna där underlaget inte räckte. Analysen av
-kunden, personas, kundfrågorna, use cases och user stories, och mätvärdena, är mitt eget arbete: där får AI
+kunden, personas, kundfrågorna, use cases och user stories, och mätvärdena, är mitt eget arbete: där fick AI
 strukturera, granska och ställa motfrågor, men inte skriva innehållet. Varje tillfälle loggas i
 [`docs/ai-logg.md`](docs/ai-logg.md) med vad AI användes till och vad jag ändrade eller valde bort.
+
+I byggfasen gäller uppgiftens regel: analysen av kunden och kundfrågorna är mina egna, och allt annat får skrivas
+med AI. AI skriver kod, tester och workflows på min begäran, och jag granskar varje ändring i PR:en innan den mergas.
+Jag ska kunna förklara allt som lämnas in, eftersom Inlämningsuppgift 3 är en kodintervju.
 
 ## Författare
 
