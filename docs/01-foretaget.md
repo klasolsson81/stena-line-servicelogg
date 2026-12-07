@@ -74,8 +74,26 @@ Stena Line har verksamhet i Skandinavien, runt Storbritannien och i Baltikum, oc
 
 ## Problemet i en mening
 
+När service- och komfortfel ombord och i terminalen i dag lämnas över muntligt eller på lappar, tappas olösta problem bort vid skiftbyte och samma fel anmäls upprepade gånger utan åtgärd, vilket försämrar passagerarupplevelsen och försvårar ruttansvarigs uppföljning av återkommande brister (KF-1, KF-4, KF-10, 30 nov 3).
+
 ## Scope
 
 ### Med
 
+- **Mobilanpassad loggning per avgång och terminal:** Personal kan snabbt registrera serviceproblem via sin jobbtelefon med kategori, plats i fritext, svårighetsgrad (Låg, Medel, Hög) och beskrivning (KF-3, 30 nov 2, 30 nov 3).
+- **Överlämning och prioritering mellan skift:** Olösta problem följer fartyget till nästa avgång (eller ligger kvar i terminalen) och sorteras med Hög överst, inklusive visuell markering när ett Hög-problem varit öppet mer än ett skift. Skiftledaren skriver en kort överlämningsanteckning till nästa skift (KF-2, KF-8, 30 nov 3, 1 dec 2, 1 dec 4, 4 dec 6).
+- **Stängning och arkivering utan radering:** Skapare kan rätta sitt ärende under samma skift och skiftledare kan uppdatera och stänga med notering (Åtgärdad eller Kan inte åtgärdas ombord). Inget raderas utan arkiveras och är sökbart minst ett år bakåt (KF-6, 30 nov 4, 30 nov 5).
+- **Rollstyrda vyer för tre roller:** Personal ser sitt fartyg eller sin terminal, skiftledaren ser och hanterar alla öppna ärenden på sin enhet, och ruttansvarig har läsbehörighet på allt (1 dec 1, 1 dec 2).
+- **En rutt och seedade avgångar:** Lösningen täcker enbart rutten Göteborg–Frederikshavn och utgår från förinlagda avgångar utan integration mot externa system (KF-5).
+- **Topp fem återkommande problem:** Dynamisk sammanställning per fartyg över de fem vanligaste problemen (samma kategori och plats) de senaste 30 dagarna för ruttansvarig (KF-4, 30 nov 6, 30 nov 7).
+- **Publika passagerarmeddelanden (önskvärt men inte nödvändigt för kärnflödet):** Skiftledare ombord kan publicera korta avgångsmeddelanden (max 200 tecken) på en publik sida utan inloggning (30 nov 7, 30 nov 8, 1 dec 9, 4 dec 9).
+- **Tilldela ansvarig person (önskvärt men inte nödvändigt för kärnflödet):** Möjlighet att koppla ett problem till en person i besättningen eller tekniker, klassat av kunden som "bra att ha" (1 dec 5).
+
 ### Inte med
+
+- **Säkerhetsrapportering till sjöss:** Strikt reglerad och hanteras i separata rutiner; appen visar i stället en tydlig hänvisning till ordinarie säkerhetssystem (uppdragsbeskrivningen, 30 nov 9, 1 dec 8).
+- **Städscheman och reservdelshantering:** Ligger utanför uppdraget som fokuserar på service- och komfortloggning (1 dec 8).
+- **Integrationer mot bokningssystem, Mina Resor eller admin-gränssnitt:** Avgångar seedas i v1 och sidan saknar koppling till passagerarnas bokningar eller inloggning via Mina Resor (KF-5, 30 nov 8).
+- **Bilduppladdning (foton):** Kunden: foton behövs inte i första versionen (4 dec 2).
+- **Offline-läge och lokal synkning:** Krävs inte i version 1 (30 nov 10).
+- **E-postnotifieringar och larm utanför appen:** Eskalering av långvariga problem visas enbart direkt i appen, inte via e-post (1 dec 4).
