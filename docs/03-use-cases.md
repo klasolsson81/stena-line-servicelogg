@@ -18,7 +18,7 @@ flowchart LR
 ## Use cases
 
 Varje use case har aktör, förvillkor, huvudflöde, alternativa flöden och felflöden. Beteckningar: H är huvudflödet,
-A ett alternativt flöde och F ett felflöde. Flöden märkta "(antagande, KF-x)" vilar på ett antagande i
+A ett alternativt flöde och F ett felflöde. Flöden märkta med "antagande" vilar på ett antagande i
 [02 Kundfrågor](02-kundfragor.md#frågor-som-saknar-svar) tills kunden har svarat.
 
 ### UC-1: Logga problem
@@ -29,11 +29,11 @@ A ett alternativt flöde och F ett felflöde. Flöden märkta "(antagande, KF-x)
   1. Användaren öppnar formuläret för att logga ett nytt problem på sin aktiva enhet (fartyg eller terminal).
   2. Användaren väljer kategori, anger plats i fritext, väljer svårighetsgrad (Låg, Medel, Hög) och skriver en beskrivning.
   3. Användaren skickar in formuläret.
-  4. Systemet sparar problemet kopplat till fartyget eller terminalen samt skaparens ID och aktuellt skift (avgång eller 8-timmarsfönster; antagande, KF-11), och visar det i listan.
+  4. Systemet sparar problemet kopplat till fartyget eller terminalen samt skaparens ID och aktuellt skift (avgången ombord enligt KF-11, eller 8 timmar i terminalen enligt antagande), och visar det i listan.
 - **Alternativa flöden:**
   - **UC-1.A1** – Problem med svårighetsgrad Hög: Systemet placerar problemet överst i listan för enheten direkt efter att det sparats.
   - **UC-1.A2** – Passagerarklagomål loggas: Användaren loggar ett klagomål från en passagerare via exakt samma formulär utan någon separat ärendetyp.
-  - **UC-1.A3** – Varning om liknande aktivt problem (önskvärt, eget förslag med stöd i KF-10; antagande, KF-12): Om ett öppet problem med samma kategori och normaliserad plats redan finns på enheten visar systemet en varning innan det sparas, så att användaren kan välja att avbryta eller fortsätta.
+  - **UC-1.A3** – Varning om liknande aktivt problem (önskvärt, eget förslag med stöd i KF-10): Om ett öppet problem med samma kategori och normaliserad plats redan finns på enheten visar systemet en varning innan det sparas, så att användaren kan välja att avbryta eller fortsätta.
 - **Felflöden:**
   - **UC-1.F1** – Obligatoriskt fält saknas: Om kategori, plats, svårighetsgrad eller beskrivning saknas stoppas registreringen och systemet markerar vilka fält som måste fyllas i.
   - **UC-1.F2** – Säkerhetsärende försöker rapporteras: Formuläret visar en tydlig hänvisning till ordinarie säkerhetsrapportering och saknar kategori för säkerhet så att inga säkerhetsärenden lagras här.
@@ -52,10 +52,10 @@ A ett alternativt flöde och F ett felflöde. Flöden märkta "(antagande, KF-x)
   5. Användaren uppdaterar beskrivning, kategori, plats eller svårighetsgrad och sparar ändringen.
 - **Alternativa flöden:**
   - **UC-2.A1** – Skiftledare uppdaterar valfritt öppet problem: Skiftledaren kan redigera alla öppna problem på sin enhet, oavsett vem som skapade dem och vilket skift de skapades.
-  - **UC-2.A2** – Hög-problem öppet mer än ett skift (antagande, KF-11): Om ett öppet problem med svårighetsgrad Hög har legat öppet längre än skiftet det skapades (ny avgång ombord eller över 8 timmar i terminalen) markeras det visuellt i listan för att uppmärksamma skiftledaren.
+  - **UC-2.A2** – Hög-problem öppet mer än ett skift (KF-11; i terminalen antagande): Om ett öppet problem med svårighetsgrad Hög har legat öppet längre än skiftet det skapades (ny avgång ombord eller över 8 timmar i terminalen) markeras det visuellt i listan för att uppmärksamma skiftledaren.
   - **UC-2.A3** – Ruttansvarig läser alla enheter: Ruttansvarig kan växla mellan samtliga fartyg och terminaler i läsläge utan redigeringsknappar.
 - **Felflöden:**
-  - **UC-2.F1** – Personal försöker ändra efter skiftets slut (antagande, KF-11): Om skiftet har passerat (ny avgång eller mer än 8 timmar i terminalen) blockeras redigering och systemet meddelar att endast skiftledaren nu får ändra.
+  - **UC-2.F1** – Personal försöker ändra efter skiftets slut (KF-11; i terminalen antagande): Om skiftet har passerat (ny avgång eller mer än 8 timmar i terminalen) blockeras redigering och systemet meddelar att endast skiftledaren nu får ändra.
   - **UC-2.F2** – Personal försöker ändra kollegas problem: Systemet nekar redigering av problem som skapats av en annan användare.
   - **UC-2.F3** – Åtkomst till annan enhet: Om Personal eller Skiftledare försöker öppna ett annat fartyg eller en annan terminal än sin egen nekas åtkomst.
 - **Bygger på:** KF-1, KF-2, KF-6, KF-8, KF-11, 30 nov 3, 1 dec 1, 1 dec 2, 1 dec 4, 4 dec 6, Malin Lind, Patrik Holm, Henrik Berg, Eva Nyman.
@@ -63,7 +63,7 @@ A ett alternativt flöde och F ett felflöde. Flöden märkta "(antagande, KF-x)
 ### UC-3: Stänga problem och sköta överlämning
 
 - **Aktör:** Skiftledare
-- **Förvillkor:** Skiftledaren är inloggad och det finns öppna problem på hens fartyg eller terminal (skiftledare i terminalen: antagande, KF-13).
+- **Förvillkor:** Skiftledaren är inloggad och det finns öppna problem på hens fartyg eller terminal (skiftledare i terminalen, KF-13).
 - **Huvudflöde (UC-3.H):**
   1. Skiftledaren väljer ett öppet problem som har åtgärdats.
   2. Skiftledaren väljer statusen "Åtgärdad", skriver en kort stängningsnotering och bekräftar.
@@ -84,7 +84,7 @@ A ett alternativt flöde och F ett felflöde. Flöden märkta "(antagande, KF-x)
 - **Förvillkor:** Användaren är inloggad med rollen Ruttansvarig.
 - **Huvudflöde (UC-4.H):**
   1. Ruttansvarig öppnar analys- och arkivvyn och väljer ett fartyg.
-  2. Systemet räknar dynamiskt fram och visar de fem vanligaste återkommande problemen (samma kategori och normaliserad plats; antagande, KF-12) för valt fartyg de senaste 30 dagarna.
+  2. Systemet räknar dynamiskt fram och visar de fem vanligaste återkommande problemen (samma kategori och normaliserad plats, KF-12) för valt fartyg de senaste 30 dagarna.
   3. Ruttansvarig granskar antalet förekomster och detaljerna för respektive återkommande problem.
 - **Alternativa flöden:**
   - **UC-4.A1** – Sökning i historiskt arkiv: Ruttansvarig filtrerar eller söker på fritext, kategori eller fartyg i arkivet över stängda problem minst ett år bakåt i tiden.
@@ -107,7 +107,7 @@ A ett alternativt flöde och F ett felflöde. Flöden märkta "(antagande, KF-x)
   - **UC-5.A2** – Flera meddelanden på samma avgång (eget designval): Om flera serviceavvikelser behöver kommuniceras kan skiftledaren publicera fler separata meddelanden kopplade till samma avgång.
 - **Felflöden:**
   - **UC-5.F1** – Meddelandet överstiger 200 tecken: Systemet blockerar publicering och visar hur många tecken som överskrids.
-  - **UC-5.F2** – Terminal-skiftledare eller Personal försöker publicera (antagande, KF-13): Eftersom meddelanden enbart hör till avgångar nekas både Personal och skiftledare i terminalen att skapa avgångsmeddelanden.
+  - **UC-5.F2** – Terminal-skiftledare eller Personal försöker publicera (KF-7, KF-13): Eftersom meddelanden enbart hör till avgångar nekas både Personal och skiftledare i terminalen att skapa avgångsmeddelanden.
 - **Bygger på:** KF-7, KF-13, 30 nov 1, 30 nov 8, 1 dec 2, 1 dec 9, 4 dec 9, Henrik Berg.
 
 ### UC-6: Läsa publika avgångsmeddelanden (önskvärt)
