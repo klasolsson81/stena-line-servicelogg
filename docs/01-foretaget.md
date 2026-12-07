@@ -36,6 +36,42 @@ Stena Line har verksamhet i Skandinavien, runt Storbritannien och i Baltikum, oc
 
 ## Personas
 
+### Malin Lind – Servicevärd ombord (Role: Personal)
+
+- **Arbetsplats och arbetsdag:** Jobbar ombord på färjan på rutten Göteborg–Frederikshavn (KF-5). Rör sig hela tiden mellan hyttkorridorer, servering och allmänna ytor och tar emot fel från både kollegor och passagerare under pågående avgång (1 dec 10).
+- **Mål:** Kunna rapportera ett problem direkt när det dyker upp utan att tappa tempo i det vanliga jobbet, och veta att felet inte glöms bort vid skiftbyte (KF-1, KF-10).
+- **Frustrationer i dag:** Muntliga överlämningar och handskrivna lappar försvinner mellan skiften (KF-1). Samma trasiga hytt eller skylt anmäls om och om igen utan att något händer (KF-10), och i dag måste hon ofta leta upp och fråga skiftledaren hur läget ser ut (KF-8).
+- **Behov i systemet:** Ett enkelt formulär i mobilen där hon snabbt väljer kategori, svårighetsgrad, skriver en kort beskrivning och anger plats i fritext (KF-3, 30 nov 2). Hon vill bara se det som rör hennes eget fartyg (30 nov 3, 1 dec 1) och slippa ta bilder eller fylla i krångliga fält som tar tid mitt i en avgång (4 dec 2).
+- **Teknik och förutsättningar:** Använder sin egen jobbtelefon under skiftet och har uppkoppling ombord (30 nov 2, 30 nov 10). *Antagande: Har bara några sekunder över mellan arbetsuppgifter, arbetar under intensiva pass med korta vändtider i hamn och är van vid vanliga mobilappar men har ingen tid för utbildning i systemet.*
+- **Bygger på:** KF-1, KF-3, KF-5, KF-8, KF-10, 30 nov 2, 30 nov 3, 30 nov 10, 1 dec 1, 1 dec 10, 4 dec 2. Antagande: tidspress vid korta vändtider och vana vid mobilappar.
+
+### Patrik Holm – Terminalvärd (Role: Personal)
+
+- **Arbetsplats och arbetsdag:** Jobbar i terminalen i Göteborg med fokus på incheckning, väntehall och skyltning inför avgång (30 nov 3, 1 dec 7). Arbetar i 8-timmarspass i land med tydlig koppling till en specifik terminal (KF-11, 30 nov 3).
+- **Mål:** Hålla terminalmiljön fungerande för resenärerna och se till att problem med skyltar, incheckning och väntehall loggas tydligt och blir åtgärdade (1 dec 7).
+- **Frustrationer i dag:** *Antagande utifrån hur kunden beskriver överlämningen i stort (KF-1, KF-10):* Fel i terminalen blandas ihop eller glöms bort vid avlösning, och det saknas en samlad bild av vad som redan är rapporterat i terminalen under skiftet.
+- **Behov i systemet:** En ren vy som enbart visar problem i den egna terminalen, utan brus från fartygen (30 nov 3, 1 dec 1, 1 dec 7). Behöver snabbt kunna logga nya fel och justera sina egna rapporter under samma 8-timmarsskift (KF-6, KF-11), samt veta vart han ska vända sig om det gäller ett säkerhetsärende (30 nov 9).
+- **Teknik och förutsättningar:** Loggar via sin jobbtelefon direkt ute i terminalhallen eller vid incheckningsdisken (30 nov 2, 1 dec 7). *Antagande: Har stabil täckning i terminalbyggnaden och jobbar ofta stående med korta avbrott när passagerarflödet tillåter.*
+- **Bygger på:** KF-1, KF-6, KF-10, KF-11 (antagande om 8-timmarsskift i terminal), 30 nov 2, 30 nov 3, 30 nov 9, 1 dec 1, 1 dec 7. Antagande: stabil täckning i terminalen och arbete i stående miljö.
+
+### Henrik Berg – Skiftledare ombord (Role: Skiftledare)
+
+- **Arbetsplats och arbetsdag:** Leder det operativa arbetet under ett skift ombord på ett fartyg (KF-11, 1 dec 2). Samordnar personal och tekniker, tar beslut om prioriteringar och sköter överlämningen till nästa skift (KF-8, 1 dec 2, 1 dec 5). *Antagande: I terminalen finns en motsvarande skiftledare som stänger terminalens problem men inte skriver passagerarmeddelanden, eftersom ett meddelande hör till en avgång (KF-13, KF-7).*
+- **Mål:** Ha full koll på alla olösta problem direkt när skiftet startar, se till att de allvarligaste felen åtgärdas först och lämna över en tydlig bild till nästa skiftledare utan att något tappas bort (KF-2, KF-8, KF-10, 4 dec 6).
+- **Frustrationer i dag:** Lägger mycket tid på att svara på frågor från personalen och jaga information från föregående skift (KF-1, KF-8). Det är svårt att snabbt se vilka allvarliga fel som har släpat efter över flera skift (1 dec 4).
+- **Behov i systemet:** En översikt där olösta problem från föregående skift ligger kvar och problem med hög svårighetsgrad syns tydligt överst, med en extra markering om ett hög-problem har varit öppet mer än ett skift (KF-2, KF-8, 1 dec 4). Behöver kunna stänga problem med en kort kommentar när de är lösta eller inte kan åtgärdas ombord (30 nov 5, 1 dec 2), skriva en överlämningsanteckning (4 dec 6) och publicera korta meddelanden (max 200 tecken) kopplade till en avgång för passagerarna (KF-7, 1 dec 2, 1 dec 9, 4 dec 9).
+- **Teknik och förutsättningar:** Använder sin jobbtelefon i farten under skiftet (30 nov 2). *Antagande: Kan även använda en arbetsstation vid skiftbyte och är van vid att fatta snabba beslut under press och kommunicera tydligt till resenärer.*
+- **Bygger på:** KF-1, KF-2, KF-7, KF-8, KF-10, KF-11, KF-13, 30 nov 2, 30 nov 5, 1 dec 2, 1 dec 4, 1 dec 5, 1 dec 9, 4 dec 6, 4 dec 9. Antagande: tillgång till arbetsstation vid skiftbyte, vana vid operativ ledning och en motsvarande skiftledare i terminalen.
+
+### Sara Nyman – Ruttansvarig (Role: Ruttansvarig)
+
+- **Arbetsplats och arbetsdag:** Har övergripande ansvar för rutten Göteborg–Frederikshavn (KF-4, KF-5). Deltar inte i den dagliga felavhjälpningen ombord eller i terminalen utan följer upp trender och beställer en riktig lagning när samma fel återkommer (KF-4, 1 dec 1).
+- **Mål:** Identifiera återkommande problem på respektive fartyg för att kunna beställa en riktig lagning, så att samma hytt eller utrustning inte behöver felanmälas gång på gång (KF-4, KF-10).
+- **Frustrationer i dag:** När fel bara hanteras på muntlig väg och lappar saknas historik och mönster över tid (KF-1). Det går inte att se vilka fel som återkommer oftast per fartyg under den senaste månaden (KF-4).
+- **Behov i systemet:** En ren läsvy utan risk att råka ändra eller stänga pågående ärenden (1 dec 1), där hon snabbt ser topp fem återkommande problem per fartyg under de senaste 30 dagarna baserat på samma kategori och plats (KF-4, 30 nov 6). Behöver även kunna söka bakåt i arkivet minst ett år för att följa upp långsiktiga mönster (30 nov 4).
+- **Teknik och förutsättningar:** *Antagande: Arbetar främst vid dator på kontoret, tittar in i systemet veckovis eller inför driftmöten och är van vid att tolka enkel driftstatistik.*
+- **Bygger på:** KF-1, KF-4, KF-5, KF-10, 30 nov 4, 30 nov 6, 1 dec 1. Antagande: kontorsmiljö med dator, veckovis uppföljning och vana vid driftstatistik.
+
 ## Problemet i en mening
 
 ## Scope
