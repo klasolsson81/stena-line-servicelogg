@@ -2,11 +2,186 @@
 
 ## Klickbar prototyp
 
-Läggs till med prototypen i #32.
+Prototypen är en klickbar HTML-sida i stället för en Figma-fil. Då öppnas den utan konto i något verktyg, versioneras
+i repot tillsammans med wireframes och har samma V-id och namn som dem. Den bygger på vyerna under
+[Wireframes](#wireframes) och publiceras med GitHub Pages från mappen `docs/` på `main`.
+
+**Öppna prototypen:**
+[klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/)
+
+Källan är [prototyp/index.html](prototyp/index.html), en enda fil med HTML, CSS och JavaScript utan externa bibliotek,
+typsnitt eller CDN.
+
+- Startsidan *Välj roll* är ingen vy i appen. Där väljer man vilken roll man vill klicka igenom prototypen som, och
+  *Byt roll* i bannern leder alltid tillbaka dit.
+- Varje vy visar sitt V-id och namn överst, samma som i vylistan under Wireframes.
+- Raden *Huvudflöde* under bannern visar rollens vyer i ordning, markerar steget man står på och ger en ledtråd om
+  nästa steg.
+- Allt är simulerat och inget skickas till någon server. Det man loggar, ändrar, stänger eller publicerar finns kvar i
+  webbläsarens minne tills sidan laddas om, också när man byter roll. Ett problem som skiftledaren stänger går därför
+  att söka fram i ruttansvarigs arkiv. Knappen *Återställ den påhittade datan* på startsidan börjar om.
+- Inloggningen är simulerad. E-posten är ifylld för rollens persona, och inget lösenord behövs.
+- Formulären i V-3 och V-4 påminner om att inte skriva passagerarens namn eller andra personuppgifter i
+  beskrivningen, som i wireframes ([hotmodellen](../hotmodell.md), G-1).
+- Prototypen följer kundens svar på [följdfrågorna](../02-kundfragor.md#följdfrågor): ett skift ombord är en avgång
+  (KF-11), samma plats är samma text utan hänsyn till stora och små bokstäver och mellanslag i början och slutet
+  (KF-12), skiftledaren i terminalen stänger terminalens problem (KF-13), och kategorierna är Hytt, Restaurang/butik,
+  Städ, Skyltning/hitta, Teknik/wifi och Övrigt (KF-14). Skiftet i terminalen, 8 timmar från att problemet loggades,
+  är fortfarande ett antagande ([Frågor som saknar svar](../02-kundfragor.md#frågor-som-saknar-svar)) och är märkt så.
+  Att Kan inte åtgärdas ombord stänger problemet är också ett antagande, om svaret 30 nov 5, och är märkt så i
+  ledtråden till V-5. Ledtrådarna i raden Huvudflöde är märkta med samma KF-id.
+- En avgång är avslutad och överlämnad när fartygets nästa avgång är aktiv. Då slutar skiftet för problemen från den
+  avgången: skaparen kan inte längre rätta dem, och de med Hög markeras som öppna mer än ett skift (KF-11, AK-1.3.3,
+  AK-2.3.1). Markeringen syns för alla på enheten, inte bara för skiftledaren.
+- Bara påhittad data: fartygen M/S Nordvind och M/S Sydvind, Terminal Göteborg och Terminal Frederikshavn, hytterna
+  och personerna. Ingen logotyp. Varje sida är märkt *Prototyp – påhittad data*.
+- Personal och skiftledare får mobilvyer, eftersom de använder jobbtelefonen. Ruttansvarig får V-7, V-8 och läsläget
+  av V-2 i datorformat, som i wireframes. Även de vyerna fungerar i mobilen.
+
+### Startvy per roll
+
+Startvyn är vyn som rollen kommer till efter inloggningen, som under [Wireframes](#wireframes). Ingången är vyn där
+rollens flöde börjar i prototypen.
+
+| Roll | Role-fältet | Persona och enhet | Ingång | Startvy |
+|---|---|---|---|---|
+| Personal ombord | Personal | Malin Lind, M/S Nordvind | V-1 Inloggning | V-2 Översikt för enheten |
+| Personal i hamn | Personal | Patrik Holm, Terminal Göteborg | V-1 Inloggning | V-2 Översikt för enheten |
+| Skiftledare ombord | Skiftledare | Henrik Berg, M/S Nordvind | V-1 Inloggning | V-2 Översikt för enheten |
+| Ruttansvarig | Ruttansvarig | Eva Nyman, hela rutten Göteborg–Frederikshavn | V-1 Inloggning | V-7 Topp fem återkommande per fartyg |
+| Passagerare (oinloggad) | Ingen roll | Ingen inloggning | V-10 Publik avgångssida | V-10 Publik avgångssida, utan inloggning |
+
+Skiftledaren i terminalen har ingen egen ingång i prototypen. Hen använder samma vyer som skiftledaren ombord, utom
+V-9 Avgångsmeddelanden, eftersom ett meddelande hör till en avgång (KF-7, KF-13).
+
+### Länk till varje vy
+
+Varje vy har en egen adress som story-issues kan länka till: prototypens länk följd av `#/<roll>/<vy>`. Några vyer
+tar också en tredje del, `#/<roll>/<vy>/<id>`: problemets id i V-4 och V-5, fartyget i V-7, avgångens id i V-10 och
+enheten i V-2 (se nedan). Rollerna i adressen är `personal-ombord`, `personal-hamn`, `skiftledare-ombord`,
+`ruttansvarig` och `passagerare`. Id:na i den påhittade datan ändras inte, eftersom datan återställs när sidan laddas
+om.
+
+Personal och Skiftledare ser bara de öppna problemen på sin enhet. Ett problem på en annan enhet eller ett stängt
+problem ger *Problemet hittades inte*, som motsvarar 404 i API:t (MB-1.1, MB-1.2). Stängda problem läser Ruttansvarig
+i arkivet (UC-4.A1), så ett problem som stängs i prototypen visas inte längre i V-4 och V-5 förrän sidan laddas om.
+En enhet i adressen, som `#/ruttansvarig/v-2/gbg`, är bara ett filter för Ruttansvarig. För Personal och Skiftledare
+bortser prototypen från den och visar den egna enheten, på samma sätt som API:t läser enheten ur token och svarar 200
+med den egna enhetens data (MB-1.3, AK-1.2.3).
+
+| Vy | Roll och innehåll | Länk |
+|---|---|---|
+| V-1 Inloggning | Personal ombord | [#/personal-ombord/v-1](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/personal-ombord/v-1) |
+| V-2 Översikt för enheten | Personal ombord, M/S Nordvind | [#/personal-ombord/v-2](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/personal-ombord/v-2) |
+| V-2 Översikt för enheten, läsläge | Ruttansvarig, Terminal Göteborg | [#/ruttansvarig/v-2/gbg](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/ruttansvarig/v-2/gbg) |
+| V-3 Logga problem | Personal ombord | [#/personal-ombord/v-3](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/personal-ombord/v-3) |
+| V-4 Problemdetalj och redigera | Personal ombord, eget problem Toalett däck 8 akter som går att redigera | [#/personal-ombord/v-4/2](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/personal-ombord/v-4/2) |
+| V-4 Problemdetalj och redigera | Skiftledare ombord, Butik däck 7 | [#/skiftledare-ombord/v-4/4](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/skiftledare-ombord/v-4/4) |
+| V-5 Stäng problem | Skiftledare ombord, Butik däck 7 | [#/skiftledare-ombord/v-5/4](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/skiftledare-ombord/v-5/4) |
+| V-6 Skriv överlämningsanteckning | Skiftledare ombord | [#/skiftledare-ombord/v-6](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/skiftledare-ombord/v-6) |
+| V-7 Topp fem återkommande per fartyg | Ruttansvarig, M/S Nordvind | [#/ruttansvarig/v-7](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/ruttansvarig/v-7) |
+| V-7 Topp fem återkommande per fartyg | Ruttansvarig, M/S Sydvind med färre än fem | [#/ruttansvarig/v-7/sydvind](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/ruttansvarig/v-7/sydvind) |
+| V-8 Arkiv och sök | Ruttansvarig | [#/ruttansvarig/v-8](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/ruttansvarig/v-8) |
+| V-9 Avgångsmeddelanden | Skiftledare ombord | [#/skiftledare-ombord/v-9](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/skiftledare-ombord/v-9) |
+| V-10 Publik avgångssida | Passagerare, avgången 8 dec 14:00 | [#/passagerare/v-10/nordvind-1208-1400](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/passagerare/v-10/nordvind-1208-1400) |
 
 ## Huvudflöden per roll
 
-Läggs till med prototypen i #32.
+Varje flöde går att klicka igenom från ingången, via startvyn, till ett avslutat flöde. Varje vy har en väg framåt och
+en väg tillbaka, och *Byt roll* leder alltid till startsidan.
+
+### Personal ombord
+
+Flöde: V-1 → V-2 → V-3 → V-2 → V-4 → V-2. Följer UC-1 och UC-2.
+
+| Steg | Vy | Vad användaren gör | Use case |
+|---|---|---|---|
+| 1 | V-1 Inloggning | Loggar in. Roll och fartyg följer med kontot. | Förvillkoret i UC-1 och UC-2 |
+| 2 | V-2 Översikt för enheten | Läser överlämningsanteckningen överst och ser de öppna problemen på M/S Nordvind, Hög först. Hytt 7312 har följt med från en tidigare avgång och är markerad som öppen mer än ett skift, också för Personal (KF-11). | UC-2.H steg 1–3, UC-2.A2 |
+| 3 | V-3 Logga problem | Trycker på + Logga problem, väljer en av de sex kategorierna (KF-14), skriver plats, väljer svårighetsgrad, beskriver problemet och sparar. | UC-1.H steg 1–3 |
+| 4 | V-2 Översikt för enheten | Ser det nya problemet direkt i listan. Ett nytt problem med Hög hamnar bland problemen med Hög överst i listan. | UC-1.H steg 4, UC-1.A1 |
+| 5 | V-4 Problemdetalj och redigera | Öppnar sitt problem, väljer Redigera, ändrar och sparar. Det går tills avgången är avslutad och överlämnad, alltså tills fartygets nästa avgång är aktiv (KF-11, AK-1.3.1). | UC-2.H steg 4–5 |
+| 6 | V-2 Översikt för enheten | Går tillbaka till översikten. Flödet är klart. | UC-2.H |
+
+Prova också: spara ett tomt formulär (UC-1.F1), logga Städ på Toalett däck 8 akter och få varningen om ett liknande
+öppet problem (UC-1.A3, önskvärt; KF-12), öppna Hytt 7312, som du loggade på en tidigare avgång (7 dec 20:00) och inte
+längre kan rätta (UC-2.F1, KF-11, AK-1.3.3), och Butik däck 7, som en kollega loggade (UC-2.F2). Byt enhet i adressen
+med
+[#/personal-ombord/v-2/sydvind](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/personal-ombord/v-2/sydvind),
+som ändå visar M/S Nordvind (MB-1.3). Ett problem på M/S Sydvind,
+[#/personal-ombord/v-4/7](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/personal-ombord/v-4/7),
+ger *Problemet hittades inte* (MB-1.1), och det gör också ett stängt problem,
+[#/personal-ombord/v-4/13](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/personal-ombord/v-4/13),
+eftersom arkivet läses av Ruttansvarig (UC-4.A1).
+
+### Personal i hamn
+
+Flöde: V-1 → V-2 → V-3 → V-2 → V-4 → V-2. Följer UC-1 och UC-2.
+
+| Steg | Vy | Vad användaren gör | Use case |
+|---|---|---|---|
+| 1 | V-1 Inloggning | Loggar in. Roll och terminal följer med kontot. | Förvillkoret i UC-1 och UC-2 |
+| 2 | V-2 Översikt för enheten | Läser överlämningsanteckningen överst, skriven av skiftledaren i terminalen (KF-13, AK-2.2.3), och ser de öppna problemen i Terminal Göteborg, Hög först. | UC-2.H steg 1–3 |
+| 3 | V-3 Logga problem | Loggar ett problem på terminalen med kategori (KF-14), plats, svårighetsgrad och beskrivning. | UC-1.H steg 1–3 |
+| 4 | V-2 Översikt för enheten | Ser det nya problemet direkt i listan. | UC-1.H steg 4 |
+| 5 | V-4 Problemdetalj och redigera | Rättar sitt problem, vilket går att göra i 8 timmar efter att det loggades (KF-11; i terminalen antagande). | UC-2.H steg 4–5 |
+| 6 | V-2 Översikt för enheten | Går tillbaka till översikten. Flödet är klart. | UC-2.H |
+
+Prova också: Väntehall gate 2 har svårighetsgraden Hög och har varit öppen mer än 8 timmar. Den är markerad i listan,
+som alla i terminalen ser (UC-2.A2), och Personal kan inte längre rätta den (UC-2.F1, KF-11; i terminalen antagande).
+
+### Skiftledare ombord
+
+Flöde: V-1 → V-2 → V-4 → V-5 → V-2 → V-6 → V-2 → V-9 → V-10. Följer UC-2, UC-3 och UC-5. Steg 8 och 9 hör till de
+önskvärda passagerarmeddelandena.
+
+| Steg | Vy | Vad användaren gör | Use case |
+|---|---|---|---|
+| 1 | V-1 Inloggning | Loggar in. Roll och fartyg följer med kontot. | Förvillkoret i UC-2 och UC-3 |
+| 2 | V-2 Översikt för enheten | Läser överlämningsanteckningen och ser de öppna problemen med Hög först. Hytt 7312 loggades på en tidigare avgång (7 dec 20:00), har följt med till fler avgångar och är markerad som öppen mer än ett skift (KF-11, AK-2.3.1). | UC-2.H steg 1–3, UC-2.A2, UC-3.A2 |
+| 3 | V-4 Problemdetalj och redigera | Öppnar ett problem som har åtgärdats, till exempel Butik däck 7. Skiftledaren kan redigera alla öppna problem på fartyget. | UC-3.H steg 1, UC-2.A1 |
+| 4 | V-5 Stäng problem | Väljer Åtgärdad eller Kan inte åtgärdas ombord, skriver en stängningsnotering och stänger. | UC-3.H steg 2, UC-3.A1 |
+| 5 | V-2 Översikt för enheten | Ser att problemet är borta ur listan. Det är arkiverat och går att söka fram i ruttansvarigs arkiv. | UC-3.H steg 3 |
+| 6 | V-6 Skriv överlämningsanteckning | Trycker på Skriv ny, skriver en anteckning till nästa skift och sparar. | UC-3.H steg 4 |
+| 7 | V-2 Översikt för enheten | Ser anteckningen överst i översikten. | UC-2.H steg 2 |
+| 8 | V-9 Avgångsmeddelanden | Väljer Meddelanden till passagerare i menyn, skriver högst 200 tecken (30 nov 8, 4 dec 9) och publicerar på den pågående avgången. | UC-5.H steg 1–2, UC-5.A2 |
+| 9 | V-10 Publik avgångssida | Trycker på Visa publika sidan och ser meddelandet som passagerarna ser det. Flödet är klart. | UC-5.H steg 3 |
+
+Prova också: stäng utan notering (UC-3.F1), tilldela en ansvarig person i fritext i V-4 (UC-3.A3, önskvärt), skriv mer
+än 200 tecken (UC-5.F1) och ändra eller dölj ett meddelande (UC-5.A1). Skiftledaren ombord får ändra och dölja alla
+meddelanden på fartygets pågående avgång, oavsett vem som skrev dem. Skiftledaren loggar också problem med + Logga
+problem i V-2 och V-3 (UC-1).
+
+### Ruttansvarig
+
+Flöde: V-1 → V-7 → V-8 → V-2. Följer UC-4 och UC-2. Efter inloggningen är allt i läsläge, utan knappar för att
+logga, ändra eller stänga.
+
+| Steg | Vy | Vad användaren gör | Use case |
+|---|---|---|---|
+| 1 | V-1 Inloggning | Loggar in. Ruttansvarig har ingen egen enhet och ser hela rutten. | Förvillkoret i UC-4 |
+| 2 | V-7 Topp fem återkommande per fartyg | Ser de fem vanligaste återkommande problemen på M/S Nordvind de senaste 30 dagarna, byter fartyg och fäller ut förekomsterna med Visa detaljer. Platsen jämförs normaliserat (KF-12). | UC-4.H steg 1–3 |
+| 3 | V-8 Arkiv och sök | Går till fliken Arkiv, söker i fritext, till exempel hytt 7312, och filtrerar på enhet, kategori, läge och period. Inget går att ändra. | UC-4.A1, UC-4.F1 |
+| 4 | V-2 Översikt för enheten | Går till fliken Öppna problem, som visar V-2 i läsläge vid dator, och växlar mellan fartyg och terminaler. Ser överlämningen, de öppna problemen med Hög först och vem som är ansvarig. Flödet är klart. | UC-2.H steg 1–3, UC-2.A2, UC-2.A3 |
+
+Prova också: välj M/S Sydvind i V-7, som bara har två återkommande problem (UC-4.A2), och visa tomtillståndet med
+länken märkt *Prototyp* överst i vyn (UC-4.A3). Sök med perioden Hela arkivet och sök fram ett problem som
+skiftledaren just har stängt. Adressen till V-3 ger Ingen behörighet för Ruttansvarig (UC-1.F3).
+
+### Passagerare (oinloggad)
+
+Flöde: V-10. Följer UC-6 och hör till de önskvärda passagerarmeddelandena. Passagerare är ingen roll i Role-fältet.
+
+| Steg | Vy | Vad användaren gör | Use case |
+|---|---|---|---|
+| 1 | V-10 Publik avgångssida | Öppnar den publika sidan och väljer sin avgång bland dagens avgångar, utan inloggning och utan bokningsnummer. | UC-6.H steg 1, UC-6.A2 |
+| 2 | V-10 Publik avgångssida | Läser de aktiva meddelandena för avgången, senaste först. Flödet är klart. | UC-6.H steg 2 |
+
+Prova också: välj avgången 08:00, som saknar meddelanden (UC-6.A1), öppna en avgång som inte finns med
+[#/passagerare/v-10/finns-inte](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/passagerare/v-10/finns-inte)
+(UC-6.F1) och en intern vy med
+[#/passagerare/v-2](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/#/passagerare/v-2), som
+skickar till V-1 Inloggning (UC-6.F2).
 
 ## Skisser
 

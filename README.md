@@ -6,10 +6,10 @@ faser: först en förstudie där verksamheten, användarna och problemet kartlä
 byggfas där lösningen byggs, testas och driftsätts.
 
 > [!NOTE]
-> **Status: förstudie (Del A), 30 november–6 december 2026. Ingen kod är skriven.** Dokumenten i [`docs/`](docs/)
-> är upplagda med sina rubriker och fylls under veckan. Backlogen och aktuell status för varje del finns i
-> [GitHub Project](https://github.com/users/klasolsson81/projects/3). Byggfasen (Del B) börjar 7 december, och
-> lösningen ska vara driftsatt 13 december.
+> **Status: förstudie (Del A), 30 november–6 december 2026. Ingen kod till lösningen är skriven.** Dokumenten i
+> [`docs/`](docs/) är upplagda med sina rubriker och fylls under veckan. Backlogen och aktuell status för varje del
+> finns i [GitHub Project](https://github.com/users/klasolsson81/projects/3). Byggfasen (Del B) börjar 7 december,
+> och lösningen ska vara driftsatt 13 december.
 
 > [!IMPORTANT]
 > Fiktivt case i kursen Objektorienterad programmering, avancerad, vid NBI/Handelsakademin. Caset är inspirerat av
@@ -74,7 +74,7 @@ designen och den tekniska planen finns.
 | Länk | Status |
 |---|---|
 | [GitHub Project](https://github.com/users/klasolsson81/projects/3) | Backlogen med vyerna Board, Epics, Roadmap och Must |
-| Klickbar prototyp | Länkas här när den finns ([#32](https://github.com/klasolsson81/stena-line-servicelogg/issues/32)) |
+| [Klickbar prototyp](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/) | Huvudflödet för varje roll att klicka igenom, påhittad data ([#32](https://github.com/klasolsson81/stena-line-servicelogg/issues/32)) |
 | Driftsatt app | Länkas här i Del B ([#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47)) |
 | Demovideo | Länkas här i Del B ([#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19)) |
 | Version 1.0 | Taggas i Del B ([#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20)) |
@@ -206,7 +206,7 @@ stena-line-servicelogg/
 │   ├── 02-kundfragor.md
 │   ├── 03-use-cases.md
 │   ├── 04-user-stories.md
-│   ├── 05-design/               # skisser, wireframes och länk till prototypen
+│   ├── 05-design/               # skisser, wireframes och den klickbara prototypen
 │   ├── 06-teknisk-plan.md
 │   ├── ai-logg.md
 │   ├── hotmodell.md
