@@ -6,10 +6,10 @@ faser: först en förstudie där verksamheten, användarna och problemet kartlä
 byggfas där lösningen byggs, testas och driftsätts.
 
 > [!NOTE]
-> **Status: förstudie (Del A), 30 november–6 december 2026. Ingen kod till lösningen är skriven.** Dokumenten i
-> [`docs/`](docs/) är upplagda med sina rubriker och fylls under veckan. Backlogen och aktuell status för varje del
-> finns i [GitHub Project](https://github.com/users/klasolsson81/projects/3). Byggfasen (Del B) börjar 7 december,
-> och lösningen ska vara driftsatt 13 december.
+> **Status: förstudien (Del A) är klar, och byggfasen (Del B) pågår 7–13 december 2026. Ingen kod till lösningen är
+> skriven än.** Förstudiens dokument finns i [`docs/`](docs/) och skärmdumparna av GitHub Project vid leveransen i
+> [`docs/board/`](docs/board/). Backlogen och aktuell status för varje del finns i
+> [GitHub Project](https://github.com/users/klasolsson81/projects/3). Lösningen ska vara driftsatt 13 december.
 
 > [!IMPORTANT]
 > Fiktivt case i kursen Objektorienterad programmering, avancerad, vid NBI/Handelsakademin. Caset är inspirerat av
@@ -60,7 +60,7 @@ designen och den tekniska planen finns.
 | Del | Innehåll | Issue |
 |---|---|---|
 | [01 Företaget](docs/01-foretaget.md) | Verksamheten med källor, intressenter, personas, problemet i en mening och avgränsning | [#3](https://github.com/klasolsson81/stena-line-servicelogg/issues/3), [#29](https://github.com/klasolsson81/stena-line-servicelogg/issues/29), [#30](https://github.com/klasolsson81/stena-line-servicelogg/issues/30) |
-| [02 Kundfrågor](docs/02-kundfragor.md) | Frågorna till kunden, svaren och vad varje svar ändrade | [#4](https://github.com/klasolsson81/stena-line-servicelogg/issues/4), [#28](https://github.com/klasolsson81/stena-line-servicelogg/issues/28) |
+| [02 Kundfrågor](docs/02-kundfragor.md) | Frågorna till kunden, svaren och vad varje svar ändrade | [#4](https://github.com/klasolsson81/stena-line-servicelogg/issues/4), [#28](https://github.com/klasolsson81/stena-line-servicelogg/issues/28), [#58](https://github.com/klasolsson81/stena-line-servicelogg/issues/58) |
 | [03 Use cases](docs/03-use-cases.md) | Use case-diagram och use cases med alternativa flöden och felflöden | [#5](https://github.com/klasolsson81/stena-line-servicelogg/issues/5) |
 | [04 User stories](docs/04-user-stories.md) | User stories med acceptanskriterier och MoSCoW, missbruksberättelser och spårbarhet | [#6](https://github.com/klasolsson81/stena-line-servicelogg/issues/6), [#31](https://github.com/klasolsson81/stena-line-servicelogg/issues/31), [#7](https://github.com/klasolsson81/stena-line-servicelogg/issues/7) |
 | [05 Design](docs/05-design/README.md) | Skisser, wireframes och klickbar prototyp | [#8](https://github.com/klasolsson81/stena-line-servicelogg/issues/8), [#32](https://github.com/klasolsson81/stena-line-servicelogg/issues/32) |
@@ -101,7 +101,10 @@ Varje arbetsområde är en epic, med sina delar som sub-issues.
 | [#12](https://github.com/klasolsson81/stena-line-servicelogg/issues/12) Leverans och drift | Del B | Varje ändring byggs, testas och driftsätts automatiskt |
 | [#27](https://github.com/klasolsson81/stena-line-servicelogg/issues/27) Uppföljning och överlämning | Del B | Mätvärden, säkerhetsgenomgång, reflektion och demo |
 
-Produktens epics (E1, E2 …), med user stories och missbruksberättelser som sub-issues, skapas när kraven är skrivna
+Produktens epics är [#71](https://github.com/klasolsson81/stena-line-servicelogg/issues/71) E1 Logga och hantera
+serviceproblem, [#72](https://github.com/klasolsson81/stena-line-servicelogg/issues/72) E2 Överlämning och stängning
+av problem och [#73](https://github.com/klasolsson81/stena-line-servicelogg/issues/73) E3 Analys, arkiv och
+passagerarmeddelanden. De har user stories och missbruksberättelser som sub-issues
 ([#7](https://github.com/klasolsson81/stena-line-servicelogg/issues/7)) och byggs i Del B. Leveranserna samlas i
 [#11](https://github.com/klasolsson81/stena-line-servicelogg/issues/11) (förstudien) och
 [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20) (version 1.0).
@@ -115,6 +118,9 @@ Produktens epics (E1, E2 …), med user stories och missbruksberättelser som su
 | Sön 6 dec | Förstudien levereras |
 | Mån 7 dec | Besked om förstudien. Byggfasen börjar |
 | Sön 13 dec | Lösningen levereras: driftsatt, taggad `v1.0` och med demovideo |
+
+Kunden svarade i tråden 7 december, och följdfrågorna KF-11–KF-14 ställdes och besvarades samma dag. Förstudien blev
+därför klar 7 december.
 
 Hur en issue blir en mergad ändring står i [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -139,11 +145,13 @@ flowchart LR
 | Id | Vad | Exempel |
 |---|---|---|
 | `KF-<n>` | Kundfråga | KF-3 |
+| `<datum> <nr>` | Svar i tråden på en annan frågelista: frågelistans datum och frågans nummer, se Källa i 02 Kundfrågor | 30 nov 5 |
 | `E<n>` | Produktens epic | E2 |
 | `US-<epic>.<n>` | User story | US-2.3 |
 | `AK-<epic>.<n>.<k>` | Acceptanskriterium, blir `[Trait("Krav", "AK-2.3.1")]` i testet | AK-2.3.1 |
 | `MB-<n>` / `MB-<n>.<k>` | Missbruksberättelse och dess kriterium, blir `[Trait("Abuse", "MB-1.1")]` i testet | MB-1.1 |
 | `UC-<n>` | Use case | UC-2 |
+| `UC-<n>.H` / `UC-<n>.A<k>` / `UC-<n>.F<k>` | Huvudflöde, alternativt flöde och felflöde i ett use case. Spårbarheten anges på den här nivån | UC-2.F3 |
 | `V-<n>` | Vy i wireframes och prototyp | V-3 |
 | `M-<n>` | Mätvärde | M-1 |
 
@@ -233,8 +241,11 @@ repot, från issue till mergad PR, står i [CONTRIBUTING.md](CONTRIBUTING.md).
 ## AI i arbetet
 
 Repot, GitHub Project, backlogen, mallarna och dokumentationen av arbetssättet är framtagna med Claude Code, under
-reglerna i [CLAUDE.md](CLAUDE.md). Analysen av kunden, personas, kundfrågorna, use cases och user stories är mitt eget
-arbete: där får AI strukturera, granska och ställa motfrågor, men inte skriva innehållet. Varje tillfälle loggas i
+reglerna i [CLAUDE.md](CLAUDE.md). Det är också den tekniska planens domänmodell, arkitektur, endpointlista och
+behörighetsmatris, hotmodellen, skisserna, wireframes och den klickbara prototypen, som AI tog fram på min begäran för
+att hålla tempot i förstudien. Jag har granskat dem och avgjort frågorna där underlaget inte räckte. Analysen av
+kunden, personas, kundfrågorna, use cases och user stories, och mätvärdena, är mitt eget arbete: där får AI
+strukturera, granska och ställa motfrågor, men inte skriva innehållet. Varje tillfälle loggas i
 [`docs/ai-logg.md`](docs/ai-logg.md) med vad AI användes till och vad jag ändrade eller valde bort.
 
 ## Författare

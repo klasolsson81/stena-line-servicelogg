@@ -70,7 +70,7 @@ A ett alternativt flöde och F ett felflöde. Flöden märkta med "antagande" vi
   3. Systemet arkiverar problemet med stängningsnotering, tidsstämpel och vem som stängde det, och tar bort det från listan över aktiva problem.
   4. Inför skiftbyte skriver skiftledaren en överlämningsanteckning i fritext för nästa skift och sparar den.
 - **Alternativa flöden:**
-  - **UC-3.A1** – Problem kan inte åtgärdas ombord: Skiftledaren väljer statusen "Kan inte åtgärdas ombord", skriver en notering och stänger problemet. Det försvinner från den operativa avgångslistan men räknas fortsatt med i 30-dagarsstatistiken för återkommande fel.
+  - **UC-3.A1** – Problem kan inte åtgärdas ombord (antagande, 30 nov 5): Skiftledaren väljer statusen "Kan inte åtgärdas ombord", skriver en notering och stänger problemet. Det försvinner från den operativa avgångslistan men räknas fortsatt med i 30-dagarsstatistiken för återkommande fel.
   - **UC-3.A2** – Olösta problem vid skiftbyte: Problem som lämnas öppna när avgången avslutas ligger automatiskt kvar på fartyget till nästa avgång utan att skiftledaren behöver flytta dem manuellt.
   - **UC-3.A3** – Tilldela ansvarig person (önskvärt): Skiftledaren kan tilldela ett öppet problem till en person i besättningen eller en tekniker innan det stängs.
 - **Felflöden:**
