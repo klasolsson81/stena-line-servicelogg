@@ -201,6 +201,8 @@ Systemet är en React-app som anropar ett .NET 10 Web API med JSON över HTTPS. 
 → repositories → EF Core, och EF Core läser och skriver databasen. Inloggningen sker med ASP.NET Core Identity och en
 kortlivad JWT med roll och enhet (#41). Databasmotorn väljs och motiveras i #38.
 
+Vad som skyddas, var förtroendegränserna går och vilka hot som är störst står i [hotmodellen](hotmodell.md).
+
 ```mermaid
 flowchart LR
     subgraph Klient["Webbläsare, mobil först"]
@@ -397,7 +399,7 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
 - **Avgångsmeddelanden** publiceras, redigeras och döljs bara på det egna fartygets pågående avgång (UC-5.H, UC-5.A1,
   AK-3.3.1). Skiftledaren ombord får redigera och dölja alla meddelanden på den avgången, även de som en annan
   skiftledare har skrivit (AK-3.3.2). Servicen sätter då `ChangedById` från `sub` och `ChangedAt` från `TimeProvider`,
-  så det syns vem som senast ändrade eller dolde ett meddelande (se hotmodellen, #35). En annan avgång på det
+  så det syns vem som senast ändrade eller dolde ett meddelande (se [hotmodellen](hotmodell.md), G-1 Repudiation). En annan avgång på det
   egna fartyget, till exempel en som har ankommit eller en senare, ger 409 i `POST .../messages`,
   `PUT .../messages/{messageId}` och `POST .../messages/{messageId}/hide`. En avgång på ett annat fartyg, eller ett
   meddelande som inte hör till avgången, ger 404. Personal och skiftledare i terminalen får 403 (UC-5.F2, AK-3.3.4,
