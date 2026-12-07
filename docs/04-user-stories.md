@@ -3,6 +3,7 @@
 ## Epics
 
 - **E1 – Logga och hantera serviceproblem:** registrering, visning, redigering och säkerhetsavgränsning av service- och komfortproblem ombord och i terminalen.
+- **E2 – Överlämning och stängning av problem:** stängning och arkivering av problem, överlämning mellan skift samt eskalering av långvariga akuta problem.
 
 ## User stories
 
@@ -53,6 +54,49 @@ Som Personal vill jag få en varning om det redan finns ett öppet problem med s
 - **Acceptanskriterier:**
   - **AK-1.4.1 (UC-1.A3)** Givet att det finns ett öppet problem på "M/S Nordvind" med kategori "Hytt & Inredning" och plats "Hytt 402", när Personal anger kategori "Hytt & Inredning" och plats "  hytt 402 " (normaliserat med Trim och skiftlägesokänsligt) i V-3, så visas en varning om befintligt öppet problem där användaren kan välja att avbryta eller ändå skicka in.
 
+### E2 – Överlämning och stängning av problem
+
+Omfattar stängning och arkivering av problem, överlämning mellan skift samt eskalering av långvariga akuta problem.
+
+#### US-2.1 Stänga ett problem med notering och arkivering
+
+Som Skiftledare vill jag kunna stänga ett problem med statusen "Åtgärdad" eller "Kan inte åtgärdas ombord" samt en obligatorisk notering så att aktiva listan hålls aktuell samtidigt som all historik bevaras i arkivet.
+
+- **Prio:** Must · **Size:** M · **Role:** Skiftledare · **Use case:** UC-3.H, UC-3.A1, UC-3.F1, UC-3.F2 · **Vy:** V-5 · **Kundfråga:** KF-6, KF-13, 30 nov 4, 30 nov 5, 1 dec 2
+- **Acceptanskriterier:**
+  - **AK-2.1.1 (UC-3.H)** Givet att en Skiftledare på "M/S Nordvind" öppnar ett öppet problem på sitt eget fartyg i V-5, när Skiftledaren väljer status "Åtgärdad", anger stängningsnoteringen "Bytt trasig säkring" och bekräftar, så sparas problemet som stängt med notering, stängningstidpunkt i UTC och Skiftledarens ID (HTTP 200) och försvinner från listan över aktiva problem i V-2.
+  - **AK-2.1.2 (UC-3.A1)** Givet att en Skiftledare på "M/S Nordvind" väljer status "Kan inte åtgärdas ombord" och anger noteringen "Kräver extern elektriker", när Skiftledaren bekräftar, så stängs problemet från den operativa listan i V-2 men inkluderas fortfarande i beräkningen av återkommande problem på fartyget de senaste 30 dagarna. Problem i terminalen använder samma status.
+  - **AK-2.1.3 (UC-3.F1)** Givet att en Skiftledare försöker stänga ett problem i V-5 när stängningsnoteringen är tom eller enbart innehåller blanksteg, så blockeras stängningen med HTTP 400 och ett valideringsfel visas.
+  - **AK-2.1.4 (UC-3.F2)** Givet att en användare med rollen Personal försöker anropa stängnings-endpointen för ett problem på sin egen enhet så nekas anropet med HTTP 403. Ett DELETE-anrop mot ett problem ger HTTP 405 för alla roller, och problemet finns kvar.
+
+#### US-2.2 Skriva och ta emot överlämning mellan skift
+
+Som Skiftledare vill jag att olösta problem automatiskt följer med till nästa skift och att jag kan skriva en överlämningsanteckning som syns överst för nästa skift så att ingen viktig information tappas bort vid skiftbyte.
+
+- **Prio:** Must · **Size:** M · **Role:** Skiftledare · **Use case:** UC-3.H, UC-3.A2, UC-2.H · **Vy:** V-6, V-2 · **Kundfråga:** KF-1, KF-2, KF-11, 1 dec 2, 4 dec 6
+- **Acceptanskriterier:**
+  - **AK-2.2.1 (UC-3.A2)** Givet att ett problem på "M/S Nordvind" skapades under avgång "AVG-101" och fortfarande har status "Öppen" när avgång "AVG-102" blir aktiv, när en inloggad användare på "M/S Nordvind" öppnar V-2 under "AVG-102", så visas problemet fortsatt utan att ha kopierats eller flyttats manuellt.
+  - **AK-2.2.2 (UC-3.H, UC-2.H steg 2)** Givet att en Skiftledare på "M/S Nordvind" sparar överlämningsanteckningen "Tekniker bokad till hamnuppehållet kl. 14:00" i V-6, när nästa skift öppnar översikten V-2 för "M/S Nordvind", så visas den senaste överlämningsanteckningen tydligt överst ovanför problemlistan.
+  - **AK-2.2.3 (UC-3.H – Terminal)** Givet att en Skiftledare i "Terminal Göteborg" sparar en överlämningsanteckning i V-6, när personal eller nästa skiftledare i "Terminal Göteborg" öppnar V-2, så visas den senaste överlämningsanteckningen överst i terminalvyn.
+  - **AK-2.2.4 (UC-3.H – behörighet)** Givet att en användare med rollen Personal på "M/S Nordvind" är inloggad, när hen försöker spara en överlämningsanteckning, så nekas anropet med HTTP 403 och ingen anteckning sparas.
+
+#### US-2.3 Eskalera Hög-problem som varit öppet mer än ett skift
+
+Som Skiftledare vill jag att problem med svårighetsgrad Hög som legat öppna längre än ett skift markeras tydligt i listan så att jag direkt ser vilka allvarliga fel som släpar efter.
+
+- **Prio:** Must · **Size:** S · **Role:** Skiftledare · **Use case:** UC-2.A2 · **Vy:** V-2 · **Kundfråga:** KF-8, KF-11, 1 dec 4
+- **Acceptanskriterier:**
+  - **AK-2.3.1 (UC-2.A2 – Ombord)** Givet att ett öppet problem med svårighetsgrad "Hög" på "M/S Nordvind" skapades under avgång "AVG-101", när "AVG-101" fortfarande är aktiv visas ingen eskaleringsmarkering, men när "AVG-102" är aktiv visas en tydlig visuell markering på raden i V-2.
+  - **AK-2.3.2 (UC-2.A2 – Terminalens 8-timmarsgräns)** Givet att ett öppet problem med svårighetsgrad "Hög" i "Terminal Göteborg" skapades kl. 08:00:00 `Europe/Stockholm`, när V-2 läses in kl. 15:59:59 `Europe/Stockholm` visas ingen eskaleringsmarkering, men kl. 16:00:00 `Europe/Stockholm` eller senare visas eskaleringsmarkeringen på raden.
+
+#### US-2.4 Tilldela ansvarig person till ett problem (önskvärt)
+
+Som Skiftledare vill jag kunna tilldela ett öppet problem till en person i besättningen eller en tekniker så att det blir tydligt vem som arbetar med åtgärden.
+
+- **Prio:** Could · **Size:** S · **Role:** Skiftledare · **Use case:** UC-3.A3 · **Vy:** V-4 · **Kundfråga:** 1 dec 5
+- **Acceptanskriterier:**
+  - **AK-2.4.1 (UC-3.A3)** Givet att en Skiftledare öppnar ett öppet problem på sin egen enhet i V-4, när Skiftledaren anger en ansvarig person i fritext (t.ex. "Tekniker – Jonas") och sparar, så visas den tilldelade personen på problemet i V-2 och V-4 utan att problemets status ändras.
+
 ## Missbruksberättelser
 
 ## Prioritering (MoSCoW)
@@ -65,3 +109,7 @@ Som Personal vill jag få en varning om det redan finns ett öppet problem med s
 | US-1.2 | E1 | Must | M | Personal | UC-2.H, UC-1.A1, UC-2.A3, UC-2.F3 | V-2 | KF-2, KF-8, 30 nov 3, 1 dec 1 | |
 | US-1.3 | E1 | Must | M | Personal | UC-2.H, UC-2.A1, UC-2.F1, UC-2.F2 | V-4 | KF-6, KF-11, 1 dec 2 | |
 | US-1.4 | E1 | Could | S | Personal | UC-1.A3 | V-3 | KF-10, KF-12 | |
+| US-2.1 | E2 | Must | M | Skiftledare | UC-3.H, UC-3.A1, UC-3.F1, UC-3.F2 | V-5 | KF-6, KF-13, 30 nov 4, 30 nov 5, 1 dec 2 | |
+| US-2.2 | E2 | Must | M | Skiftledare | UC-3.H, UC-3.A2, UC-2.H | V-6, V-2 | KF-1, KF-2, KF-11, 1 dec 2, 4 dec 6 | |
+| US-2.3 | E2 | Must | S | Skiftledare | UC-2.A2 | V-2 | KF-8, KF-11, 1 dec 4 | |
+| US-2.4 | E2 | Could | S | Skiftledare | UC-3.A3 | V-4 | 1 dec 5 | |
