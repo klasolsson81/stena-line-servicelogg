@@ -4,6 +4,7 @@
 
 - **E1 – Logga och hantera serviceproblem:** registrering, visning, redigering och säkerhetsavgränsning av service- och komfortproblem ombord och i terminalen.
 - **E2 – Överlämning och stängning av problem:** stängning och arkivering av problem, överlämning mellan skift samt eskalering av långvariga akuta problem.
+- **E3 – Analys, arkiv och passagerarmeddelanden:** uppföljning av återkommande problem per fartyg, sökning i det historiska arkivet samt publicering och läsning av avgångsmeddelanden för passagerare.
 
 ## User stories
 
@@ -97,9 +98,72 @@ Som Skiftledare vill jag kunna tilldela ett öppet problem till en person i bes�
 - **Acceptanskriterier:**
   - **AK-2.4.1 (UC-3.A3)** Givet att en Skiftledare öppnar ett öppet problem på sin egen enhet i V-4, när Skiftledaren anger en ansvarig person i fritext (t.ex. "Tekniker – Jonas") och sparar, så visas den tilldelade personen på problemet i V-2 och V-4 utan att problemets status ändras.
 
+### E3 – Analys, arkiv och passagerarmeddelanden
+
+Omfattar uppföljning av återkommande problem per fartyg, sökning i det historiska arkivet samt publicering och läsning av avgångsmeddelanden för passagerare.
+
+#### US-3.1 Visa topp fem återkommande problem per fartyg
+
+Som Ruttansvarig vill jag se de fem vanligaste återkommande problemen per fartyg under de senaste 30 dagarna så att jag kan upptäcka mönster och beställa en riktig lagning i tid.
+
+- **Prio:** Must · **Size:** M · **Role:** Ruttansvarig · **Use case:** UC-4.H, UC-4.A2, UC-4.A3 · **Vy:** V-7 · **Kundfråga:** KF-4, KF-10, KF-12, 30 nov 6, 30 nov 7
+- **Motivering till prio:** Kunden satte mönster efter loggning och överlämning i 30 nov 7, men topp fem är satt som Must enligt beslutet i #30 för att hela problemmeningen (ruttansvarigs uppföljning av återkommande brister) ska lösas i första leveransen.
+- **Acceptanskriterier:**
+  - **AK-3.1.1 (UC-4.H – 30-dagarsfönster och gruppering)** Givet att "M/S Nordvind" har fyra registrerade problem med kategori "Hytt & Inredning" och plats "Hytt 402" skapade inom de senaste 30 dygnen (inklusive stängda med "Kan inte åtgärdas ombord"), samt ett äldre problem med samma kategori och plats skapat 31 dygn före aktuell tidpunkt i UTC, när Ruttansvarig öppnar V-7 och väljer "M/S Nordvind", så räknas enbart de fyra problemen inom 30-dagarsfönstret och kombinationen sorteras efter högst antal förekomster.
+  - **AK-3.1.2 (UC-4.H, UC-4.A2 – Max fem och färre än fem)** Givet att "M/S Nordvind" har sju problemkombinationer som vardera förekommit minst två gånger de senaste 30 dagarna, när Ruttansvarig öppnar V-7, så visas enbart de fem vanligaste, och vid lika antal förekomster visas den kombination som senast förekom först; om "M/S Sydvind" bara har två kombinationer som förekommit minst två gånger visas enbart de två.
+  - **AK-3.1.3 (UC-4.A3)** Givet att "M/S Nordvind" inte har några problemkombinationer (samma kategori och normaliserad plats) som förekommit mer än en gång de senaste 30 dagarna, när Ruttansvarig öppnar V-7, så visas ett tydligt tomtillstånd i stället för en tom tabell.
+
+#### US-3.2 Söka i det historiska arkivet
+
+Som Ruttansvarig vill jag kunna söka och filtrera bland arkiverade problem minst ett år bakåt i tiden i skrivskyddat läge så att jag kan följa upp långsiktig historik utan risk att ändra avslutade ärenden.
+
+- **Prio:** Must · **Size:** M · **Role:** Ruttansvarig · **Use case:** UC-4.A1, UC-4.F1 · **Vy:** V-8 · **Kundfråga:** KF-6, 30 nov 4, 1 dec 1
+- **Acceptanskriterier:**
+  - **AK-3.2.1 (UC-4.A1)** Givet att det finns arkiverade problem på "M/S Nordvind" skapade för 364 dagar sedan respektive 10 dagar sedan i UTC, när Ruttansvarig öppnar V-8 och filtrerar på "M/S Nordvind", kategori eller fritext, så returneras båda problemen med ursprungsdata och stängningsnotering.
+  - **AK-3.2.2 (UC-4.F1)** Givet att Ruttansvarig öppnar V-8, så visas inga kontroller för att redigera, radera eller återöppna problem, och anrop från Ruttansvarig mot PUT/PATCH/POST-endpoints för problem nekas med HTTP 403.
+
+#### US-3.3 Publicera och hantera avgångsmeddelanden (önskvärt)
+
+Som Skiftledare vill jag kunna publicera, uppdatera och avpublicera korta meddelanden (max 200 tecken) för en avgång på mitt fartyg så att passagerarna snabbt får information om serviceavvikelser.
+
+- **Prio:** Could · **Size:** S · **Role:** Skiftledare · **Use case:** UC-5.H, UC-5.A1, UC-5.A2, UC-5.F1, UC-5.F2 · **Vy:** V-9 · **Kundfråga:** KF-7, KF-13, 30 nov 1, 30 nov 7, 1 dec 2, 4 dec 9
+- **Acceptanskriterier:**
+  - **AK-3.3.1 (UC-5.H, UC-5.A2)** Givet att en Skiftledare på "M/S Nordvind" har valt aktiv avgång "AVG-101" i V-9, när Skiftledaren skickar in två separata meddelanden på vardera högst 200 tecken (t.ex. exakt 200 tecken), så sparas båda kopplade till avgång "AVG-101" (HTTP 201) och visas på V-10.
+  - **AK-3.3.2 (UC-5.A1)** Givet att det finns ett publicerat meddelande på avgång "AVG-101", när Skiftledaren på "M/S Nordvind" uppdaterar texten eller avpublicerar meddelandet i V-9, så uppdateras ändringen omedelbart och ett avpublicerat meddelande visas inte längre på V-10.
+  - **AK-3.3.3 (UC-5.F1)** Givet att Skiftledaren försöker publicera ett avgångsmeddelande som innehåller 201 tecken eller fler (eller 0 tecken), så blockeras publiceringen med HTTP 400 och ett valideringsfel visas.
+  - **AK-3.3.4 (UC-5.F2)** Givet att en användare med rollen Personal (ombord eller i terminal) eller en Skiftledare kopplad till "Terminal Göteborg" försöker anropa endpointen för att skapa avgångsmeddelande, så nekas anropet med HTTP 403.
+
+#### US-3.4 Läsa publika avgångsmeddelanden utan inloggning (önskvärt)
+
+Som Passagerare vill jag kunna läsa publicerade service- och komfortmeddelanden för min avgång på en publik sida utan inloggning så att jag vet vad som gäller ombord under resan.
+
+- **Prio:** Could · **Size:** S · **Role:** Passagerare · **Use case:** UC-6.H, UC-6.A1, UC-6.A2, UC-6.F1, UC-6.F2 · **Vy:** V-10 · **Kundfråga:** KF-5, KF-7, 30 nov 8, 1 dec 9, 4 dec 9
+- **Acceptanskriterier:**
+  - **AK-3.4.1 (UC-6.H, UC-6.A2)** Givet att en oinloggad besökare öppnar V-10, när besökaren väljer en avgång på rutten Göteborg–Frederikshavn och sedan växlar till en annan avgång samma dag i `Europe/Stockholm`, så hämtas och visas aktiva meddelanden för respektive vald avgång med HTTP 200 utan krav på inloggning eller bokningsnummer.
+  - **AK-3.4.2 (UC-6.A1)** Givet att vald avgång saknar aktiva publicerade meddelanden, när V-10 läses in, så visas texten att inga serviceavvikelser har publicerats för avgången.
+  - **AK-3.4.3 (UC-6.F1)** Givet att en besökare anropar V-10 eller den publika meddelande-endpointen med ett avgångs-ID som inte existerar, så returneras HTTP 404 och sidan visar ett felmeddelande med länk till aktuella avgångar.
+  - **AK-3.4.4 (UC-6.F2)** Givet att en oinloggad besökare försöker öppna någon av vyerna V-2 till V-9 eller anropa skyddade API-endpoints, så svarar API:t med HTTP 401 och appen skickar besökaren till inloggningen i V-1 enligt fallback-policyn.
+
 ## Missbruksberättelser
 
 ## Prioritering (MoSCoW)
+
+Prioriteringen följer kundens ordning i 30 nov 7 och avgränsningen i #30 så att alla Must-stories löser kundens huvudproblem och går att bygga och testa under byggfasens vecka:
+
+| Story | Namn | Prio | Size | Motivering |
+|---|---|---|---|---|
+| US-1.1 | Logga ett nytt serviceproblem | Must | M | Grunden för att fånga servicefel i mobilen i stället för på lappar (KF-3, 30 nov 2). |
+| US-1.2 | Visa öppna problem sorterade efter svårighetsgrad | Must | M | Visar aktiva problem per enhet med Hög överst (KF-2, KF-8). |
+| US-1.3 | Redigera problem under rätt behörighetsfönster | Must | M | Säkrar datakvalitet och behörighetsgränser mellan Personal och Skiftledare (KF-6). |
+| US-2.1 | Stänga ett problem med notering och arkivering | Must | M | Stänger avklarade ärenden utan att radera historik (KF-6, 30 nov 5). |
+| US-2.2 | Skriva och ta emot överlämning mellan skift | Must | M | Löser kärnproblemet med borttappad information vid skiftbyte (KF-1, KF-2, 4 dec 6). |
+| US-2.3 | Eskalera Hög-problem som varit öppet mer än ett skift | Must | S | Synliggör släpande allvarliga problem för skiftledaren (1 dec 4). |
+| US-3.1 | Visa topp fem återkommande problem per fartyg | Must | M | Täcker ruttansvarigs uppföljning i problemmeningen (KF-4, #30). |
+| US-3.2 | Söka i det historiska arkivet | Must | M | Ger ruttansvarig ett års sökbar historik utan ändringsrisk (30 nov 4). |
+| US-1.4 | Varna vid liknande öppet problem | Could | S | Eget förslag för att minska dubbletter (KF-10), ej nödvändigt för v1-kärnan. |
+| US-2.4 | Tilldela ansvarig person till ett problem | Could | S | Klassat av kunden som "bra att ha" (1 dec 5). |
+| US-3.3 | Publicera och hantera avgångsmeddelanden | Could | S | Kunden satte meddelanden sist i 30 nov 7; önskvärt i #30. |
+| US-3.4 | Läsa publika avgångsmeddelanden utan inloggning | Could | S | Hänger ihop med US-3.3 och byggs sist om tid finns (30 nov 7, 30 nov 8). |
 
 ## Spårbarhet
 
@@ -113,3 +177,7 @@ Som Skiftledare vill jag kunna tilldela ett öppet problem till en person i bes�
 | US-2.2 | E2 | Must | M | Skiftledare | UC-3.H, UC-3.A2, UC-2.H | V-6, V-2 | KF-1, KF-2, KF-11, 1 dec 2, 4 dec 6 | |
 | US-2.3 | E2 | Must | S | Skiftledare | UC-2.A2 | V-2 | KF-8, KF-11, 1 dec 4 | |
 | US-2.4 | E2 | Could | S | Skiftledare | UC-3.A3 | V-4 | 1 dec 5 | |
+| US-3.1 | E3 | Must | M | Ruttansvarig | UC-4.H, UC-4.A2, UC-4.A3 | V-7 | KF-4, KF-10, KF-12, 30 nov 6, 30 nov 7 | |
+| US-3.2 | E3 | Must | M | Ruttansvarig | UC-4.A1, UC-4.F1 | V-8 | KF-6, 30 nov 4, 1 dec 1 | |
+| US-3.3 | E3 | Could | S | Skiftledare | UC-5.H, UC-5.A1, UC-5.A2, UC-5.F1, UC-5.F2 | V-9 | KF-7, KF-13, 30 nov 1, 30 nov 7, 1 dec 2, 4 dec 9 | |
+| US-3.4 | E3 | Could | S | Passagerare | UC-6.H, UC-6.A1, UC-6.A2, UC-6.F1, UC-6.F2 | V-10 | KF-5, KF-7, 30 nov 8, 1 dec 9, 4 dec 9 | |
