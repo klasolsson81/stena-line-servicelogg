@@ -216,15 +216,15 @@ Prioriteringen följer kundens ordning i 30 nov 7 och avgränsningen i #30 så a
 
 | Story | Epic | Prio | Size | Role | Use case | Vy | Kundfråga | Issue |
 |---|---|---|---|---|---|---|---|---|
-| US-1.1 | E1 | Must | M | Personal | UC-1.H, UC-1.A2, UC-1.F1, UC-1.F2, UC-1.F3 | V-3 | KF-3, KF-11, 30 nov 2, 30 nov 3, 30 nov 9, 1 dec 1, 1 dec 10 | |
-| US-1.2 | E1 | Must | M | Personal | UC-2.H, UC-1.A1, UC-2.A3, UC-2.F3 | V-2 | KF-2, KF-8, 30 nov 3, 1 dec 1 | |
-| US-1.3 | E1 | Must | M | Personal | UC-2.H, UC-2.A1, UC-2.F1, UC-2.F2 | V-4 | KF-6, KF-11, 1 dec 2 | |
-| US-1.4 | E1 | Could | S | Personal | UC-1.A3 | V-3 | KF-10, KF-12 | |
-| US-2.1 | E2 | Must | M | Skiftledare | UC-3.H, UC-3.A1, UC-3.F1, UC-3.F2 | V-5 | KF-6, KF-13, 30 nov 4, 30 nov 5, 1 dec 2 | |
-| US-2.2 | E2 | Must | M | Skiftledare | UC-3.H, UC-3.A2, UC-2.H | V-6, V-2 | KF-1, KF-2, KF-11, 1 dec 2, 4 dec 6 | |
-| US-2.3 | E2 | Must | S | Skiftledare | UC-2.A2 | V-2 | KF-8, KF-11, 1 dec 4 | |
-| US-2.4 | E2 | Could | S | Skiftledare | UC-3.A3 | V-4 | 1 dec 5 | |
-| US-3.1 | E3 | Must | M | Ruttansvarig | UC-4.H, UC-4.A2, UC-4.A3 | V-7 | KF-4, KF-10, KF-12, 30 nov 6, 30 nov 7 | |
-| US-3.2 | E3 | Must | M | Ruttansvarig | UC-4.A1, UC-4.F1 | V-8 | KF-6, 30 nov 4, 1 dec 1 | |
-| US-3.3 | E3 | Could | S | Skiftledare | UC-5.H, UC-5.A1, UC-5.A2, UC-5.F1, UC-5.F2 | V-9 | KF-7, KF-13, 30 nov 1, 30 nov 7, 1 dec 2, 4 dec 9 | |
-| US-3.4 | E3 | Could | S | Passagerare | UC-6.H, UC-6.A1, UC-6.A2, UC-6.F1, UC-6.F2 | V-10 | KF-5, KF-7, 30 nov 8, 1 dec 9, 4 dec 9 | |
+| US-1.1 | E1 | Must | M | Personal | UC-1.H, UC-1.A2, UC-1.F1, UC-1.F2, UC-1.F3 | V-3 | KF-3, KF-11, 30 nov 2, 30 nov 3, 30 nov 9, 1 dec 1, 1 dec 10 | [#74](https://github.com/klasolsson81/stena-line-servicelogg/issues/74) |
+| US-1.2 | E1 | Must | M | Personal | UC-2.H, UC-1.A1, UC-2.A3, UC-2.F3 | V-2 | KF-2, KF-8, 30 nov 3, 1 dec 1 | [#75](https://github.com/klasolsson81/stena-line-servicelogg/issues/75) |
+| US-1.3 | E1 | Must | M | Personal | UC-2.H, UC-2.A1, UC-2.F1, UC-2.F2 | V-4 | KF-6, KF-11, 1 dec 2 | [#76](https://github.com/klasolsson81/stena-line-servicelogg/issues/76) |
+| US-1.4 | E1 | Could | S | Personal | UC-1.A3 | V-3 | KF-10, KF-12 | [#77](https://github.com/klasolsson81/stena-line-servicelogg/issues/77) |
+| US-2.1 | E2 | Must | M | Skiftledare | UC-3.H, UC-3.A1, UC-3.F1, UC-3.F2 | V-5 | KF-6, KF-13, 30 nov 4, 30 nov 5, 1 dec 2 | [#78](https://github.com/klasolsson81/stena-line-servicelogg/issues/78) |
+| US-2.2 | E2 | Must | M | Skiftledare | UC-3.H, UC-3.A2, UC-2.H | V-6, V-2 | KF-1, KF-2, KF-11, 1 dec 2, 4 dec 6 | [#79](https://github.com/klasolsson81/stena-line-servicelogg/issues/79) |
+| US-2.3 | E2 | Must | S | Skiftledare | UC-2.A2 | V-2 | KF-8, KF-11, 1 dec 4 | [#80](https://github.com/klasolsson81/stena-line-servicelogg/issues/80) |
+| US-2.4 | E2 | Could | S | Skiftledare | UC-3.A3 | V-4 | 1 dec 5 | [#81](https://github.com/klasolsson81/stena-line-servicelogg/issues/81) |
+| US-3.1 | E3 | Must | M | Ruttansvarig | UC-4.H, UC-4.A2, UC-4.A3 | V-7 | KF-4, KF-10, KF-12, 30 nov 6, 30 nov 7 | [#82](https://github.com/klasolsson81/stena-line-servicelogg/issues/82) |
+| US-3.2 | E3 | Must | M | Ruttansvarig | UC-4.A1, UC-4.F1 | V-8 | KF-6, 30 nov 4, 1 dec 1 | [#83](https://github.com/klasolsson81/stena-line-servicelogg/issues/83) |
+| US-3.3 | E3 | Could | S | Skiftledare | UC-5.H, UC-5.A1, UC-5.A2, UC-5.F1, UC-5.F2 | V-9 | KF-7, KF-13, 30 nov 1, 30 nov 7, 1 dec 2, 4 dec 9 | [#84](https://github.com/klasolsson81/stena-line-servicelogg/issues/84) |
+| US-3.4 | E3 | Could | S | Passagerare | UC-6.H, UC-6.A1, UC-6.A2, UC-6.F1, UC-6.F2 | V-10 | KF-5, KF-7, 30 nov 8, 1 dec 9, 4 dec 9 | [#85](https://github.com/klasolsson81/stena-line-servicelogg/issues/85) |
