@@ -54,6 +54,9 @@ public class RefreshTokenRepository(AppDbContext db) : IRefreshTokenRepository
     // a few milliseconds and hashes no password.
     private async Task<IDbContextTransaction> BeginInFamilyLockAsync(Guid familyId, CancellationToken cancellationToken)
     {
+        // EF Core would set a savepoint around each save in the transaction. A failed save fails the whole rotation, so
+        // the savepoints would only add two round trips while the chain's lock is held.
+        db.Database.AutoSavepointsEnabled = false;
         var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock({FamilyLockSpace}, hashtext({familyId.ToString()}))", cancellationToken);
