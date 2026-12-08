@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -164,6 +165,7 @@ public class AuthControllerTests(PostgresFixture postgres)
 
     // After four failures, a fifth is held in the password check while the right password is sent. The logins for an
     // e-mail run one at a time, so the right password is not tried before the fifth failure has locked the account.
+    // The fifth failure writes the e-mail in capitals, which is the same account and so the same lock.
     [Fact]
     public async Task The_right_password_sent_while_a_fifth_failure_is_checked_gets_no_token_and_the_account_locks()
     {
@@ -183,7 +185,7 @@ public class AuthControllerTests(PostgresFixture postgres)
         await FailAsync(client, SeedAccounts.MalinLind, times: 4);
         holdFailures = true;
 
-        var fifthFailure = LoginAsync(client, SeedAccounts.MalinLind, WrongPassword);
+        var fifthFailure = LoginAsync(client, SeedAccounts.MalinLind.ToUpperInvariant(), WrongPassword);
         await fifthFailureIsChecked.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         var rightPassword = await LoginAsync(client, SeedAccounts.MalinLind, SeedAccounts.Password);
         releaseFifthFailure.Set();
@@ -195,18 +197,24 @@ public class AuthControllerTests(PostgresFixture postgres)
     }
 
     // After four failures, the right password is held in the password check while a failure is sent. The failure is
-    // rejected without being tried or counted, so the right password still gets its token.
+    // rejected without being tried or counted, so the right password still gets its token. Like every 401, the
+    // rejected failure checks the password once, against the made-up hash.
     [Fact]
     public async Task A_login_sent_while_another_is_checked_is_rejected_and_not_counted()
     {
         var rightPasswordIsChecked = new TaskCompletionSource();
         using var releaseRightPassword = new ManualResetEventSlim();
-        var hasher = new PausingPasswordHasher((_, password) =>
+        var hashesCheckedMeanwhile = new ConcurrentQueue<string>();
+        var hasher = new PausingPasswordHasher((hash, password) =>
         {
             if (password == SeedAccounts.Password)
             {
                 rightPasswordIsChecked.TrySetResult();
                 releaseRightPassword.Wait(TimeSpan.FromSeconds(30));
+            }
+            else if (rightPasswordIsChecked.Task.IsCompleted)
+            {
+                hashesCheckedMeanwhile.Enqueue(hash);
             }
         });
         await using var api = WithHasher(hasher, await postgres.CreateDatabaseAsync());
@@ -223,6 +231,7 @@ public class AuthControllerTests(PostgresFixture postgres)
         var user = await ReadUserAsync(api, SeedAccounts.MalinLind);
         Assert.Equal(0, user.AccessFailedCount);
         Assert.Null(user.LockoutEnd);
+        Assert.NotEqual(user.PasswordHash, Assert.Single(hashesCheckedMeanwhile));
     }
 
     // Ten failures arrive at the same time, five times over. All ten wait in the password check until the others have
