@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 using Servicelogg.Api.Data.Seed;
 using Servicelogg.Api.Domain;
 using Servicelogg.Api.Services;
@@ -17,18 +18,21 @@ namespace Servicelogg.IntegrationTests.Setup;
 [Collection(DatabaseCollection.Name)]
 public class AuthSetupTests(PostgresFixture postgres)
 {
+    // The start stops before the migration, so that a deploy without Jwt__Key leaves the database as it was.
     [Theory]
     [InlineData(0)]
     [InlineData(31)]
-    public async Task The_api_does_not_start_without_a_signing_key_of_at_least_32_bytes(int keyBytes)
+    public async Task The_api_stops_before_the_database_without_a_signing_key_of_at_least_32_bytes(int keyBytes)
     {
-        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync())
+        var database = await postgres.CreateDatabaseAsync();
+        await using var api = new ApiFactory(database)
         {
             Settings = { ["Jwt:Key"] = new string('k', keyBytes) },
         };
 
         var exception = Assert.Throws<OptionsValidationException>(api.StartServer);
         Assert.Contains("Jwt:Key", exception.Message);
+        Assert.Equal(0, await CountTablesAsync(database));
     }
 
     [Fact]
@@ -140,6 +144,15 @@ public class AuthSetupTests(PostgresFixture postgres)
         var result = await AuthenticateAsync(api, token);
 
         Assert.Equal(accepted, result.Succeeded);
+    }
+
+    // Reads the database directly, because the API that would read it did not start.
+    private static async Task<long> CountTablesAsync(string database)
+    {
+        await using var dataSource = NpgsqlDataSource.Create(database);
+        await using var command = dataSource.CreateCommand(
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'");
+        return (long)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
     }
 
     private static AppUser NewUser(string email, string? userName = null) =>
