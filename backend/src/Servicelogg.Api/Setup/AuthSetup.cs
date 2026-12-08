@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Servicelogg.Api.Data;
 using Servicelogg.Api.Domain;
+using Servicelogg.Api.Repositories;
 using Servicelogg.Api.Services;
 
 namespace Servicelogg.Api.Setup;
@@ -18,6 +19,7 @@ public static class AuthSetup
         AddJwt(services);
         services.AddAuthorization();
         services.AddSingleton<ITokenService, TokenService>();
+        services.AddScoped<ILoginLock, LoginLock>();
         services.AddScoped<IAuthService, AuthService>();
         return services;
     }

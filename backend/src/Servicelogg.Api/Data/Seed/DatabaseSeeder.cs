@@ -17,7 +17,7 @@ public class DatabaseSeeder(
 {
     private const string RouteName = "Göteborg–Frederikshavn";
 
-    // The app takes no other advisory lock, so any fixed number works.
+    // A lock with one key never meets a lock with two keys, like the logins' (LoginLock), so any fixed number works.
     private const long SeedLockKey = 1;
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)
