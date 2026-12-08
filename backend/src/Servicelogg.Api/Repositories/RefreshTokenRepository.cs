@@ -1,0 +1,61 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Servicelogg.Api.Data;
+using Servicelogg.Api.Domain;
+
+namespace Servicelogg.Api.Repositories;
+
+public class RefreshTokenRepository(AppDbContext db) : IRefreshTokenRepository
+{
+    // Tells the chains' locks from the logins' (LoginLock) among the locks with two keys.
+    private const int FamilyLockSpace = 2;
+
+    public Task<RefreshToken?> FindByHashAsync(string tokenHash) =>
+        db.RefreshTokens.AsNoTracking().SingleOrDefaultAsync(t => t.TokenHash == tokenHash);
+
+    public async Task AddAsync(RefreshToken token)
+    {
+        db.RefreshTokens.Add(token);
+        await db.SaveChangesAsync();
+    }
+
+    // The lock decides the order, and the conditions in the UPDATE decide the outcome: of two rotations with the same
+    // token, the second finds UsedAt set, changes no row and gets false.
+    public async Task<bool> TryRotateAsync(Guid usedTokenId, RefreshToken successor, DateTimeOffset now)
+    {
+        await using var transaction = await BeginInFamilyLockAsync(successor.FamilyId);
+        var marked = await db.RefreshTokens
+            .Where(t => t.Id == usedTokenId && t.UsedAt == null && t.RevokedAt == null && t.ExpiresAt > now)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.UsedAt, now));
+        if (marked == 0)
+        {
+            return false;
+        }
+
+        db.RefreshTokens.Add(successor);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return true;
+    }
+
+    public async Task RevokeFamilyAsync(Guid familyId, DateTimeOffset now)
+    {
+        await using var transaction = await BeginInFamilyLockAsync(familyId);
+        await db.RefreshTokens
+            .Where(t => t.FamilyId == familyId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.RevokedAt, now));
+        await transaction.CommitAsync();
+    }
+
+    // Without the lock, a revocation that starts while a rotation is under way waits for the row that the rotation
+    // marks, but sees only the rows that existed when it started, so the successor would survive. With the lock it
+    // starts after the rotation's commit. It waits for the lock, unlike LoginLock, since a rotation or revocation takes
+    // a few milliseconds and hashes no password.
+    private async Task<IDbContextTransaction> BeginInFamilyLockAsync(Guid familyId)
+    {
+        var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock({FamilyLockSpace}, hashtext({familyId.ToString()}))");
+        return transaction;
+    }
+}

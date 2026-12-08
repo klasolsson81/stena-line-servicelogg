@@ -5,12 +5,14 @@ using Servicelogg.Api.Repositories;
 
 namespace Servicelogg.Api.Services;
 
-// UserManager works as the repository for users. Its methods take no CancellationToken, so neither does the login.
+// UserManager works as the repository for users. Its methods take no CancellationToken, so neither do the login
+// and the refresh.
 public class AuthService(
     UserManager<AppUser> userManager,
     ILoginLock loginLock,
     PasswordVerifier passwordVerifier,
-    ITokenService tokenService) : IAuthService
+    ITokenService tokenService,
+    IRefreshTokenService refreshTokens) : IAuthService
 {
     public async Task<TokenResponse?> LoginAsync(string email, string password)
     {
@@ -32,9 +34,31 @@ public class AuthService(
             return null;
         }
 
+        // After the commit, so that the lock is held as briefly as before: it keeps the count of failed attempts
+        // right, and issuing the tokens neither reads nor changes the count.
+        return await TokensForAsync(user, await refreshTokens.IssueAsync(user.Id));
+    }
+
+    public async Task<TokenResponse?> RefreshAsync(string refreshToken)
+    {
+        var rotated = await refreshTokens.RotateAsync(refreshToken);
+        if (rotated is null)
+        {
+            return null;
+        }
+
+        // The user is read again, so that the new access token has the role and unit that the user has now.
+        var user = await userManager.FindByIdAsync(rotated.UserId);
+        return user is null ? null : await TokensForAsync(user, rotated.RefreshToken);
+    }
+
+    public Task LogoutAsync(string refreshToken) => refreshTokens.RevokeAsync(refreshToken);
+
+    private async Task<TokenResponse> TokensForAsync(AppUser user, string refreshToken)
+    {
         var roles = await userManager.GetRolesAsync(user);
-        var token = tokenService.CreateAccessToken(user, roles.Single());
-        return new TokenResponse(token.Token, token.ExpiresAt);
+        var accessToken = tokenService.CreateAccessToken(user, roles.Single());
+        return new TokenResponse(accessToken.Token, accessToken.ExpiresAt, refreshToken);
     }
 
     // Returns the user when the password is right and the account is not locked. A wrong password on an account that
