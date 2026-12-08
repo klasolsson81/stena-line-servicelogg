@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>V-3 Logga problem – riktning B Fält</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="skarm.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.8v.2"/></symbol>
+  <symbol id="i-high" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2.5 22.5 20.5h-21zM10.9 8.75h2.2v6.25h-2.2zM10.75 17.4a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0-2.5 0z"/></symbol>
+  <symbol id="i-medium" viewBox="0 0 24 24"><path d="M12 2.5 21.5 12 12 21.5 2.5 12z" fill="currentColor"/></symbol>
+  <symbol id="i-low" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor"/></symbol>
+</svg>
+
+<header class="subbar">
+  <a href="v-2.html">Avbryt</a>
+  <h1>Logga problem</h1>
+  <span></span>
+</header>
+
+<form action="v-2.html" novalidate>
+  <main class="mobile">
+    <p class="context">Loggas på
+      <strong>M/S Nordvind, avgång <span class="time">8 dec 14:00</span></strong>
+      <span class="route">Göteborg <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg><span class="sr-only">till</span> Frederikshavn</span>
+    </p>
+
+    <fieldset class="field">
+      <legend>Kategori *</legend>
+      <div class="options options-2">
+        <label class="option"><input type="radio" name="category" value="Hytt" aria-describedby="safety"><span>Hytt<svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+        <label class="option"><input type="radio" name="category" value="Restaurang/butik" aria-describedby="safety"><span>Restaurang/butik<svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+        <label class="option"><input type="radio" name="category" value="Städ" aria-describedby="safety"><span>Städ<svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+        <label class="option"><input type="radio" name="category" value="Skyltning/hitta" aria-describedby="safety"><span>Skyltning/hitta<svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+        <label class="option"><input type="radio" name="category" value="Teknik/wifi" aria-describedby="safety"><span>Teknik/wifi<svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+        <label class="option"><input type="radio" name="category" value="Övrigt" aria-describedby="safety"><span>Övrigt<svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+      </div>
+      <div class="notice" id="safety">
+        <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+        <p><strong>Säkerhetsärende? Logga det inte här.</strong> Rapportera det i den ordinarie säkerhetsrapporteringen.</p>
+      </div>
+    </fieldset>
+
+    <div class="field">
+      <label for="f-place">Plats *</label>
+      <input id="f-place" name="place" type="text" autocomplete="off" aria-describedby="hint-place">
+      <p class="hint" id="hint-place">T.ex. däck 7, hytt 7312 eller bildäck</p>
+    </div>
+
+    <fieldset class="field">
+      <legend>Svårighetsgrad *</legend>
+      <div class="options options-3 level">
+        <label class="option"><input type="radio" name="level" value="low"><span class="sev sev-low edge-low"><svg class="icon" aria-hidden="true"><use href="#i-low"/></svg>Låg</span></label>
+        <label class="option"><input type="radio" name="level" value="medium"><span class="sev sev-medium edge-medium"><svg class="icon" aria-hidden="true"><use href="#i-medium"/></svg>Medel</span></label>
+        <label class="option"><input type="radio" name="level" value="high"><span class="sev sev-high edge-high"><svg class="icon" aria-hidden="true"><use href="#i-high"/></svg>Hög</span></label>
+      </div>
+    </fieldset>
+
+    <div class="field">
+      <label for="f-description">Beskrivning *</label>
+      <textarea id="f-description" name="description" rows="4" aria-describedby="hint-description"></textarea>
+      <p class="hint" id="hint-description">Skriv inte passagerarens namn eller andra personuppgifter i beskrivningen.</p>
+    </div>
+
+    <p class="required">Fält med * måste fyllas i.</p>
+  </main>
+
+  <div class="dock">
+    <button type="submit" class="btn btn-primary btn-block">Spara problem</button>
+  </div>
+</form>
+</body>
+</html>
