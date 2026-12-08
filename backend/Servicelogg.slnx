@@ -2,4 +2,8 @@
   <Folder Name="/src/">
     <Project Path="src/Servicelogg.Api/Servicelogg.Api.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Servicelogg.IntegrationTests/Servicelogg.IntegrationTests.csproj" />
+    <Project Path="tests/Servicelogg.UnitTests/Servicelogg.UnitTests.csproj" />
+  </Folder>
 </Solution>
