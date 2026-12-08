@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>V-2 Översikt för enheten – riktning B Fält</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="skarm.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-high" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2.5 22.5 20.5h-21zM10.9 8.75h2.2v6.25h-2.2zM10.75 17.4a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0-2.5 0z"/></symbol>
+  <symbol id="i-medium" viewBox="0 0 24 24"><path d="M12 2.5 21.5 12 12 21.5 2.5 12z" fill="currentColor"/></symbol>
+  <symbol id="i-low" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor"/></symbol>
+</svg>
+
+<header class="appbar">
+  <button type="button" class="icon-btn" aria-expanded="false" aria-controls="menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg><span class="sr-only">Meny</span></button>
+  <span class="name">Servicelogg</span>
+  <span class="avatar" role="img" aria-label="Inloggad som Henrik Berg">HB</span>
+</header>
+
+<main class="mobile">
+  <section class="unit">
+    <h1>M/S Nordvind</h1>
+    <p>Avgång <span class="time">8 dec 14:00</span> <span class="route">Göteborg <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg><span class="sr-only">till</span> Frederikshavn</span></p>
+    <p class="muted">Henrik Berg, skiftledare</p>
+  </section>
+
+  <section class="group handover" aria-labelledby="handover-h">
+    <header>
+      <h2 id="handover-h">Överlämning från förra skiftet</h2>
+      <a href="#">Skriv ny</a>
+    </header>
+    <p>Hytt 7312 går inte att låsa, tekniker väntas i Frederikshavn. Två taklampor i korridor däck 5 är trasiga.</p>
+    <p class="by">Sara Ek, skiftledare, <span class="time">8 dec 13:40</span></p>
+  </section>
+
+  <div class="dock">
+    <a class="btn btn-primary btn-block" href="v-3.html"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Logga problem</a>
+  </div>
+
+  <section aria-labelledby="list-h">
+    <div class="section-head">
+      <h2 id="list-h">Öppna problem <span class="count">6</span></h2>
+      <span>Hög först</span>
+    </div>
+    <ul class="group">
+      <li>
+        <a class="problem edge-high" href="#">
+          <span class="overdue"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Öppen mer än ett skift</span>
+          <span class="row"><span class="sev sev-high"><svg class="icon" aria-hidden="true"><use href="#i-high"/></svg>Hög</span><span class="when time">7 dec 20:05</span></span>
+          <span class="place">Hytt 7312</span>
+          <span class="desc">Dörren går inte att låsa</span>
+          <span class="meta"><span>Hytt</span> <span>Malin Lind</span></span>
+          <span class="meta">Ansvarig: Tekniker – Nils Dahl</span>
+        </a>
+      </li>
+      <li>
+        <a class="problem edge-high" href="#">
+          <span class="row"><span class="sev sev-high"><svg class="icon" aria-hidden="true"><use href="#i-high"/></svg>Hög</span><span class="when time">8 dec 14:20</span></span>
+          <span class="place">Toalett däck 8 akter</span>
+          <span class="desc">Läcker vatten under handfatet. Golvet är blött.</span>
+          <span class="meta"><span>Städ</span> <span>Malin Lind</span></span>
+        </a>
+      </li>
+      <li>
+        <a class="problem edge-medium" href="#">
+          <span class="row"><span class="sev sev-medium"><svg class="icon" aria-hidden="true"><use href="#i-medium"/></svg>Medel</span><span class="when time">6 dec 08:10</span></span>
+          <span class="place">Korridor däck 5</span>
+          <span class="desc">Två taklampor är trasiga</span>
+          <span class="meta"><span>Teknik/wifi</span> <span>Sara Ek</span></span>
+        </a>
+      </li>
+      <li>
+        <a class="problem edge-medium" href="#">
+          <span class="row"><span class="sev sev-medium"><svg class="icon" aria-hidden="true"><use href="#i-medium"/></svg>Medel</span><span class="when time">8 dec 14:35</span></span>
+          <span class="place">Butik däck 7</span>
+          <span class="desc">Skylten visar Öppet fast butiken är stängd</span>
+          <span class="meta"><span>Skyltning/hitta</span> <span>Jonas Ström</span></span>
+        </a>
+      </li>
+      <li>
+        <a class="problem edge-low" href="#">
+          <span class="row"><span class="sev sev-low"><svg class="icon" aria-hidden="true"><use href="#i-low"/></svg>Låg</span><span class="when time">8 dec 14:41</span></span>
+          <span class="place">Hytt 5104</span>
+          <span class="desc">Gardinskenan har lossnat</span>
+          <span class="meta"><span>Hytt</span> <span>Jonas Ström</span></span>
+        </a>
+      </li>
+      <li>
+        <a class="problem edge-low" href="#">
+          <span class="row"><span class="sev sev-low"><svg class="icon" aria-hidden="true"><use href="#i-low"/></svg>Låg</span><span class="when time">8 dec 14:50</span></span>
+          <span class="place">Restaurang däck 8</span>
+          <span class="desc">Passagerarklagomål: barnstol saknas</span>
+          <span class="meta"><span>Restaurang/butik</span> <span>Malin Lind</span></span>
+        </a>
+      </li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
