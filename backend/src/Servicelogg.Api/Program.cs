@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Options;
 using Servicelogg.Api.Setup;
 
 const long MaxRequestBodyBytes = 1024 * 1024;
@@ -17,14 +18,19 @@ builder.Services.AddFrontendCors(builder.Configuration);
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 builder.Services.AddDatabase(builder.Configuration);
+builder.Services.AddAuth();
 builder.Services.AddSingleton(TimeProvider.System);
 
 var app = builder.Build();
 
+// ValidateOnStart would first run in app.Run(). A deploy without Jwt__Key must stop before it migrates the database.
+app.Services.GetRequiredService<IStartupValidator>().Validate();
 await app.MigrateAndSeedDatabaseAsync();
 
 app.UseErrorHandling();
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
