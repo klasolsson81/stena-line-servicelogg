@@ -435,10 +435,10 @@ public class ProblemServiceTests
         var service = new ProblemService(problems, time);
 
         time.Advance(TimeSpan.FromHours(8) - TimeSpan.FromSeconds(1)); // 15:59:59
-        Assert.False((await service.GetOpenAsync(terminalId: 1)).Single().IsFlagged);
+        Assert.False((await service.GetOpenAsync(terminalId: 1, TestContext.Current.CancellationToken)).Single().IsFlagged);
 
         time.Advance(TimeSpan.FromSeconds(1)); // 16:00:00
-        Assert.True((await service.GetOpenAsync(terminalId: 1)).Single().IsFlagged);
+        Assert.True((await service.GetOpenAsync(terminalId: 1, TestContext.Current.CancellationToken)).Single().IsFlagged);
     }
 }
 ```
@@ -478,7 +478,7 @@ public class TokenTests(PostgresFixture postgres)
 
         api.Time.Advance(TimeSpan.FromMinutes(16)); // en access token gäller i 15 minuter
 
-        var response = await client.GetAsync("/api/problems");
+        var response = await client.GetAsync("/api/problems", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }
