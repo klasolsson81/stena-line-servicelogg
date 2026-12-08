@@ -16,6 +16,8 @@ public class AuthService(
         // account and a wrong password take as long as a right one.
         var passwordMatches = passwordVerifier.Matches(user, password);
 
+        // Read from the database after the password check, before the count is reset and a token is issued: failures
+        // at the same time may have locked the account while the password was checked.
         if (user is null || await userManager.IsLockedOutAsync(user))
         {
             return null;
