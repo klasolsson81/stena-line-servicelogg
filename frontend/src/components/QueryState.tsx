@@ -1,4 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query';
+import { CircleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ApiError } from '../lib/apiClient';
 import { buttonClassName } from './button';
@@ -34,12 +35,15 @@ function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-3 rounded-md border border-danger bg-danger-surface p-4"
+      className="flex items-start gap-3 rounded border border-line-strong bg-surface p-4"
     >
-      <p>{error instanceof ApiError ? error.message : 'Något gick fel.'}</p>
-      <button type="button" className={buttonClassName('secondary')} onClick={onRetry}>
-        Försök igen
-      </button>
+      <CircleAlert aria-hidden="true" size={20} className="mt-0.5 shrink-0 text-high" />
+      <div className="flex flex-col items-start gap-3">
+        <p>{error instanceof ApiError ? error.message : 'Något gick fel.'}</p>
+        <button type="button" className={buttonClassName('secondary')} onClick={onRetry}>
+          Försök igen
+        </button>
+      </div>
     </div>
   );
 }
