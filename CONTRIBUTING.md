@@ -217,6 +217,12 @@ dotnet format --verify-no-changes
   den senaste versionen, som kan kräva en nyare .NET och då ger NU1202.
 - `RestorePackagesWithLockFile` är påslaget för alla projekt i `backend/Directory.Build.props`. Varje projekt har en
   `packages.lock.json`, som committas tillsammans med ändringen i `.csproj`. CI cachar NuGet utifrån lock-filerna.
+- NuGetAudit granskar alla paket i lock-filen vid restore, även de transitiva och de som bara används vid design,
+  till exempel paketen som EF Core Design drar in för `dotnet ef`. Stoppar restore med NU1903 (hög) eller NU1904
+  (kritisk) väljs en version där sårbarheten är lagad. Kommer den sårbara versionen transitivt uppgraderas det
+  direkta paket som drar in den. Finns ingen lagad version är sista utvägen `<NuGetAuditSuppress Include="<advisory-url>" />` i
+  projektfilen, med skälet i PR:en. NU1901 (låg) och NU1902 (medel) är varningar. NU1900 betyder att
+  sårbarhetsdatan från nuget.org inte gick att hämta: i CI stoppar den restore, lokalt är den en varning.
 
 ### Mappar och `Program.cs`
 
