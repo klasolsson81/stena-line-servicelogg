@@ -229,8 +229,8 @@ stena-line-servicelogg/
 
 ## Kom igång
 
-Databasen och frontenden startas lokalt som nedan, och API:t som i [CONTRIBUTING](CONTRIBUTING.md#köra-apit-lokalt). I
-Del B kommer här också:
+Databasen och frontenden startas lokalt som nedan, och API:t som i [CONTRIBUTING](CONTRIBUTING.md#köra-apit-lokalt).
+Hur testerna körs står i [Köra testerna](#köra-testerna). I Del B kommer här också:
 
 - hur man kör hela lösningen lokalt, med API:t och databasen,
 - testkonton per roll, med påhittade lösenord,
@@ -327,6 +327,22 @@ npm run dev
 | `npm run lint` | Kontrollerar koden med ESLint |
 | `npm run format:check` | Kontrollerar formateringen med Prettier. `npm run format` rättar den |
 | `npm run build` | Typkontrollerar och bygger produktionsversionen i `frontend/dist/` |
+
+### Köra testerna
+
+Backendens tester kräver .NET 10 SDK och Docker. Integrationstesterna startar en egen PostgreSQL-container med
+Testcontainers och tar bort den efteråt, så databasen i `compose.yaml` och user-secrets behövs inte. Kommandona körs i
+`backend/`.
+
+```bash
+dotnet test                                   # alla tester
+dotnet test tests/Servicelogg.UnitTests       # bara enhetstesterna, utan Docker
+dotnet test --filter "Krav=AK-x.y.z"          # testerna för ett acceptanskriterium, till exempel AK-2.3.2
+dotnet test --filter "Abuse=MB-n.k"           # testerna för en missbruksberättelse, till exempel MB-1.1
+```
+
+Frontendens tester körs med `npm test` i `frontend/`. Reglerna för testerna, och hur ett test skrivs, står i
+[CONTRIBUTING](CONTRIBUTING.md#tester).
 
 ## AI i arbetet
 
