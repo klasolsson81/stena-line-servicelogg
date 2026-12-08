@@ -316,3 +316,34 @@ På den publika sidan väljer passagerare utan inloggning sin avgång och läser
 funktion.
 
 ![V-10 Publik avgångssida, wireframe](wireframes/V-10-publik-avgangssida.svg)
+
+## Vald visuell riktning
+
+Appen följer riktning **A Logg** bland de tre [visuella riktningarna](riktningar/README.md), med en sak från **B Fält**:
+primärknappen ligger fast längst ner i formulärvyerna V-3 Logga problem, V-5 Stäng problem och V-6 Skriv
+överlämningsanteckning. I V-2 Översikt för enheten står Logga problem kvar i flödet, som i A. Valet och motiveringen
+är underlag till reflektionen (#18).
+
+- **Från A Logg** kommer allt utom knappens plats i formulären: accentfärgen petrol `#0b5c68`, IBM Plex Sans 400, 500
+  och 600, hörnradie 4 px, klickytor på 44 px, staplar som ikon för svårighetsgrad och en tonad röd rad för problem
+  som är öppna mer än ett skift. Värdena står i [a-logg/tokens.css](riktningar/a-logg/tokens.css).
+- **Från B Fält** kommer den fasta primärknappen i formulären, som B visar i
+  [jämförelsen](riktningar/README.md#jämförelse).
+- **Riktningarnas skärmar ändras inte.** De visar förslagen som de presenterades, så kombinationen av A och B:s knapp
+  är inte ritad.
+- **Frontendgrunden (#39)** lägger in A:s tokens i `frontend/`. Den fasta knappen behöver inga egna tokens, men
+  formuläret behöver luft under sista fältet så att inget hamnar under knappen, som `main.mobile` i
+  [b-falt/skarm.css](riktningar/b-falt/skarm.css).
+
+### Motivering
+
+**Varför A Logg:**
+- Skiftledaren ser flest öppna problem på en skärm i V-2, och ett problem som har legat öppet mer än ett skift syns
+  överst med röd ton, klockikon och text.
+- Ruttansvarig får den tydligaste tabellen i V-7, med förklaringen av hur återkommande räknas bredvid tabellen.
+- Riktningen är lugnast och mest neutral, så appen känns som ett arbetsverktyg under en hel avgång.
+
+**Från B Fält:** den fasta primärknappen längst ner i formulärvyerna (V-3, V-5 och V-6), så att Spara nås vid tummen
+utan att svepa förbi formuläret. I V-2 står Logga problem kvar i flödet, eftersom den redan syns utan att svepa.
+
+Skälen kommer från AI:s rekommendation, som Klas ställde sig bakom (se [AI-loggen](../ai-logg.md)).
