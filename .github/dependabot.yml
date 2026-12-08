@@ -12,8 +12,8 @@ updates:
       nuget-minor-patch:
         update-types: [minor, patch]
     ignore:
-      # Dependabot skips package versions that do not support net10.0, but not tools in dotnet-tools.json,
-      # and dotnet-ef 11 needs .NET 11.
+      # dotnet-ef must share its major with EF Core. Tools in .config/dotnet-tools.json are not checked
+      # against net10.0 the way packages are.
       - dependency-name: dotnet-ef
         update-types: ["version-update:semver-major"]
 
