@@ -298,8 +298,8 @@ dotnet ef migrations add <Namn> --project src/Servicelogg.Api --output-dir Data/
 dotnet format --include-generated
 ```
 
-`dotnet tool restore` installerar `dotnet-ef` i den version som står i `backend/dotnet-tools.json`. `dotnet ef` läser
-connection string från user-secrets. `dotnet format` ger migreringen samma format som resten av koden, eftersom CI
+`dotnet tool restore` installerar `dotnet-ef` i den version som står i `backend/.config/dotnet-tools.json`. `dotnet ef`
+läser connection string från user-secrets. `dotnet format` ger migreringen samma format som resten av koden, eftersom CI
 kontrollerar det. Med `--include-generated` formateras även de genererade filerna (`*.Designer.cs` och
 `AppDbContextModelSnapshot.cs`), som annars behåller en BOM från `dotnet ef`. Migreringen committas tillsammans med
 ändringen och körs nästa gång API:t startar. Saknas en migrering för en ändring i modellen startar inte API:t.
