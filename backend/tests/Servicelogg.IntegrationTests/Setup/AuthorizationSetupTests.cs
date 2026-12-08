@@ -52,8 +52,23 @@ public class AuthorizationSetupTests(PostgresFixture postgres)
             }
         }
 
-        var existingOpen = OpenEndpoints.Intersect(endpoints.Select(endpoint => $"{endpoint.Method} {endpoint.Pattern}"));
+        var existingOpen =
+            OpenEndpoints.Intersect(endpoints.Select(endpoint => $"{endpoint.Method} {endpoint.Pattern}"));
         Assert.Equal(existingOpen.Order(), answered.Order());
+    }
+
+    // A path without an endpoint, also an id that the route's constraint does not accept, gets 401 from the fallback
+    // policy and not 404, so that a caller without a token cannot tell which paths exist.
+    [Theory]
+    [InlineData("/api/finns-inte")]
+    [InlineData("/api/problems/abc")]
+    public async Task A_path_without_an_endpoint_gives_401_without_a_token(string path)
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+
+        var response = await api.CreateClient().GetAsync(path, TestContext.Current.CancellationToken);
+
+        await AssertUnauthorizedAsync(response);
     }
 
     [Theory]
