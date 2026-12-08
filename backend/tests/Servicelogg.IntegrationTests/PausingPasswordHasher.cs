@@ -3,9 +3,9 @@ using Servicelogg.Api.Domain;
 
 namespace Servicelogg.IntegrationTests;
 
-// Identity's hasher with a hook before each password check. A login has read the user when it checks the password,
-// so a test can hold parallel logins there and decide in which order they reach the database.
-public sealed class PausingPasswordHasher(Action<string> beforeVerify) : IPasswordHasher<AppUser>
+// Identity's hasher with a hook before each password check, which gets the hash and the password. A test can hold a
+// login there and decide what other logins for the same e-mail meet, and tell the account's hash from the made-up one.
+public sealed class PausingPasswordHasher(Action<string, string> beforeVerify) : IPasswordHasher<AppUser>
 {
     private readonly PasswordHasher<AppUser> hasher = new();
 
@@ -13,7 +13,7 @@ public sealed class PausingPasswordHasher(Action<string> beforeVerify) : IPasswo
 
     public PasswordVerificationResult VerifyHashedPassword(AppUser user, string hashedPassword, string providedPassword)
     {
-        beforeVerify(providedPassword);
+        beforeVerify(hashedPassword, providedPassword);
         return hasher.VerifyHashedPassword(user, hashedPassword, providedPassword);
     }
 }
