@@ -253,7 +253,9 @@ public class ProblemsControllerTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        Assert.DoesNotContain(" at ", body);
+        // A stack frame looks like "at Servicelogg.Api.Controllers.ProblemsController.Create(". The message from the
+        // JSON reader says "at the end of the JSON payload", so " at " alone is not enough.
+        Assert.DoesNotMatch(@"at [\w.`<>]+\(", body);
         Assert.DoesNotContain("Exception", body);
     }
 
