@@ -1,3 +1,5 @@
+import { expireSession, getSession } from '../auth/session';
+
 export type FieldErrors = Record<string, string[]>;
 
 type ApiErrorKind = 'network' | 'timeout' | 'http';
@@ -37,6 +39,7 @@ export const MISSING_API_URL = 'VITE_API_URL saknas. Kopiera frontend/.env.examp
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
   const { method = 'GET', body, signal, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
   const url = apiUrl(path);
+  const accessToken = getSession()?.accessToken;
   const timeout = AbortSignal.timeout(timeoutMs);
 
   let response: Response;
@@ -44,7 +47,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   try {
     response = await fetch(url, {
       method,
-      headers: createHeaders(body !== undefined),
+      headers: createHeaders(body !== undefined, accessToken),
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
@@ -56,6 +59,9 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   }
 
   if (!response.ok) {
+    // A 401 to a call with the token means that the token has expired or is no longer valid. The
+    // login call has no token, so a failed login does not end anything.
+    if (response.status === 401 && accessToken) expireSession();
     throw new ApiError('http', response.status, fieldErrorsFrom(parseJson(text)));
   }
   return parseJson(text) as T;
@@ -67,9 +73,10 @@ function apiUrl(path: string): string {
   return `${baseUrl.replace(/\/$/, '')}${path}`;
 }
 
-function createHeaders(hasBody: boolean): Record<string, string> {
+function createHeaders(hasBody: boolean, accessToken: string | undefined): Record<string, string> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (hasBody) headers['Content-Type'] = 'application/json';
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   return headers;
 }
 
