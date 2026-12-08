@@ -196,26 +196,32 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
   repot.
 - **Bevakning av repot** ([#46](https://github.com/klasolsson81/stena-line-servicelogg/issues/46)). Sårbara
   beroenden, läckta nycklar och kända sårbarhetsmönster i koden upptäcks automatiskt, inte först vid en granskning.
-  - **Dependabot alerts** larmar på fliken Security när ett beroende i `backend/` eller `frontend/`, eller en action
-    i workflowerna, har en känd sårbarhet. **Dependabot security updates** öppnar då en PR som lyfter beroendet till
-    en version där sårbarheten är lagad.
+  - **Dependabot alerts** larmar på fliken Security när ett beroende har en känd sårbarhet. Larmen täcker
+    npm-paketen i `frontend/`, även de transitiva via `package-lock.json`, de direkta NuGet-paketen i `backend/` och
+    actions i workflowerna. **Dependabot security updates** öppnar då en PR som lyfter beroendet till en version där
+    sårbarheten är lagad.
+  - **NuGetAudit** kontrollerar alla NuGet-paket, även de transitiva, vid varje `dotnet restore`. Ett paket med hög
+    eller kritisk allvarlighetsgrad stoppar restore och därmed CI, och lägre allvarlighetsgrad ger en varning
+    ([`backend/Directory.Build.props`](backend/Directory.Build.props)).
   - **Dependabot version updates** ([`.github/dependabot.yml`](.github/dependabot.yml)) föreslår nya versioner av
     NuGet-paketen i `backend/`, npm-paketen i `frontend/` och actions i `.github/workflows/` en gång i veckan.
-    Minor- och patchuppdateringar samlas i en PR per ekosystem, och majoruppdateringar kommer var för sig. PR:erna
-    går genom samma CI och ruleset som alla andra.
+    Minor- och patchuppdateringar samlas i en PR per ekosystem, och majoruppdateringar kommer var för sig. Hur
+    PR:erna hanteras står i [CONTRIBUTING](CONTRIBUTING.md#dependabots-prer).
   - **Secret scanning** larmar när en nyckel av en känd typ, till exempel en token till GitHub eller en nyckel till
-    Azure, finns i repot eller i historiken. **Push protection** stoppar en push med en sådan nyckel innan den når
-    GitHub, eftersom en nyckel som har nått historiken finns kvar där även om den tas bort i nästa commit. Ett vanligt
-    lösenord, till exempel i en connection string, känns inte igen.
-  - **CodeQL** (default setup) letar efter kända sårbarhetsmönster, till exempel SQL-injektion och XSS, i C# och
-    JavaScript/TypeScript på varje PR mot `main` och vid push till `main`. Fynden visas i PR:en och på fliken
+    Azure, finns i repot eller i historiken. **Push protection** stoppar en push med de flesta av de nyckeltyperna
+    innan den når GitHub, eftersom en nyckel som har nått historiken finns kvar där även om den tas bort i nästa
+    commit. Den som pushar kan gå förbi spärren med en motivering, och då blir det ett larm. En connection string
+    eller ett vanligt lösenord känns inte igen.
+  - **CodeQL** (default setup) letar efter kända sårbarhetsmönster, till exempel SQL-injektion och XSS, i C#,
+    JavaScript/TypeScript och workflowerna i GitHub Actions. Den analyserar varje PR mot `main` från en branch i
+    repot (inte från forkar), varje push till `main` och en gång i veckan. Fynden visas i PR:en och på fliken
     Security.
-  - **Tröskeln:** ett code scanning-fynd med hög eller kritisk allvarlighetsgrad stoppar PR:en, genom regeln för
-    code scanning i rulesetet på `main`. Fynd med lägre allvarlighetsgrad rapporteras utan att stoppa. Om varje fynd
-    stoppade bygget, oavsett allvar, skulle varningarna börja ignoreras.
-
-  Beroendena kan också kontrolleras lokalt med `dotnet list package --vulnerable --include-transitive` i `backend/`
-  och `npm audit` i `frontend/`.
+  - **Tröskeln:** ett code scanning-fynd med hög eller kritisk allvarlighetsgrad på rader som PR:en ändrar stoppar
+    PR:en, genom regeln för code scanning i rulesetet på `main`. Fynd med lägre allvarlighetsgrad rapporteras utan
+    att stoppa. Samma tröskel gäller NuGetAudit. Om varje fynd stoppade bygget, oavsett allvar, skulle varningarna
+    börja ignoreras.
+  - Beroendena kan också kontrolleras lokalt med `dotnet list package --vulnerable --include-transitive` i
+    `backend/` och `npm audit` i `frontend/`.
 - **Säkerhetsgenomgång** ([#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17)). Den driftsatta
   appen granskas med curl-anrop, och fynd och lagningar dokumenteras i `docs/sakerhet.md`. Säkerhetstester körs bara
   mot den egna appen, aldrig mot Stena Lines system.
