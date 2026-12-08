@@ -22,9 +22,9 @@ public class RefreshTokenService(
         return token;
     }
 
-    public async Task<RotatedRefreshToken?> RotateAsync(string refreshToken)
+    public async Task<RotatedRefreshToken?> RotateAsync(string refreshToken, CancellationToken cancellationToken)
     {
-        var current = await repository.FindByHashAsync(Hash(refreshToken));
+        var current = await repository.FindByHashAsync(Hash(refreshToken), cancellationToken);
         var now = timeProvider.GetUtcNow();
         if (current is null || current.ExpiresAt <= now)
         {
@@ -34,7 +34,7 @@ public class RefreshTokenService(
         // The successor expires when the token it replaces expires, so that no chain lives longer than the lifetime
         // after the login, however often it is rotated.
         var (token, successor) = NewToken(current.UserId, current.FamilyId, now, current.ExpiresAt);
-        if (await repository.TryRotateAsync(current.Id, successor, now))
+        if (await repository.TryRotateAsync(current.Id, successor, now, cancellationToken))
         {
             return new RotatedRefreshToken(current.UserId, token);
         }
@@ -46,9 +46,9 @@ public class RefreshTokenService(
         return null;
     }
 
-    public async Task RevokeAsync(string refreshToken)
+    public async Task RevokeAsync(string refreshToken, CancellationToken cancellationToken)
     {
-        var token = await repository.FindByHashAsync(Hash(refreshToken));
+        var token = await repository.FindByHashAsync(Hash(refreshToken), cancellationToken);
         if (token is not null)
         {
             await repository.RevokeFamilyAsync(token.FamilyId, timeProvider.GetUtcNow());
@@ -72,5 +72,6 @@ public class RefreshTokenService(
         return (token, stored);
     }
 
-    private static string Hash(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    private static string Hash(string token) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }

@@ -60,7 +60,7 @@ public class RefreshTokenServiceTests
         var token = await refreshTokens.IssueAsync(UserId);
         time.Advance(TimeSpan.FromDays(2));
 
-        var rotated = await refreshTokens.RotateAsync(token);
+        var rotated = await refreshTokens.RotateAsync(token, TestContext.Current.CancellationToken);
 
         Assert.NotNull(rotated);
         Assert.Equal(UserId, rotated.UserId);
@@ -78,18 +78,18 @@ public class RefreshTokenServiceTests
     public async Task A_used_token_gives_nothing_and_revokes_its_whole_chain_but_no_other()
     {
         var first = await refreshTokens.IssueAsync(UserId);
-        var second = (await refreshTokens.RotateAsync(first))!.RefreshToken;
-        var latest = (await refreshTokens.RotateAsync(second))!.RefreshToken;
+        var second = (await refreshTokens.RotateAsync(first, TestContext.Current.CancellationToken))!.RefreshToken;
+        var latest = (await refreshTokens.RotateAsync(second, TestContext.Current.CancellationToken))!.RefreshToken;
         var otherLogin = await refreshTokens.IssueAsync(UserId);
         time.Advance(TimeSpan.FromMinutes(5));
 
-        var reused = await refreshTokens.RotateAsync(first);
+        var reused = await refreshTokens.RotateAsync(first, TestContext.Current.CancellationToken);
 
         Assert.Null(reused);
         Assert.All([Stored(first), Stored(second), Stored(latest)], token =>
             Assert.Equal(time.GetUtcNow(), token.RevokedAt));
         Assert.Null(Stored(otherLogin).RevokedAt);
-        Assert.Null(await refreshTokens.RotateAsync(latest));
+        Assert.Null(await refreshTokens.RotateAsync(latest, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class RefreshTokenServiceTests
         var token = await refreshTokens.IssueAsync(UserId);
         time.Advance(Lifetime);
 
-        var rotated = await refreshTokens.RotateAsync(token);
+        var rotated = await refreshTokens.RotateAsync(token, TestContext.Current.CancellationToken);
 
         Assert.Null(rotated);
         var stored = Assert.Single(repository.Tokens);
@@ -111,7 +111,7 @@ public class RefreshTokenServiceTests
     {
         var token = await refreshTokens.IssueAsync(UserId);
 
-        var rotated = await refreshTokens.RotateAsync(UnknownToken());
+        var rotated = await refreshTokens.RotateAsync(UnknownToken(), TestContext.Current.CancellationToken);
 
         Assert.Null(rotated);
         Assert.Null(Stored(token).RevokedAt);
@@ -121,14 +121,14 @@ public class RefreshTokenServiceTests
     public async Task Revoke_revokes_the_whole_chain_of_the_token_but_no_other()
     {
         var first = await refreshTokens.IssueAsync(UserId);
-        var latest = (await refreshTokens.RotateAsync(first))!.RefreshToken;
+        var latest = (await refreshTokens.RotateAsync(first, TestContext.Current.CancellationToken))!.RefreshToken;
         var otherLogin = await refreshTokens.IssueAsync(UserId);
 
-        await refreshTokens.RevokeAsync(latest);
+        await refreshTokens.RevokeAsync(latest, TestContext.Current.CancellationToken);
 
         Assert.All([Stored(first), Stored(latest)], token => Assert.Equal(Now, token.RevokedAt));
         Assert.Null(Stored(otherLogin).RevokedAt);
-        Assert.Null(await refreshTokens.RotateAsync(latest));
+        Assert.Null(await refreshTokens.RotateAsync(latest, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public class RefreshTokenServiceTests
     {
         var token = await refreshTokens.IssueAsync(UserId);
 
-        await refreshTokens.RevokeAsync(UnknownToken());
+        await refreshTokens.RevokeAsync(UnknownToken(), TestContext.Current.CancellationToken);
 
         Assert.Null(Stored(token).RevokedAt);
     }

@@ -6,15 +6,18 @@ namespace Servicelogg.Api.Repositories;
 // revocation also reaches a token that a rotation adds meanwhile.
 public interface IRefreshTokenRepository
 {
-    Task<RefreshToken?> FindByHashAsync(string tokenHash);
+    Task<RefreshToken?> FindByHashAsync(string tokenHash, CancellationToken cancellationToken);
 
     // Saves the first token of a new chain. No one else knows the chain yet, so it needs no lock.
     Task AddAsync(RefreshToken token);
 
     // In the chain's lock: marks the token as used, if it is unused, not revoked and not expired at now, and adds its
     // successor. False when the token was not marked, and then nothing is changed.
-    Task<bool> TryRotateAsync(Guid usedTokenId, RefreshToken successor, DateTimeOffset now);
+    Task<bool> TryRotateAsync(
+        Guid usedTokenId, RefreshToken successor, DateTimeOffset now, CancellationToken cancellationToken);
 
-    // In the chain's lock: revokes every token in the chain that is not revoked yet.
+    // In the chain's lock: revokes every token in the chain that is not revoked yet. Takes no CancellationToken on
+    // purpose: a revocation must not stop because the client hangs up, or the one who sends a used token could hang
+    // up at once and keep the chain.
     Task RevokeFamilyAsync(Guid familyId, DateTimeOffset now);
 }

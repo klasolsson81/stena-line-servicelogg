@@ -8,7 +8,7 @@ public sealed class FakeRefreshTokenRepository : IRefreshTokenRepository
 {
     public List<RefreshToken> Tokens { get; } = [];
 
-    public Task<RefreshToken?> FindByHashAsync(string tokenHash) =>
+    public Task<RefreshToken?> FindByHashAsync(string tokenHash, CancellationToken cancellationToken) =>
         Task.FromResult(Tokens.SingleOrDefault(t => t.TokenHash == tokenHash));
 
     public Task AddAsync(RefreshToken token)
@@ -17,7 +17,8 @@ public sealed class FakeRefreshTokenRepository : IRefreshTokenRepository
         return Task.CompletedTask;
     }
 
-    public Task<bool> TryRotateAsync(Guid usedTokenId, RefreshToken successor, DateTimeOffset now)
+    public Task<bool> TryRotateAsync(
+        Guid usedTokenId, RefreshToken successor, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var used = Tokens.Single(t => t.Id == usedTokenId);
         if (used.UsedAt is not null || used.RevokedAt is not null || used.ExpiresAt <= now)

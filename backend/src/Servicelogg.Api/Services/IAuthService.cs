@@ -8,8 +8,8 @@ public interface IAuthService
     Task<TokenResponse?> LoginAsync(string email, string password);
 
     // A new pair for a refresh token that can be used. Null otherwise, whatever the reason.
-    Task<TokenResponse?> RefreshAsync(string refreshToken);
+    Task<TokenResponse?> RefreshAsync(string refreshToken, CancellationToken cancellationToken);
 
     // Ends the login that the refresh token belongs to. An unknown token changes nothing.
-    Task LogoutAsync(string refreshToken);
+    Task LogoutAsync(string refreshToken, CancellationToken cancellationToken);
 }

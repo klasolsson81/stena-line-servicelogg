@@ -7,9 +7,11 @@ public interface IRefreshTokenService
     Task<string> IssueAsync(string userId);
 
     // Replaces the token with the next one in its chain. Null when the token is unknown, expired, used or revoked,
-    // whatever the reason, so that the answer does not tell why.
-    Task<RotatedRefreshToken?> RotateAsync(string refreshToken);
+    // whatever the reason, so that the answer does not tell why. A used or revoked token revokes the chain, also when
+    // the call is cancelled after the rotation has found it.
+    Task<RotatedRefreshToken?> RotateAsync(string refreshToken, CancellationToken cancellationToken);
 
-    // Revokes the token's chain. An unknown token changes nothing.
-    Task RevokeAsync(string refreshToken);
+    // Revokes the token's chain. An unknown token changes nothing. The cancellation can stop the reading of the token,
+    // but not the revocation.
+    Task RevokeAsync(string refreshToken, CancellationToken cancellationToken);
 }

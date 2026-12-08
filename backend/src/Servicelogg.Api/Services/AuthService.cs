@@ -5,8 +5,8 @@ using Servicelogg.Api.Repositories;
 
 namespace Servicelogg.Api.Services;
 
-// UserManager works as the repository for users. Its methods take no CancellationToken, so neither do the login
-// and the refresh.
+// UserManager works as the repository for users. Its methods take no CancellationToken, so the login takes none,
+// and the refresh passes its own only to the refresh tokens.
 public class AuthService(
     UserManager<AppUser> userManager,
     ILoginLock loginLock,
@@ -34,14 +34,14 @@ public class AuthService(
             return null;
         }
 
-        // After the commit, so that the lock is held as briefly as before: it keeps the count of failed attempts
-        // right, and issuing the tokens neither reads nor changes the count.
+        // After the commit, so that the lock is held only while the password is checked and the failure counted.
+        // Issuing the tokens neither reads nor changes the count.
         return await TokensForAsync(user, await refreshTokens.IssueAsync(user.Id));
     }
 
-    public async Task<TokenResponse?> RefreshAsync(string refreshToken)
+    public async Task<TokenResponse?> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
     {
-        var rotated = await refreshTokens.RotateAsync(refreshToken);
+        var rotated = await refreshTokens.RotateAsync(refreshToken, cancellationToken);
         if (rotated is null)
         {
             return null;
@@ -52,7 +52,8 @@ public class AuthService(
         return user is null ? null : await TokensForAsync(user, rotated.RefreshToken);
     }
 
-    public Task LogoutAsync(string refreshToken) => refreshTokens.RevokeAsync(refreshToken);
+    public Task LogoutAsync(string refreshToken, CancellationToken cancellationToken) =>
+        refreshTokens.RevokeAsync(refreshToken, cancellationToken);
 
     private async Task<TokenResponse> TokensForAsync(AppUser user, string refreshToken)
     {
