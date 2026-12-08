@@ -1,0 +1,46 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+    labels: [backend]
+    groups:
+      nuget-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Dependabot skips package versions that do not support net10.0, but not tools in dotnet-tools.json,
+      # and dotnet-ef 11 needs .NET 11.
+      - dependency-name: dotnet-ef
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+    labels: [frontend]
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Follows the Node major in frontend/.nvmrc.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+    labels: [infra]
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
