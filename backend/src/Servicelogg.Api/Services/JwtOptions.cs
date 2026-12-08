@@ -20,5 +20,6 @@ public class JwtOptions
 
     public string Key { get; set; } = "";
 
-    public SymmetricSecurityKey SigningKey => new(Encoding.UTF8.GetBytes(Key));
+    // A method and not a property, because ValidateDataAnnotations reads every property, also when Key is empty.
+    public SymmetricSecurityKey CreateSigningKey() => new(Encoding.UTF8.GetBytes(Key));
 }

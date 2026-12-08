@@ -26,6 +26,8 @@ await app.MigrateAndSeedDatabaseAsync();
 
 app.UseErrorHandling();
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {

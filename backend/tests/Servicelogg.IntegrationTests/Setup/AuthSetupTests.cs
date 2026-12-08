@@ -134,7 +134,7 @@ public class AuthSetupTests(PostgresFixture postgres)
             IssuedAt = now,
             NotBefore = now,
             Expires = now.AddMinutes(15),
-            SigningCredentials = new SigningCredentials(jwt.SigningKey, SecurityAlgorithms.HmacSha256),
+            SigningCredentials = new SigningCredentials(jwt.CreateSigningKey(), SecurityAlgorithms.HmacSha256),
         });
 
         var result = await AuthenticateAsync(api, token);
