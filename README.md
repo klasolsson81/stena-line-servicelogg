@@ -193,8 +193,8 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
 - **Tokens och inloggningsförsök** ([#44](https://github.com/klasolsson81/stena-line-servicelogg/issues/44),
   [#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Refresh tokens roteras, och en
   återanvänd token återkallar hela kedjan. Inloggningen har ett tak för antal försök.
-- **Hemligheter.** `dotnet user-secrets` lokalt, GitHub Secrets i Actions och miljövariabler i driften. Aldrig i
-  repot.
+- **Hemligheter.** `dotnet user-secrets` lokalt, `.env` för docker compose, GitHub Secrets i Actions och
+  miljövariabler i driften. Aldrig i repot och aldrig i en image.
 - **Bevakning av repot** ([#46](https://github.com/klasolsson81/stena-line-servicelogg/issues/46)). Sårbara
   beroenden, läckta nycklar och kända sårbarhetsmönster i koden upptäcks automatiskt, inte först vid en granskning.
   - **Dependabot alerts** larmar på fliken Security and quality när ett beroende har en känd sårbarhet. Larmen
@@ -209,8 +209,12 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
   - En restore utan ändringar visar de tidigare varningarna utan att hämta nya larm, och backendjobbet i CI körs bara
     när `backend/` ändras och vid push till `main`. Ett nytt larm på ett transitivt paket syns alltså först i nästa
     sådan körning, och kan då stoppa en backend-PR som inte rör paketet.
+  - **Runtimen i API:ts image** kontrolleras inte av NuGetAudit, som bara ser paketen. Därför låses imagen i
+    [`backend/Dockerfile`](backend/Dockerfile) till en patchversion av ASP.NET Core utan kända sårbarheter med hög
+    allvarlighetsgrad, och Dependabot föreslår nästa patch.
   - **Dependabot version updates** ([`.github/dependabot.yml`](.github/dependabot.yml)) föreslår nya versioner av
-    NuGet-paketen i `backend/`, npm-paketen i `frontend/` och actions i `.github/workflows/` en gång i veckan.
+    NuGet-paketen i `backend/`, npm-paketen i `frontend/`, basimagerna i de två `Dockerfile` och actions i
+    `.github/workflows/` en gång i veckan.
     Minor- och patchuppdateringar samlas i en PR per ekosystem, och majoruppdateringar kommer var för sig. Hur
     PR:erna hanteras står i [CONTRIBUTING](CONTRIBUTING.md#dependabots-prer).
   - **Secret scanning** larmar när en nyckel av en känd typ, till exempel en token till GitHub eller en nyckel till
@@ -240,10 +244,10 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
 stena-line-servicelogg/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/          # epic, user story, missbruksberättelse och task
-│   ├── dependabot.yml           # veckovisa uppdateringar av NuGet, npm och actions
+│   ├── dependabot.yml           # veckovisa uppdateringar av NuGet, npm, basimagerna och actions
 │   ├── pull_request_template.md
 │   └── workflows/               # CI på varje PR
-├── backend/                     # .NET 10 Web API
+├── backend/                     # .NET 10 Web API och dess Dockerfile
 ├── docs/
 │   ├── 01-foretaget.md
 │   ├── 02-kundfragor.md
@@ -254,18 +258,20 @@ stena-line-servicelogg/
 │   ├── ai-logg.md
 │   ├── hotmodell.md
 │   └── board/                   # skärmdumpar av GitHub Project
-├── frontend/                    # React, Vite och TypeScript
+├── frontend/                    # React, Vite och TypeScript, och dess Dockerfile
+├── .env.example                 # mall för .env, som docker compose läser
 ├── CLAUDE.md                    # regler för AI-assistenten i repot
+├── compose.yaml                 # databasen, API:t och frontenden
 ├── CONTRIBUTING.md              # arbetsflöde från issue till main
 └── README.md
 ```
 
 ## Kom igång
 
-Databasen och frontenden startas lokalt som nedan, och API:t som i [CONTRIBUTING](CONTRIBUTING.md#köra-apit-lokalt).
+Hela lösningen startar med [docker compose](#hela-lösningen-med-docker-compose), utan .NET och Node. För utveckling
+startas databasen och frontenden lokalt som nedan, och API:t som i [CONTRIBUTING](CONTRIBUTING.md#köra-apit-lokalt).
 Hur testerna körs står i [Köra testerna](#köra-testerna). I Del B kommer här också:
 
-- hur man kör hela lösningen lokalt, med API:t och databasen,
 - testkonton per roll, med påhittade lösenord,
 - länken till den driftsatta appen ([#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47)),
 - demovideon ([#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19)).
@@ -273,12 +279,62 @@ Hur testerna körs står i [Köra testerna](#köra-testerna). I Del B kommer hä
 README:n kompletteras i [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20). Hur man arbetar i
 repot, från issue till mergad PR, står i [CONTRIBUTING.md](CONTRIBUTING.md).
 
+### Hela lösningen med docker compose
+
+Kräver bara Docker med Compose v2, till exempel Docker Desktop. API:t och frontenden byggs från sina egna
+`Dockerfile`, och databasen är PostgreSQL 17. Från en tom klon:
+
+1. Skapa `.env` från mallen och fyll i de två värdena, som är tomma i mallen. `.env` committas inte.
+
+   ```bash
+   cp .env.example .env
+   openssl rand -hex 24      # ett lösenord till POSTGRES_PASSWORD
+   openssl rand -base64 48   # en nyckel till Jwt__Key
+   ```
+
+   På Windows finns `openssl` i Git Bash. Saknas ett värde stoppar `docker compose` och säger vilket, till exempel
+   `required variable Jwt__Key is missing a value`.
+
+2. Bygg och starta.
+
+   ```bash
+   docker compose up --build
+   ```
+
+3. Öppna `http://localhost:8080`.
+
+| Tjänst | Adress | Byggs från |
+|---|---|---|
+| `frontend` | `http://localhost:8080` | [`frontend/Dockerfile`](frontend/Dockerfile): Vite bygger appen, och nginx serverar den |
+| `api` | `http://localhost:8081`, till exempel `/health` | [`backend/Dockerfile`](backend/Dockerfile) |
+| `db` | `localhost:5432` | `postgres:17` |
+
+- **Ordningen.** API:t startar när databasen svarar på sin healthcheck. Det kör migreringarna och seeden innan det tar
+  emot anrop, så den påhittade datan finns när API:t svarar.
+- **Portarna** är bara öppna på `127.0.0.1`, inte mot nätverket. De skiljer sig från utvecklingsportarna 5173 och
+  5080, så compose och `npm run dev` eller `dotnet run` krockar inte.
+- **API-adressen.** Vite skriver in `VITE_API_URL` (`http://localhost:8081`) i frontenden när imagen byggs, och CORS i
+  API:t (`Frontend__Origin`) släpper bara igenom `http://localhost:8080`. Öppna därför appen på `localhost`, inte på
+  `127.0.0.1`.
+- **Miljön.** API:t körs i Production, som i driften, så OpenAPI-dokumentet finns inte.
+- **Lösenordet** sätts när databasen skapas första gången. Byts det i `.env` efteråt når API:t inte databasen förrän
+  volymen är borttagen med `docker compose down -v`.
+
+```bash
+docker compose up -d --build   # startar i bakgrunden
+docker compose logs -f api     # visar API:ts logg
+docker compose down            # stoppar, och databasen finns kvar i volymen
+docker compose down -v         # stoppar och tar bort databasen
+```
+
 ### Databasen
 
 Kräver Docker och .NET 10 SDK. Databasen är PostgreSQL 17 i tjänsten `db` i [`compose.yaml`](compose.yaml), med
 porten bara på `127.0.0.1`. Från en tom klon:
 
-1. Skapa `.env` från mallen och byt platshållaren mot ett eget lösenord. `.env` committas inte.
+1. Skapa `.env` från mallen och fyll i värdena, som i
+   [Hela lösningen med docker compose](#hela-lösningen-med-docker-compose). `.env` committas inte. Compose kräver
+   båda värdena, också när bara `db` startas.
 
    ```bash
    cp .env.example .env
