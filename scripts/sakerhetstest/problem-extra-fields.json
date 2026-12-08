@@ -1,0 +1,13 @@
+{
+  "category": "Cabin",
+  "location": "Hytt 412",
+  "severity": "Medium",
+  "description": "Trasig läslampa",
+  "role": "Ruttansvarig",
+  "status": "Closed",
+  "shipId": 2,
+  "unitType": "Terminal",
+  "unitId": 2,
+  "createdById": "00000000-0000-0000-0000-000000000000",
+  "createdAt": "2020-01-01T00:00:00Z"
+}
