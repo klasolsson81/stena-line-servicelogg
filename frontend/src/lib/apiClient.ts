@@ -2,13 +2,18 @@ export type FieldErrors = Record<string, string[]>;
 
 type ApiErrorKind = 'network' | 'timeout' | 'http';
 
+// The part of ProblemDetails (RFC 9457) that the client reads. The other fields are never shown.
+interface ProblemDetails {
+  errors?: Record<string, string[]>;
+}
+
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | null;
   readonly fieldErrors: FieldErrors;
 
   constructor(kind: ApiErrorKind, status: number | null = null, fieldErrors: FieldErrors = {}) {
-    super('Något gick fel.');
+    super(messageFor(kind, status));
     this.name = 'ApiError';
     this.kind = kind;
     this.status = status;
@@ -23,7 +28,86 @@ export interface ApiFetchOptions {
   timeoutMs?: number;
 }
 
+export const DEFAULT_TIMEOUT_MS = 15_000;
+
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
-  const response = await fetch(path, { method: options.method, signal: options.signal });
-  return (await response.json()) as T;
+  const { method = 'GET', body, signal, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
+  const timeout = AbortSignal.timeout(timeoutMs);
+
+  let response: Response;
+  let text: string;
+  try {
+    response = await fetch(apiUrl(path), {
+      method,
+      headers: createHeaders(body !== undefined),
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    text = await response.text();
+  } catch (error) {
+    // The caller cancelled, for example TanStack Query when the view closes. That is not an error to show.
+    if (signal?.aborted) throw error;
+    throw new ApiError(timeout.aborted ? 'timeout' : 'network');
+  }
+
+  if (!response.ok) {
+    throw new ApiError('http', response.status, fieldErrorsFrom(parseJson(text)));
+  }
+  return parseJson(text) as T;
+}
+
+function apiUrl(path: string): string {
+  const baseUrl = import.meta.env.VITE_API_URL;
+  if (!baseUrl) throw new Error('VITE_API_URL saknas. Kopiera frontend/.env.example till .env.');
+  return `${baseUrl.replace(/\/$/, '')}${path}`;
+}
+
+function createHeaders(hasBody: boolean): Record<string, string> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (hasBody) headers['Content-Type'] = 'application/json';
+  return headers;
+}
+
+function parseJson(text: string): unknown {
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function fieldErrorsFrom(body: unknown): FieldErrors {
+  const errors = (body as ProblemDetails | undefined)?.errors;
+  if (!errors) return {};
+  return Object.fromEntries(
+    Object.entries(errors).map(([key, messages]) => [toFieldName(key), messages]),
+  );
+}
+
+// ASP.NET Core names a field after the C# property ("Location") or the JSON path ("$.location").
+function toFieldName(key: string): string {
+  const name = key.replace(/^\$\./, '');
+  return name.charAt(0).toLowerCase() + name.slice(1);
+}
+
+function messageFor(kind: ApiErrorKind, status: number | null): string {
+  if (kind === 'timeout') return 'Servern svarade inte i tid.';
+  if (kind === 'network') return 'Det gick inte att nå servern.';
+  switch (status) {
+    case 400:
+      return 'Kontrollera de markerade fälten.';
+    case 401:
+      return 'Logga in igen.';
+    case 403:
+      return 'Du har inte behörighet till det här.';
+    case 404:
+      return 'Det du söker finns inte.';
+    case 409:
+      return 'Det går inte just nu. Ladda om sidan och försök igen.';
+    case 429:
+      return 'För många försök. Vänta en stund och försök igen.';
+    default:
+      return 'Något gick fel på servern.';
+  }
 }
