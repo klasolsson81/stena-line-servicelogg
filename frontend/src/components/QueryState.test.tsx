@@ -1,0 +1,144 @@
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { apiFetch } from '../lib/apiClient';
+import { createQueryClient } from '../lib/queryClient';
+import { QueryState } from './QueryState';
+
+interface Problem {
+  id: string;
+  location: string;
+}
+
+function ProblemList({ timeoutMs }: { timeoutMs?: number }) {
+  const query = useQuery({
+    queryKey: ['problems'],
+    queryFn: ({ signal }) => apiFetch<Problem[]>('/api/problems', { signal, timeoutMs }),
+  });
+
+  return (
+    <QueryState
+      query={query}
+      skeleton={<p>Listan laddas</p>}
+      isEmpty={(problems) => problems.length === 0}
+      empty={<p>Inga öppna problem på enheten.</p>}
+    >
+      {(problems) => (
+        <ul>
+          {problems.map((problem) => (
+            <li key={problem.id}>{problem.location}</li>
+          ))}
+        </ul>
+      )}
+    </QueryState>
+  );
+}
+
+function renderList(props: { timeoutMs?: number } = {}) {
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <ProblemList {...props} />
+    </QueryClientProvider>,
+  );
+}
+
+function jsonResponse(status: number, body: unknown, contentType = 'application/json') {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': contentType } });
+}
+
+const problemDetailsWithStackTrace = {
+  type: 'https://tools.ietf.org/html/rfc9110#section-15.6.1',
+  title: 'An error occurred while processing your request.',
+  status: 500,
+  detail:
+    'System.NullReferenceException: Object reference not set to an instance of an object.\n' +
+    '   at Servicelogg.Api.Services.ProblemService.GetOpenAsync() in C:\\src\\ProblemService.cs:line 42',
+};
+
+describe('QueryState', () => {
+  it('visar vyns skeleton medan data laddas', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+
+    renderList();
+
+    expect(screen.getByRole('status')).toHaveTextContent('Laddar');
+    expect(screen.getByText('Listan laddas')).toBeInTheDocument();
+  });
+
+  it('visar ett begripligt fel utan stacktrace eller rå JSON när API:t svarar med ProblemDetails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(500, problemDetailsWithStackTrace, 'application/problem+json'),
+        ),
+    );
+
+    renderList();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Något gick fel på servern.');
+    expect(document.body).not.toHaveTextContent('NullReferenceException');
+    expect(document.body).not.toHaveTextContent('ProblemService.cs');
+    expect(document.body).not.toHaveTextContent('{');
+  });
+
+  it.each([
+    ['nätverksfel', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['400', () => Promise.resolve(jsonResponse(400, { title: 'Bad Request', status: 400 }))],
+    ['500', () => Promise.resolve(jsonResponse(500, { title: 'Server Error', status: 500 }))],
+  ])('visar felet med knappen Försök igen vid %s', async (_name, respond) => {
+    vi.stubGlobal('fetch', vi.fn(respond));
+
+    renderList();
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByRole('button', { name: 'Försök igen' })).toBeInTheDocument();
+  });
+
+  it('gör ett nytt anrop när Försök igen används', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(503, { title: 'Service Unavailable', status: 503 }))
+      .mockResolvedValueOnce(jsonResponse(200, [{ id: '1', location: 'Hytt 7312' }]));
+    vi.stubGlobal('fetch', fetchMock);
+    renderList();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Försök igen' }));
+
+    expect(await screen.findByText('Hytt 7312')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('visar ett fel i stället för evig laddning när API:t inte svarar inom tidsgränsen', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+          }),
+      ),
+    );
+
+    renderList({ timeoutMs: 20 });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Servern svarade inte i tid.');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('visar ett tomt resultat som tomt och inte som ett fel', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, [])));
+
+    renderList();
+
+    expect(await screen.findByText('Inga öppna problem på enheten.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
