@@ -16,9 +16,12 @@ builder.Services.AddErrorHandling();
 builder.Services.AddFrontendCors(builder.Configuration);
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
+builder.Services.AddDatabase(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 
 var app = builder.Build();
+
+await app.MigrateAndSeedDatabaseAsync();
 
 app.UseErrorHandling();
 app.UseCors();
