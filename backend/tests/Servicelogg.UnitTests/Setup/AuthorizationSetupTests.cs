@@ -40,19 +40,45 @@ public class AuthorizationSetupTests
         string role, string unitType, params string[] allowed) =>
         AssertGetsThroughOnlyAsync(User(role, unitType), allowed);
 
+    // The policies read the unit as CurrentUser does. A unit that it cannot read would get through a policy and then
+    // fail in the service with a 500.
+    [Theory]
+    [InlineData("unit_type", Ship, "unit_id", "abc")]
+    [InlineData("unit_type", Ship, "unit_id", "-1")]
+    [InlineData("unit_type", Ship, "unit_id", "")]
+    [InlineData("unit_type", Ship, "unit_id", "0")]
+    [InlineData("unit_type", Ship, "unit_type", Terminal, "unit_id", "1")]
+    [InlineData("unit_type", Ship, "unit_id", "1", "unit_id", "2")]
+    public Task A_unit_that_CurrentUser_cannot_read_gets_through_no_staff_policy(params string[] unitClaims) =>
+        AssertGetsThroughOnlyAsync(
+            Principal([("sub", "anvandare-1"), ("role", Roles.ShiftLeader), .. Pairs(unitClaims)]), allowed: []);
+
     // Everything that is not marked as open requires a logged-in user.
     [Fact]
     public async Task The_fallback_policy_requires_a_logged_in_user()
     {
-        var policies = new ServiceCollection().AddLogging().AddAuthorizationPolicies().BuildServiceProvider()
-            .GetRequiredService<IAuthorizationPolicyProvider>();
+        var fallback = await FallbackPolicyAsync();
 
-        var fallback = await policies.GetFallbackPolicyAsync();
-
-        Assert.NotNull(fallback);
         var authorization = AuthorizationService();
         Assert.False((await authorization.AuthorizeAsync(new ClaimsPrincipal(new ClaimsIdentity()), fallback)).Succeeded);
         Assert.True((await authorization.AuthorizeAsync(User(Roles.Staff, Ship), fallback)).Succeeded);
+    }
+
+    // CurrentUser reads the user's id and role from every token that gets in. Without exactly one of each, the request
+    // gets 403 here instead of a 500 later, also on the endpoints that need nothing but a login.
+    [Theory]
+    [InlineData("role", Roles.Staff)]
+    [InlineData("sub", "anvandare-1")]
+    [InlineData("sub", "", "role", Roles.Staff)]
+    [InlineData("sub", "anvandare-1", "role", "Admin")]
+    [InlineData("sub", "anvandare-1", "role", Roles.Staff, "role", Roles.RouteManager)]
+    [InlineData("sub", "anvandare-1", "sub", "anvandare-2", "role", Roles.Staff)]
+    public async Task A_token_without_one_id_and_one_known_role_gets_through_no_policy(params string[] claims)
+    {
+        var user = Principal([.. Pairs(claims), ("unit_type", Ship), ("unit_id", "1")]);
+
+        Assert.False((await AuthorizationService().AuthorizeAsync(user, await FallbackPolicyAsync())).Succeeded);
+        await AssertGetsThroughOnlyAsync(user, allowed: []);
     }
 
     private static readonly string[] AllPolicies =
@@ -68,20 +94,28 @@ public class AuthorizationSetupTests
         }
     }
 
+    private static async Task<AuthorizationPolicy> FallbackPolicyAsync()
+    {
+        var policies = new ServiceCollection().AddLogging().AddAuthorizationPolicies().BuildServiceProvider()
+            .GetRequiredService<IAuthorizationPolicyProvider>();
+        var fallback = await policies.GetFallbackPolicyAsync();
+        Assert.NotNull(fallback);
+        return fallback;
+    }
+
     private static IAuthorizationService AuthorizationService() =>
         new ServiceCollection().AddLogging().AddAuthorizationPolicies().BuildServiceProvider()
             .GetRequiredService<IAuthorizationService>();
 
-    // The claims as JwtBearer gives them from a token: role is the role claim, and unit_id is text.
-    private static ClaimsPrincipal User(string role, string? unitType)
-    {
-        var claims = new List<Claim> { new("sub", "anvandare-1"), new("role", role) };
-        if (unitType is not null)
-        {
-            claims.Add(new Claim("unit_type", unitType));
-            claims.Add(new Claim("unit_id", "1"));
-        }
+    private static ClaimsPrincipal User(string role, string? unitType) => unitType is null
+        ? Principal(("sub", "anvandare-1"), ("role", role))
+        : Principal(("sub", "anvandare-1"), ("role", role), ("unit_type", unitType), ("unit_id", "1"));
 
-        return new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer", "sub", "role"));
-    }
+    // The claims as JwtBearer gives them from a token: role is the role claim, and unit_id is text.
+    private static ClaimsPrincipal Principal(params (string Type, string Value)[] claims) =>
+        new(new ClaimsIdentity(claims.Select(claim => new Claim(claim.Type, claim.Value)), "Bearer", "sub", "role"));
+
+    // "type", "value", "type", "value" ... as claims, so that a theory can give a token any claims.
+    private static IEnumerable<(string Type, string Value)> Pairs(string[] typesAndValues) =>
+        typesAndValues.Chunk(2).Select(pair => (pair[0], pair[1]));
 }

@@ -32,6 +32,9 @@ public class CurrentUserTests
     [InlineData("Ship, Terminal", "2")]
     [InlineData("1", "2")]
     [InlineData("Ship", "två")]
+    [InlineData("Ship", "-1")]
+    [InlineData("Ship", "0")]
+    [InlineData("Ship", "")]
     [InlineData("Ship", null)]
     [InlineData(null, "2")]
     public void A_unit_that_is_not_a_known_type_with_a_number_gives_no_unit(string? unitType, string? unitId)
@@ -48,6 +51,19 @@ public class CurrentUserTests
         }
 
         var user = CurrentUser.From(Principal([.. claims]));
+
+        Assert.Null(user.Unit);
+    }
+
+    // TokenService writes one unit. Two types or two ids do not say which one, so neither counts.
+    [Theory]
+    [InlineData("unit_type", "Terminal")]
+    [InlineData("unit_id", "3")]
+    public void A_token_with_two_values_for_the_unit_gives_no_unit(string claim, string secondValue)
+    {
+        var user = CurrentUser.From(Principal(
+            ("sub", "anvandare-1"), ("role", Roles.Staff), ("unit_type", "Ship"), ("unit_id", "2"),
+            (claim, secondValue)));
 
         Assert.Null(user.Unit);
     }

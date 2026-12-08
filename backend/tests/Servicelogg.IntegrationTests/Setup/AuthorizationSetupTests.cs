@@ -6,9 +6,12 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Servicelogg.Api.Data.Seed;
 using Servicelogg.Api.Domain;
+using Servicelogg.Api.Services;
 
 namespace Servicelogg.IntegrationTests.Setup;
 
@@ -104,6 +107,46 @@ public class AuthorizationSetupTests(PostgresFixture postgres)
         Assert.Equal(before, await api.CountProblemsAsync());
     }
 
+    // Malin Lind's token, signed again with the API's key but with claims that TokenService never writes. The policies
+    // read the user as the services do, so the token gets 403, or 404 when it may read but has no unit. Never a 500.
+    [Theory]
+    [InlineData("POST", "unit_id", "\"abc\"", HttpStatusCode.Forbidden)]
+    [InlineData("GET", "unit_id", "\"abc\"", HttpStatusCode.NotFound)]
+    [InlineData("POST", "unit_id", "-1", HttpStatusCode.Forbidden)]
+    [InlineData("GET", "unit_id", "-1", HttpStatusCode.NotFound)]
+    [InlineData("POST", "unit_id", "\"\"", HttpStatusCode.Forbidden)]
+    [InlineData("GET", "unit_id", "\"\"", HttpStatusCode.NotFound)]
+    [InlineData("POST", "unit_type", "[\"Ship\", \"Terminal\"]", HttpStatusCode.Forbidden)]
+    [InlineData("GET", "unit_type", "[\"Ship\", \"Terminal\"]", HttpStatusCode.NotFound)]
+    [InlineData("POST", "sub", null, HttpStatusCode.Forbidden)]
+    [InlineData("GET", "sub", null, HttpStatusCode.Forbidden)]
+    [InlineData("POST", "role", null, HttpStatusCode.Forbidden)]
+    [InlineData("GET", "role", null, HttpStatusCode.Forbidden)]
+    public async Task A_signed_token_with_claims_that_TokenService_never_writes_gives_403_or_404_and_never_500(
+        string method, string claim, string? jsonValue, HttpStatusCode expected)
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var client = await api.LoggedInAs(SeedAccounts.MalinLind);
+        var target = await api.ProblemIdAsync("M/S Nordvind", ProblemStatus.Open);
+        var before = await api.CountProblemsAsync();
+        UseToken(client, SignedAgain(api, TokenOf(client), payload =>
+        {
+            payload.Remove(claim);
+            if (jsonValue is not null)
+            {
+                payload[claim] = JsonNode.Parse(jsonValue);
+            }
+        }));
+
+        var response = await SendAsync(client, method, target);
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain(target.ToString(), await response.Content.ReadAsStringAsync(
+            TestContext.Current.CancellationToken));
+        Assert.Equal(before, await api.CountProblemsAsync());
+    }
+
     // The token lives 15 minutes, and the validation allows 30 seconds of clock skew.
     [Theory]
     [InlineData("POST")]
@@ -181,6 +224,16 @@ public class AuthorizationSetupTests(PostgresFixture postgres)
         var payload = JsonNode.Parse(Base64UrlEncoder.Decode(parts[1]))!.AsObject();
         change(payload);
         return $"{parts[0]}.{Base64UrlEncoder.Encode(payload.ToJsonString())}.{parts[2]}";
+    }
+
+    // The token's payload with the change, signed with the API's own key as TokenService signs.
+    private static string SignedAgain(ApiFactory api, string token, Action<JsonObject> change)
+    {
+        var payload = JsonNode.Parse(Base64UrlEncoder.Decode(token.Split('.')[1]))!.AsObject();
+        change(payload);
+        var key = api.Services.GetRequiredService<IOptions<JwtOptions>>().Value.CreateSigningKey();
+        return new JsonWebTokenHandler().CreateToken(
+            payload.ToJsonString(), new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
     }
 
     private static string WithoutSignature(string token)
