@@ -96,7 +96,7 @@ a { color: var(--color-accent); text-underline-offset: 3px; }
 .entry .place { font-weight: var(--weight-bold); }
 .entry .desc { margin-top: 0; }
 .entry .meta { margin-top: var(--space-1); font-size: var(--text-sm); color: var(--color-text-muted); }
-.entry .meta span + span { margin-left: var(--space-3); }
+.entry .meta span + span { margin-left: var(--space-2); }
 .entry .when { text-align: right; font-size: var(--text-sm); color: var(--color-text-muted); line-height: 1.35; }
 .entry .go { grid-column: 3; align-self: end; justify-self: end; color: var(--color-text-muted); }
 .entry.flagged { background: var(--color-high-subtle); border-left-color: var(--color-high); }

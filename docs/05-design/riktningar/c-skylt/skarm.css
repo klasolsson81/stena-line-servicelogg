@@ -89,7 +89,7 @@ a { color: var(--color-accent); text-underline-offset: 3px; }
 .entry .place { display: block; font-family: var(--font-display); font-weight: var(--weight-bold); font-size: var(--text-lg); line-height: var(--leading-tight); }
 .entry .desc { display: block; }
 .entry .meta { display: block; margin-top: var(--space-1); font-size: var(--text-sm); color: var(--color-text-muted); }
-.entry .meta span + span { margin-left: var(--space-3); }
+.entry .meta span + span { margin-left: var(--space-2); }
 .entry > .plate { align-self: start; }
 .entry .when { font-family: var(--font-display); font-weight: var(--weight-bold); font-size: var(--text-sm); text-align: right; line-height: 1.3; }
 
