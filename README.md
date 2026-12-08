@@ -210,6 +210,7 @@ stena-line-servicelogg/
 │   ├── ISSUE_TEMPLATE/          # epic, user story, missbruksberättelse och task
 │   ├── pull_request_template.md
 │   └── workflows/               # CI på varje PR
+├── backend/                     # .NET 10 Web API
 ├── docs/
 │   ├── 01-foretaget.md
 │   ├── 02-kundfragor.md
@@ -226,11 +227,10 @@ stena-line-servicelogg/
 └── README.md
 ```
 
-Backend läggs till i [#37](https://github.com/klasolsson81/stena-line-servicelogg/issues/37).
-
 ## Kom igång
 
-Än så länge går frontenden att starta lokalt, som nedan. I Del B kommer här också:
+Frontenden startas lokalt som nedan, och API:t som i [CONTRIBUTING](CONTRIBUTING.md#köra-apit-lokalt). I Del B kommer
+här också:
 
 - hur man kör hela lösningen lokalt, med API:t och databasen,
 - testkonton per roll, med påhittade lösenord,
