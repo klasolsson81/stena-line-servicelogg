@@ -202,7 +202,7 @@ Genomgången hittade luckor som ingen issue täckte. Skydden mot dem är tillagd
 | Taket för antal anrop kan räknas gemensamt för alla, eller på en adress som klienten själv sätter | G-1 och G-2, Denial of service och Spoofing | Räkna taket per klient, och låt `UseForwardedHeaders` bara lita på plattformens proxy | #45, #57. Prövas i drift i #17 |
 | Förnyelsen av token och utloggningen går att anropa utan konto men har inget tak | G-1 Denial of service | Ett tak med 429 och `Retry-After` även för `POST /api/auth/refresh` och `POST /api/auth/logout` | #45 |
 | Svarstiden vid inloggningen kan avslöja om e-posten finns | G-1 Information disclosure | Jämför lösenordet mot en hash vid varje 401: en påhittad när e-posten saknas, och även när kontot är låst | #41 |
-| Ingen missbruksberättelse täcker att taket kringgås med en ny `X-Forwarded-For` i varje anrop | G-2 Spoofing och Denial of service | Ett kriterium i MB-3: API:t svarar ändå 429 när en klient byter `X-Forwarded-For` mellan anropen | #68, som skriver kriteriet MB-3.3, och #57, som testar det |
+| Ingen missbruksberättelse täcker att taket kringgås med en ny `X-Forwarded-For` i varje anrop | G-2 Spoofing och Denial of service | Kriteriet MB-3.3 i MB-3: API:t svarar ändå 429 när en klient byter `X-Forwarded-For` mellan anropen | #68 (MB-3.3), som #57 testar |
 | Frontendens filer saknar säkerhetsheaders | G-3 Tampering | `Strict-Transport-Security`, `X-Frame-Options: DENY` och en Content-Security-Policy med `script-src 'self'` | #47 |
 | Databasen kan gå att nå från internet | G-4 Spoofing | Databasen nås bara från API:t | #47 |
 | API:ts konto i databasen kan ändra tabeller | G-4 Elevation of privilege | Ett konto med bara läs- och skrivrätt, om plattformen gör det enkelt | #47 |
@@ -224,7 +224,7 @@ måste fungera, och säkerhetsgenomgången (#17) prövar dem först.
 | 2 | Personal gör skiftledarens handlingar eller höjer sin roll | G-1, G-3 | Hög | Hög | MB-2, MB-4.2 |
 | 3 | Någon tar över ett skiftledarkonto och når passagerarna | G-1, G-2 | Hög | Hög | MB-4.1 och MB-5, utom falsk text |
 | 4 | En hemlighet läcker, främst signeringsnyckeln för JWT | Det publika repot, G-5, G-6, följder i G-1 | Medel | Hög, värst i modellen | Ingen, se motiveringen |
-| 5 | De öppna endpointerna överbelastas | G-2, G-1 | Hög | Medel | MB-3.2, MB-4.1 |
+| 5 | De öppna endpointerna överbelastas | G-2, G-1 | Hög | Medel | MB-3.2, MB-3.3, MB-4.1 |
 
 ### 1. Läsa eller ändra en annan enhets problem genom att byta id
 
@@ -310,6 +310,6 @@ måste fungera, och säkerhetsgenomgången (#17) prövar dem först.
   (#37) och `pageSize` (#9). **Tillagt:** förnyelsen av token och utloggningen har samma tak som inloggningen, och
   taken räknas per klient (#45, #57). `GET /health` lämnas utan tak, eftersom anropet är litet.
 - **Missbruksberättelse:** MB-4.1 (inloggningen) och MB-3.2 (den publika sidan) täcker hotet. Att taket kringgås med
-  en ny `X-Forwarded-For` i varje anrop täcks av ett nytt kriterium, MB-3.3, som skrivs i #68: API:t svarar ändå 429
+  en ny `X-Forwarded-For` i varje anrop täcks av MB-3.3 (#68): API:t svarar ändå 429
   när en klient byter `X-Forwarded-For` mellan anropen. Att någon medvetet låser ett konto täcks inte, eftersom
   lockout är ett avvägt val: skyddet mot gissning väger tyngre än att ett konto är låst i några minuter.
