@@ -45,5 +45,12 @@ public sealed class ApiFactory(string connectionString) : WebApplicationFactory<
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Time);
         });
+
+        // The container only checks lifetimes and missing registrations in Development, and Testing is not Development.
+        builder.UseDefaultServiceProvider(options =>
+        {
+            options.ValidateScopes = true;
+            options.ValidateOnBuild = true;
+        });
     }
 }
