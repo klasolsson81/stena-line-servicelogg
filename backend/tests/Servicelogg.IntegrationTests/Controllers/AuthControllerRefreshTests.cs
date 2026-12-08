@@ -275,7 +275,7 @@ public class AuthControllerRefreshTests(PostgresFixture postgres)
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
 
-        var response = await PostJsonAsync(api.CreateClient(), path, """{ "refreshToken": """);
+        var response = await PostJsonAsync(api.CreateClient(), path, """{ "refreshToken": "abc", """);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
