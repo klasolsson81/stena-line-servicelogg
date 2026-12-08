@@ -179,7 +179,7 @@ Reglerna gäller all kod i `backend/`, så att varje story löser samma sak på 
 
 ### Köra API:t lokalt
 
-Kräver .NET 10 SDK. Kommandona körs i `backend/`.
+Kräver .NET 10 SDK och databasen, som startas enligt [README](README.md#databasen). Kommandona körs i `backend/`.
 
 ```bash
 dotnet run --project src/Servicelogg.Api   # http://localhost:5080 i miljön Development
@@ -205,11 +205,12 @@ dotnet format --verify-no-changes
 | `src/Servicelogg.Api/Services` | Services med affärsreglerna, och deras interface |
 | `src/Servicelogg.Api/Domain` | Entiteter, enums och domänlogik utan beroenden |
 | `src/Servicelogg.Api/Repositories` | Repositories och deras interface |
+| `src/Servicelogg.Api/Data` | `AppDbContext`, en konfiguration per entitet i `Configurations/`, migreringarna i `Migrations/` och seeden i `Seed/` |
 | `src/Servicelogg.Api/Setup` | Extension-metoder som registrerar en funktion i `Program.cs` |
 | `tests/` | Testprojekten ([#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40)) |
 
-En mapp skapas av den första story som behöver den. Var `DbContext` och migreringarna ligger bestäms i
-[#38](https://github.com/klasolsson81/stena-line-servicelogg/issues/38).
+En mapp skapas av den första story som behöver den. Databasen beskrivs i
+[den tekniska planen](docs/06-teknisk-plan.md#databasen).
 
 `Program.cs` hålls kort, så att en ny funktion bara lägger till en rad. En funktion som kräver mer än ett anrop får en
 extension-metod i `Setup/`, till exempel `AddErrorHandling()` och `UseErrorHandling()`. Pipelinen har den här

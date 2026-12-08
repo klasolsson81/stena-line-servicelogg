@@ -165,7 +165,7 @@ Inget är byggt än. Ramarna nedan gäller byggfasen. Detaljerna beskrivs i den
 | Del | Teknik | Issue |
 |---|---|---|
 | Backend | .NET 10 Web API i lager: controllers, services och repositories ovanpå EF Core. DTO:er, validering på servern, fel som ProblemDetails och `TimeProvider` för tid | [#37](https://github.com/klasolsson81/stena-line-servicelogg/issues/37) |
-| Databas | EF Core med migreringar, fylld med påhittad testdata | [#38](https://github.com/klasolsson81/stena-line-servicelogg/issues/38) |
+| Databas | PostgreSQL 17 och EF Core med migreringar, fylld med påhittad testdata | [#38](https://github.com/klasolsson81/stena-line-servicelogg/issues/38) |
 | Frontend | React, Vite och TypeScript, med routing, en gemensam API-klient och laddnings- och feltillstånd | [#39](https://github.com/klasolsson81/stena-line-servicelogg/issues/39) |
 | Inloggning | ASP.NET Core Identity, kortlivad JWT och roller | [#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41), [#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42), [#43](https://github.com/klasolsson81/stena-line-servicelogg/issues/43) |
 | Tester | xUnit med enhetstester och integrationstester mot API:t i minnet (`WebApplicationFactory`). Vitest och Testing Library i frontend | [#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40), [#39](https://github.com/klasolsson81/stena-line-servicelogg/issues/39) |
@@ -228,7 +228,7 @@ Backend, frontend och CI-workflows läggs till i byggfasen.
 
 ## Kom igång
 
-Det finns ingen kod att köra än. I Del B kommer här:
+Lösningen byggs i Del B. Databasen går redan att skapa lokalt, se [Databasen](#databasen). I Del B kommer här:
 
 - hur man kör lösningen lokalt,
 - testkonton per roll, med påhittade lösenord,
@@ -237,6 +237,56 @@ Det finns ingen kod att köra än. I Del B kommer här:
 
 README:n kompletteras i [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20). Hur man arbetar i
 repot, från issue till mergad PR, står i [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Databasen
+
+Kräver Docker och .NET 10 SDK. Databasen är PostgreSQL 17 i tjänsten `db` i [`compose.yaml`](compose.yaml), med
+porten bara på `127.0.0.1`. Från en tom klon:
+
+1. Skapa `.env` från mallen och byt platshållaren mot ett eget lösenord. `.env` committas inte.
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Starta databasen.
+
+   ```bash
+   docker compose up -d db
+   ```
+
+3. Spara connection string i user-secrets, med samma lösenord som i `.env`. Den hamnar utanför repot.
+
+   ```bash
+   cd backend
+   dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=servicelogg;Username=servicelogg;Password=<lösenordet i .env>" --project src/Servicelogg.Api
+   ```
+
+4. Starta API:t. Det kör migreringarna och seeden innan det tar emot anrop, så tabellerna och den påhittade datan
+   finns när API:t svarar.
+
+   ```bash
+   dotnet run --project src/Servicelogg.Api
+   ```
+
+Vid första starten loggar EF Core ett fel när det letar efter tabellen `__EFMigrationsHistory`, innan migreringen har
+skapat den. Det är väntat. Seeden lägger till avgångar för nu − 400 till nu + 90 dygn vid varje start. Problem,
+anteckningar och avgångsmeddelanden seedas en gång, relativt tiden vid första starten. Vill du börja om med färsk
+data tar du bort databasens volym med `docker compose down -v` och gör om steg 2 och 4. Vad seeden innehåller står i
+[den tekniska planen](docs/06-teknisk-plan.md#databasen).
+
+**Efter en schemaändring**, alltså en ny eller ändrad entitet eller konfiguration, skapas en migrering i `backend/`:
+
+```bash
+dotnet tool restore
+dotnet ef migrations add <Namn> --project src/Servicelogg.Api --output-dir Data/Migrations
+dotnet format
+```
+
+`dotnet tool restore` installerar `dotnet-ef` i den version som står i `backend/dotnet-tools.json`. `dotnet ef` läser
+connection string från user-secrets. `dotnet format` ger migreringen samma format som resten av koden, eftersom CI
+kontrollerar det. Migreringen committas tillsammans med ändringen och körs nästa gång API:t startar. Saknas en
+migrering för en ändring i modellen startar inte API:t.
 
 ## AI i arbetet
 
