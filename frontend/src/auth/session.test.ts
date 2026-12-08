@@ -16,6 +16,12 @@ describe('session', () => {
     });
   });
 
+  it('läser unit_id som ett tal, så som API:t utfärdar det', () => {
+    startSession(fakeAccessToken({ role: 'Skiftledare', unit_type: 'Terminal', unit_id: 3 }));
+
+    expect(getSession()).toMatchObject({ unitType: 'Terminal', unitId: 3 });
+  });
+
   it('ger Ruttansvarig ingen enhet, eftersom tokenen saknar den', () => {
     startSession(tokenFor('Ruttansvarig'));
 
