@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Servicelogg.Api.Setup;
 
 const long MaxRequestBodyBytes = 1024 * 1024;
 
@@ -9,11 +10,14 @@ builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
+builder.Services.AddErrorHandling();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 builder.Services.AddSingleton(TimeProvider.System);
 
 var app = builder.Build();
+
+app.UseErrorHandling();
 
 if (app.Environment.IsDevelopment())
 {
