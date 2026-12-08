@@ -316,3 +316,21 @@ På den publika sidan väljer passagerare utan inloggning sin avgång och läser
 funktion.
 
 ![V-10 Publik avgångssida, wireframe](wireframes/V-10-publik-avgangssida.svg)
+
+## Vald visuell riktning
+
+**Vald riktning: B Fält.** Jag valde först A Logg med B:s fasta knapp, men bytte till B efter att ha jämfört
+formuläret Logga problem (V-3) i de tre riktningarna.
+
+**Varför B Fält:**
+- Större klickytor, minst 48 px, och knappar på 56 px, som är lättare att träffa med tummen.
+- Helheten: rundare hörn, typsnittet Atkinson Hyperlegible Next, större text och varm bakgrund.
+- Priset är att översikten (V-2) och tabellen i V-7 blir mindre täta, och det accepterar jag.
+
+Primärknappen sitter fast längst ner, som i B: i V-2 och i formulärvyerna (V-3, V-5 och V-6). #39 lägger in B:s tokens
+i frontend.
+
+Jag valde skälen bland alternativ som AI tog fram (se [AI-loggen](../ai-logg.md)).
+
+Förslagen och jämförelsen finns i [riktningar/README.md](riktningar/README.md), och B:s värden i
+[b-falt/tokens.css](riktningar/b-falt/tokens.css).

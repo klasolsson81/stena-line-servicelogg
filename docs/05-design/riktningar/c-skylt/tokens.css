@@ -1,0 +1,84 @@
+/* Direction C – Skylt. Design tokens as CSS custom properties. The base names are shared by all three directions;
+   C adds --color-band, --color-on-band, --color-on-band-muted, --color-focus-on-band, --color-on-severity and
+   --font-display. */
+
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/barlow-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/barlow-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/barlow-semi-condensed-latin-600-normal.woff2") format("woff2");
+}
+
+:root {
+  /* Neutral greys, and a graphite band for the context: unit, departure and menu */
+  --color-bg: #ffffff;
+  --color-surface: #f4f5f5;
+  --color-text: #1d2226;
+  --color-text-muted: #575f66;
+  --color-line: #d9dde0;
+  --color-line-strong: #7d868d;
+  --color-band: #23282c;
+  --color-on-band: #ffffff;
+  --color-on-band-muted: #c9d0d5;
+
+  /* One accent colour, green: only primary actions, links and the selected state */
+  --color-accent: #0e6b3b;
+  --color-accent-strong: #0a5530;
+  --color-on-accent: #ffffff;
+  --color-accent-subtle: #e5f2ea;
+  --color-focus: #0e6b3b;
+  --color-focus-on-band: #ffffff;
+
+  /* Severity: solid plates with white icon and text, and text and icon on bg and surface */
+  --color-high: #b3261e;
+  --color-high-subtle: #fbeae8;
+  --color-medium: #8a5300;
+  --color-medium-subtle: #fcf1de;
+  --color-low: #5b6670;
+  --color-low-subtle: #eef1f3;
+  --color-on-severity: #ffffff;
+
+  /* Type: Barlow for text, Barlow Semi Condensed for headings, buttons and figures. Tabular figures with tnum */
+  --font-sans: "Barlow", system-ui, sans-serif;
+  --font-display: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif;
+  --font-numeric: tabular-nums;
+  --text-xs: 0.8125rem; /* 13 px */
+  --text-sm: 0.9375rem; /* 15 px */
+  --text-base: 1rem; /* 16 px */
+  --text-lg: 1.25rem; /* 20 px */
+  --text-xl: 1.75rem; /* 28 px */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 600;
+  --leading-tight: 1.15;
+  --leading-body: 1.5;
+
+  /* 4 and 8 px grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --tap: 44px;
+
+  /* Shape: one corner radius, lines instead of shadows */
+  --radius: 2px;
+  --line-width: 1px;
+  --focus-width: 3px;
+}
