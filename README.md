@@ -297,7 +297,26 @@ porten bara på `127.0.0.1`. Från en tom klon:
    dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=servicelogg;Username=servicelogg;Password=<lösenordet i .env>" --project src/Servicelogg.Api
    ```
 
-4. Starta API:t. Det kör migreringarna och seeden innan det tar emot anrop, så tabellerna och den påhittade datan
+4. Spara en signeringsnyckel för JWT i user-secrets. API:t signerar inloggningens tokens med den och startar inte
+   utan en nyckel på minst 32 byte. Nyckeln är hemlig: den hamnar utanför repot och skrivs aldrig i
+   `appsettings.json` eller i koden. Se [Inloggningen](#inloggningen).
+
+   ```bash
+   dotnet user-secrets set "Jwt:Key" "<nyckel>" --project src/Servicelogg.Api
+   ```
+
+   Byt `<nyckel>` mot en slumpad nyckel på 64 tecken, som någon av raderna nedan skriver ut. Den första fungerar i
+   Git Bash, macOS och Linux, den andra i PowerShell.
+
+   ```bash
+   openssl rand -base64 48
+   ```
+
+   ```powershell
+   $bytes = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); [Convert]::ToBase64String($bytes)
+   ```
+
+5. Starta API:t. Det kör migreringarna och seeden innan det tar emot anrop, så tabellerna och den påhittade datan
    finns när API:t svarar.
 
    ```bash
@@ -321,7 +340,7 @@ dotnet run --project src/Servicelogg.Api -- --Seed:ResetDemoData=true
 
 I Render slås den på med miljövariabeln `Seed__ResetDemoData=true` före inspelningen av demon och stängs av efteråt,
 eftersom varje start med flaggan på också tar bort de problem, anteckningar och meddelanden som användarna har skapat.
-Vill du börja om helt tar du bort databasens volym med `docker compose down -v` och gör om steg 2 och 4.
+Vill du börja om helt tar du bort databasens volym med `docker compose down -v` och gör om steg 2 och 5.
 
 **Efter en schemaändring**, alltså en ny eller ändrad entitet eller konfiguration, skapas en migrering i `backend/`:
 
@@ -336,6 +355,37 @@ läser connection string från user-secrets. `dotnet format` ger migreringen sam
 kontrollerar det. Med `--include-generated` formateras även de genererade filerna (`*.Designer.cs` och
 `AppDbContextModelSnapshot.cs`), som annars behåller en BOM från `dotnet ef`. Migreringen committas tillsammans med
 ändringen och körs nästa gång API:t startar. Saknas en migrering för en ändring i modellen startar inte API:t.
+
+### Inloggningen
+
+Varje användare loggar in med e-post och lösenord, och API:t svarar med en signerad access token som gäller i 15
+minuter ([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41)).
+
+```bash
+curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/json" \
+  -d '{ "email": "malin.lind@servicelogg.test", "password": "<lösenordet>" }'
+```
+
+```json
+{ "accessToken": "eyJhbGciOiJIUzI1NiIs…", "expiresAt": "2026-12-10T08:15:00+00:00" }
+```
+
+- **Testkontona** är de påhittade användarna i [den tekniska planen](docs/06-teknisk-plan.md#databasen), minst en
+  per roll och enhet. Alla har samma påhittade lösenord, `SeedAccounts.Password` i
+  [`SeedAccounts.cs`](backend/src/Servicelogg.Api/Data/Seed/SeedAccounts.cs). Det är ingen hemlighet, eftersom all
+  data är påhittad och lösenordet redovisas med testkontona
+  ([#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20)). Databasen har bara lösenordets hash.
+- **Tokenen** innehåller `sub` (användarens id), `role` och enheten som `unit_type` (`Ship` eller `Terminal`) och
+  `unit_id`, och dessutom `iss`, `aud`, `exp`, `nbf` och `iat`. Ruttansvarig har ingen enhet. Tokenen har inget namn
+  och ingen e-post, eftersom den bara är signerad och inte krypterad och kan läsas av den som har den.
+- **Fel e-post och fel lösenord** ger samma 401 med samma meddelande. Efter fem misslyckade försök är kontot låst i
+  fem minuter, och då ger även rätt lösenord samma 401. Inloggningarna för en e-post prövas en i taget, så en
+  inloggning som kommer medan en annan för samma e-post pågår får också 401 och kan försöka igen.
+- **Signeringsnyckeln** (`Jwt:Key`) ligger i user-secrets lokalt (steg 4 under [Databasen](#databasen)) och i
+  miljövariabeln `Jwt__Key` i driften. Utan en nyckel på minst 32 byte stoppar API:t innan det rör databasen. Byts
+  nyckeln slutar alla tokens som är signerade med den gamla att gälla. `Jwt:Issuer` och `Jwt:Audience` är inga
+  hemligheter och ligger i `appsettings.json`. Testerna slumpar en egen nyckel för varje körning, så de behöver inga
+  user-secrets.
 
 ### Starta frontenden lokalt
 

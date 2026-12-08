@@ -4,9 +4,12 @@ namespace Servicelogg.Api.Data.Seed;
 
 public record SeedAccount(string Email, string DisplayName, string Role, Ship? Ship = null, Terminal? Terminal = null);
 
-// Made-up people. The passwords are set in #41 with UserManager.
+// Made-up people. They all get the same password, which the README shows (#20).
 public static class SeedAccounts
 {
+    // Made up and published, so not a secret. Only its hash is stored in the database.
+    public const string Password = "Servicelogg-Demo-2026";
+
     public const string MalinLind = "malin.lind@servicelogg.test";
     public const string SaraEk = "sara.ek@servicelogg.test";
     public const string HenrikBerg = "henrik.berg@servicelogg.test";

@@ -1,4 +1,7 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Servicelogg.Api.Data.Seed;
+using Servicelogg.Api.Domain;
 
 namespace Servicelogg.IntegrationTests.Data.Seed;
 
@@ -65,6 +68,27 @@ public class DatabaseSeederTests(PostgresFixture postgres)
         Assert.Equal(before.UserIds, after.UserIds);
         Assert.Equal(before.RoleIds, after.RoleIds);
         Assert.Equal(before.UserRoles, after.UserRoles);
+    }
+
+    [Fact]
+    public async Task Every_account_gets_the_password_stored_only_as_a_salted_hash()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+
+        var hashes = await api.QueryDatabaseAsync(db =>
+            db.Users.Select(u => u.PasswordHash).ToListAsync(TestContext.Current.CancellationToken));
+
+        var hasher = new PasswordHasher<AppUser>();
+        var anyUser = new AppUser { DisplayName = "" };
+        Assert.Equal(10, hashes.Count);
+        Assert.Distinct(hashes);
+        Assert.All(hashes, hash =>
+        {
+            Assert.NotNull(hash);
+            Assert.DoesNotContain(SeedAccounts.Password, hash);
+            Assert.Equal(
+                PasswordVerificationResult.Success, hasher.VerifyHashedPassword(anyUser, hash, SeedAccounts.Password));
+        });
     }
 
     [Fact]
