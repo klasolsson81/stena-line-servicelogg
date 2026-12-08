@@ -64,6 +64,7 @@ public class DatabaseSeederTests(PostgresFixture postgres)
         Assert.Subset(after.DepartureIds.ToHashSet(), before.DepartureIds.ToHashSet());
         Assert.Equal(before.UserIds, after.UserIds);
         Assert.Equal(before.RoleIds, after.RoleIds);
+        Assert.Equal(before.UserRoles, after.UserRoles);
     }
 
     [Fact]
@@ -110,6 +111,10 @@ public class DatabaseSeederTests(PostgresFixture postgres)
         await db.Departures.Select(d => d.Id).ToListAsync(),
         await db.Users.OrderBy(u => u.Id).Select(u => u.Id).ToListAsync(),
         await db.Roles.OrderBy(r => r.Id).Select(r => r.Id).ToListAsync(),
+        await db.UserRoles
+            .OrderBy(ur => ur.UserId).ThenBy(ur => ur.RoleId)
+            .Select(ur => ur.UserId + " " + ur.RoleId)
+            .ToListAsync(),
         [
             .. await db.Problems.OrderBy(p => p.CreatedAt).Select(p => p.CreatedAt).ToListAsync(),
             .. await db.HandoverNotes.OrderBy(n => n.CreatedAt).Select(n => n.CreatedAt).ToListAsync(),
@@ -129,6 +134,11 @@ public class DatabaseSeederTests(PostgresFixture postgres)
         int PassengerMessages);
 
     // The demo data is problems, handover notes and passenger messages, here as their times sorted per table.
+    // A user role is written as the user's id and the role's id.
     private sealed record Snapshot(
-        List<int> DepartureIds, List<string> UserIds, List<string> RoleIds, List<DateTimeOffset> DemoDataTimes);
+        List<int> DepartureIds,
+        List<string> UserIds,
+        List<string> RoleIds,
+        List<string> UserRoles,
+        List<DateTimeOffset> DemoDataTimes);
 }
