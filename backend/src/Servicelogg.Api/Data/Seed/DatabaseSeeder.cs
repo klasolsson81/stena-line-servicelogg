@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Servicelogg.Api.Domain;
 
 namespace Servicelogg.Api.Data.Seed;
 
 // Runs on every start. Units, roles, users and departures are added when they are missing, so the departure
-// window follows the clock. Problems, handover notes and passenger messages are seeded once, when a table is empty.
-public class DatabaseSeeder(AppDbContext db, TimeProvider timeProvider)
+// window follows the clock. Problems, handover notes and passenger messages are seeded once, when a table is empty,
+// and again from now when Seed:ResetDemoData is on.
+public class DatabaseSeeder(
+    AppDbContext db, TimeProvider timeProvider, IOptions<SeedOptions> options, ILogger<DatabaseSeeder> logger)
 {
     private const string RouteName = "Göteborg–Frederikshavn";
 
@@ -16,6 +19,7 @@ public class DatabaseSeeder(AppDbContext db, TimeProvider timeProvider)
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNow();
+        var resetDemoData = options.Value.ResetDemoData;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         // Two instances that start at the same time would both find a row missing and both insert it.
@@ -25,9 +29,20 @@ public class DatabaseSeeder(AppDbContext db, TimeProvider timeProvider)
         var units = await SeedUnitsAsync(cancellationToken);
         var users = await SeedUsersAsync(units, cancellationToken);
         await SeedDeparturesAsync(units, now, cancellationToken);
+        if (resetDemoData)
+        {
+            await DeleteDemoDataAsync(cancellationToken);
+        }
+
         await SeedDemoDataAsync(units, users, now, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
+
+        if (resetDemoData)
+        {
+            logger.LogWarning(
+                "Seed:ResetDemoData is on: the demo data was deleted and seeded again from {Now:O}.", now);
+        }
     }
 
     private async Task<SeededUnits> SeedUnitsAsync(CancellationToken cancellationToken)
@@ -117,6 +132,14 @@ public class DatabaseSeeder(AppDbContext db, TimeProvider timeProvider)
 
         db.Departures.AddRange(schedule.Where(d => !existingCodes.Contains(d.Code)));
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    // No table refers to these three, so nothing else is deleted with them.
+    private async Task DeleteDemoDataAsync(CancellationToken cancellationToken)
+    {
+        await db.PassengerMessages.ExecuteDeleteAsync(cancellationToken);
+        await db.HandoverNotes.ExecuteDeleteAsync(cancellationToken);
+        await db.Problems.ExecuteDeleteAsync(cancellationToken);
     }
 
     private async Task SeedDemoDataAsync(
