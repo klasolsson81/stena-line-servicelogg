@@ -261,8 +261,8 @@ public class AuthControllerRefreshTests(PostgresFixture postgres)
     }
 
     // The client hangs up while its refresh with a used token is held after the rotation has found the token used.
-    // The server then knows that two have the chain, and the revocation goes on although the call is cancelled.
-    // Otherwise the one who sends a used token could stop the revocation by hanging up.
+    // The server then knows that two have the chain, and the revocation goes on although the call is cancelled. A
+    // client that hangs up before that changes nothing, and gets neither an answer nor a token.
     [Fact]
     public async Task A_reused_refresh_token_revokes_the_chain_also_when_the_client_hangs_up()
     {

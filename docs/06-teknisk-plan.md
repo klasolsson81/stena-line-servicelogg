@@ -326,10 +326,10 @@ version 1 (#43): en utgången access token leder till inloggningssidan.
   prövar den och kedjan återkallas, och en lagrad token ungefär 1,8 ms längre vid logout. Accepterad risk (#44):
   32 slumpade byte går inte att räkna upp, och den som prövar en lagrad token återkallar dess kedja, om den inte
   redan är återkallad.
-- **Avbrutna anrop.** Kopplar klienten ner avbryts läsningen av tokenen och rotationen, och inget ändras.
-  Återkallelsen avbryts inte: när rotationen har sett att tokenen redan är använd återkallas kedjan även om klienten
-  har kopplat ner, så att den som skickar en använd token inte kan stoppa återkallelsen. Logout återkallar kedjan på
-  samma sätt när tokenen väl är läst.
+- **Avbrutna anrop.** Läsningen av tokenen och rotationen, också väntan på kedjans lås, får anropets
+  `CancellationToken`. När rotationen har sett att tokenen redan är använd avbryts återkallelsen inte. Kopplar
+  klienten ner innan dess ändras inget, och den som kopplade ner får varken svar eller token. Logout återkallar
+  kedjan på samma sätt när tokenen väl är läst.
 - **Samtidiga anrop.** Rotationen markerar tokenen med en villkorad `UPDATE` (`UsedAt IS NULL`, `RevokedAt IS NULL`
   och inte utgången) och lägger till efterföljaren i samma transaktion. Ändrades ingen rad var tokenen redan använd
   eller återkallad, och kedjan återkallas. Rotationen och återkallelsen tar dessutom ett advisory lock för kedjan
@@ -337,7 +337,7 @@ version 1 (#43): en utgången access token leder till inloggningssidan.
   under en rotation missa efterföljaren: dess `UPDATE` väntar på raden som rotationen har markerat, men ser bara de
   rader som fanns när den började. Med låset börjar den efter rotationens commit. Låset bestämmer ordningen och
   villkoret utfallet: av två samtidiga refresh med samma token får den första ett nytt par, och den andra hittar
-  tokenen använd och återkallar kedjan.
+  tokenen använd och återkallar kedjan, om dess klient fortfarande är ansluten.
 - **Bearer.** En refresh token är ingen JWT, så den som skickas som Bearer-token ger 401.
 
 ### Ett anrop genom lagren

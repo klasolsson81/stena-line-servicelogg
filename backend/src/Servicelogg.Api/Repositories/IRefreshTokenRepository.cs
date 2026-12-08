@@ -17,7 +17,7 @@ public interface IRefreshTokenRepository
         Guid usedTokenId, RefreshToken successor, DateTimeOffset now, CancellationToken cancellationToken);
 
     // In the chain's lock: revokes every token in the chain that is not revoked yet. Takes no CancellationToken on
-    // purpose: a revocation must not stop because the client hangs up, or the one who sends a used token could hang
-    // up at once and keep the chain.
+    // purpose: once a rotation has found the token used, or a logout has read it, the revocation does not stop because
+    // the client hangs up. A client that hangs up before that changes nothing, and gets neither an answer nor a token.
     Task RevokeFamilyAsync(Guid familyId, DateTimeOffset now);
 }

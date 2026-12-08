@@ -20,7 +20,8 @@ public class RefreshTokenRepository(AppDbContext db) : IRefreshTokenRepository
     }
 
     // The lock decides the order, and the conditions in the UPDATE decide the outcome: of two rotations with the same
-    // token, the second finds UsedAt set, changes no row and gets false.
+    // token, the second finds UsedAt set, changes no row and gets false, if its client has not hung up while it waited
+    // for the lock. The cancellation reaches the wait for the lock and the UPDATE.
     public async Task<bool> TryRotateAsync(
         Guid usedTokenId, RefreshToken successor, DateTimeOffset now, CancellationToken cancellationToken)
     {
