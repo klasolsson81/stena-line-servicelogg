@@ -237,7 +237,10 @@ måste fungera, och säkerhetsgenomgången (#17) prövar dem först.
 - **Skydd:** avgränsningen läses ur token och ligger i databasfrågan (#33, #42). Ett enskilt problem på en annan enhet
   ger 404, samma svar som när posten inte finns (MB-1.1, MB-1.2). Ett fartygs- eller terminal-id i URL:en eller query
   är bara ett filter för Ruttansvarig. För Personal och Skiftledare ignoreras det, liksom ett id i en header, och
-  svaret är 200 med den egna enhetens data (MB-1.3, AK-1.2.3). Problemens id är `Guid` (#9).
+  svaret är 200 med den egna enhetens data (MB-1.3, AK-1.2.3). Problemens id är `Guid` (#9). **Tillagt:**
+  integrationstesterna blir röda om enheten eller läget tas bort ur databasfrågan, eller om en terminals id jämförs
+  med fartygens, och [`scripts/sakerhetstest.ps1`](../scripts/sakerhetstest.ps1) kör samma anrop mot API:t, lokalt
+  eller i driften ([sakerhet.md](sakerhet.md), #42).
 - **Missbruksberättelse:** MB-1 täcker hotet: läsning (MB-1.1), ändring (MB-1.2) och en annan enhet i query eller
   header (MB-1.3). Stängning, överlämningsanteckningar och avgångsmeddelanden på en annan enhet har ingen egen rad i
   MB-1. De prövas per endpoint i testmatrisen i #42.

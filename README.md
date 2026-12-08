@@ -189,7 +189,10 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
   kräver inloggning. Roll och dataavgränsning läses ur token, aldrig ur anropet. Saknad eller ogiltig token ger 401,
   fel roll ger 403 och annans data ger 404, så att svaret inte avslöjar att datan finns. Vad varje roll får göra och
   se står i [behörighetsmatrisen](docs/06-teknisk-plan.md#behörighetsmatris)
-  ([#33](https://github.com/klasolsson81/stena-line-servicelogg/issues/33)).
+  ([#33](https://github.com/klasolsson81/stena-line-servicelogg/issues/33)). Integrationstesterna prövar 401, 403,
+  404 och de lyckade fallen per roll, och [`scripts/sakerhetstest.ps1`](scripts/sakerhetstest.ps1) kör samma anrop
+  med curl mot API:t. Skriptet är skrivet för PowerShell, och förväntad och faktisk statuskod per anrop står i
+  [docs/sakerhet.md](docs/sakerhet.md).
 - **Tokens och inloggningsförsök** ([#44](https://github.com/klasolsson81/stena-line-servicelogg/issues/44),
   [#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Refresh tokens roteras, och en
   återanvänd token återkallar hela kedjan. Inloggningen har ett tak för antal försök.
@@ -253,8 +256,10 @@ stena-line-servicelogg/
 │   ├── 06-teknisk-plan.md
 │   ├── ai-logg.md
 │   ├── hotmodell.md
+│   ├── sakerhet.md              # säkerhetstesterna och deras resultat
 │   └── board/                   # skärmdumpar av GitHub Project
 ├── frontend/                    # React, Vite och TypeScript
+├── scripts/                     # säkerhetstestet med curl, för PowerShell
 ├── CLAUDE.md                    # regler för AI-assistenten i repot
 ├── CONTRIBUTING.md              # arbetsflöde från issue till main
 └── README.md
