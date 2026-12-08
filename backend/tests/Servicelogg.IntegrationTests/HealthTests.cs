@@ -10,7 +10,7 @@ public class HealthTests(PostgresFixture postgres)
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
 
-        var response = await api.CreateClient().GetAsync("/health");
+        var response = await api.CreateClient().GetAsync("/health", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }

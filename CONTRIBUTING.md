@@ -387,7 +387,11 @@ Projekten ligger i `backend/tests/` och ingår i `Servicelogg.slnx`, så `dotnet
 | `tests/Servicelogg.UnitTests` | Enhetstester av regler, utan databas och utan riktig klocka | .NET 10 SDK |
 | `tests/Servicelogg.IntegrationTests` | Integrationstester mot hela API:t i minnet, med `WebApplicationFactory<Program>` | .NET 10 SDK och Docker |
 
-Testerna skrivs med xUnit. Ett test prövar en regel, och namnet säger vad som ska gälla, till exempel
+Testerna skrivs med xUnit v3. Paketet `xunit.v3.mtp-off` gör att `dotnet test` kör dem med VSTest, så att filtret
+`--filter "Krav=AK-x.y.z"` fungerar. Ett anrop i ett test som tar en `CancellationToken` får
+`TestContext.Current.CancellationToken`, som analysatorn xUnit1051 kräver.
+
+Ett test prövar en regel, och namnet säger vad som ska gälla, till exempel
 `Build_lets_every_crossing_take_195_minutes`. Testfilen ligger i samma mappar som koden den testar, till exempel
 `Data/Seed/DepartureScheduleTests.cs` för `Data/Seed/DepartureSchedule.cs`.
 

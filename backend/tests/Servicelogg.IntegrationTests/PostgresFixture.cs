@@ -9,9 +9,9 @@ public sealed class PostgresFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:17").Build();
 
-    public Task InitializeAsync() => container.StartAsync();
+    public async ValueTask InitializeAsync() => await container.StartAsync();
 
-    public Task DisposeAsync() => container.DisposeAsync().AsTask();
+    public ValueTask DisposeAsync() => container.DisposeAsync();
 
     public async Task<string> CreateDatabaseAsync()
     {

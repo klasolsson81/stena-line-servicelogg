@@ -28,6 +28,6 @@ public class CorsTests(PostgresFixture postgres)
         using var request = new HttpRequestMessage(HttpMethod.Get, "/health");
         request.Headers.Add(HeaderNames.Origin, origin);
 
-        return await api.CreateClient().SendAsync(request);
+        return await api.CreateClient().SendAsync(request, TestContext.Current.CancellationToken);
     }
 }

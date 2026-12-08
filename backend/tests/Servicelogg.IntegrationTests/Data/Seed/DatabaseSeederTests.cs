@@ -29,7 +29,9 @@ public class DatabaseSeederTests(PostgresFixture postgres)
         var database = await postgres.CreateDatabaseAsync();
         await using var first = new ApiFactory(database);
         await using var second = new ApiFactory(database);
-        await Task.WhenAll(Task.Run(first.StartServer), Task.Run(second.StartServer));
+        await Task.WhenAll(
+            Task.Run(first.StartServer, TestContext.Current.CancellationToken),
+            Task.Run(second.StartServer, TestContext.Current.CancellationToken));
 
         Assert.Equal(expected, await CountRowsAsync(first));
     }
