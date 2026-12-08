@@ -342,9 +342,15 @@ dotnet test --filter "Krav=AK-x.y.z"          # testerna för ett acceptanskrite
 dotnet test --filter "Abuse=MB-n.k"           # testerna för en missbruksberättelse, till exempel MB-1.1
 ```
 
-Ett filter som inte träffar något test skriver `No test matches the given testcase filter` och avslutas ändå med 0,
-som om allt var grönt. Kontrollera därför antalet i sammanfattningen (`Total:`), så att ett felstavat id inte ser ut
-som ett godkänt krav.
+Filtret körs i båda testprojekten, och ett projekt utan träff skriver `No test matches the given testcase filter`,
+också när det andra projektet har träffar. Ett filter som inte träffar något test alls avslutas ändå med 0, som om
+allt var grönt. Kontrollera därför antalet, så att ett felstavat id inte ser ut som ett godkänt krav:
+
+- **I en terminal** står `Test summary: total: n; failed: 0; …` sist. Utan träff är n 0.
+- **När utdata går till en fil, och i CI,** skriver varje projekt med träffar en rad
+  `Passed!  - Failed: 0, Passed: n, … Total: n`. Utan träff finns ingen sådan rad.
+
+n ska stämma med antalet tester som är märkta med kravet.
 
 Frontendens tester körs med `npm test` i `frontend/`. Reglerna för testerna, och hur ett test skrivs, står i
 [CONTRIBUTING](CONTRIBUTING.md#tester).
