@@ -45,7 +45,8 @@ flowchart LR
    `gh issue develop`, blir den ändå kopplad till issuet under Development och stänger det vid merge, så kopplingen
    tas bort i PR:ens sidofält (Development) före merge.
 5. **Merge commit**, inte squash, så att varje commit finns kvar i historiken. Det är där det syns att ett test var
-   rött innan det blev grönt. Issuet stängs och kortet flyttas automatiskt till Done.
+   rött innan det blev grönt, eller, för beteende som redan fanns, i PR:ens Hur testat (se [Tester](#tester)).
+   Issuet stängs och kortet flyttas automatiskt till Done.
 
 ### Status i GitHub Project
 
@@ -164,7 +165,8 @@ Dessutom för kod, från byggfasen:
 
 - Varje acceptanskriterium och missbruksberättelse som issuet gäller har ett test, märkt med
   `[Trait("Krav", "AK-x.y.z")]` eller `[Trait("Abuse", "MB-n.k")]`, enligt reglerna under [Tester](#tester).
-- Testet var rött innan det blev grönt, och det syns i commit-historiken.
+- Testet var rött innan det blev grönt, och det syns i commit-historiken, eller, för beteende som redan fanns, i
+  PR:ens Hur testat (se [Tester](#tester)).
 - Testerna är gröna lokalt (`dotnet test`, `npm test`) och i CI.
 - `dotnet format --verify-no-changes` och Prettier hittar inget att ändra.
 

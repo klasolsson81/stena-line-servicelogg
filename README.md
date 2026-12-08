@@ -182,7 +182,8 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
 - **Tester som spåras till krav** ([#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40)).
   Acceptanskriterier och missbruksberättelser blir tester, märkta `[Trait("Krav", "AK-…")]` och
   `[Trait("Abuse", "MB-…")]`, så att `dotnet test --filter "Krav=AK-1.2.1"` kör testerna för ett enskilt krav. Ett
-  test ska ha varit rött innan det blev grönt, och det syns i commit-historiken.
+  test ska ha varit rött innan det blev grönt, och det syns i commit-historiken, eller, för beteende som redan fanns,
+  i PR:ens Hur testat (se [Tester](CONTRIBUTING.md#tester)).
 - **Behörighet** ([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41),
   [#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)). Allt som inte uttryckligen är öppet
   kräver inloggning. Roll och dataavgränsning läses ur token, aldrig ur anropet. Saknad eller ogiltig token ger 401,
