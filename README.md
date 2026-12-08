@@ -273,9 +273,20 @@ porten bara på `127.0.0.1`. Från en tom klon:
 
 Vid första starten loggar EF Core ett fel när det letar efter tabellen `__EFMigrationsHistory`, innan migreringen har
 skapat den. Det är väntat. Seeden lägger till avgångar för nu − 400 till nu + 90 dygn vid varje start. Problem,
-anteckningar och avgångsmeddelanden seedas en gång, relativt tiden vid första starten. Vill du börja om med färsk
-data tar du bort databasens volym med `docker compose down -v` och gör om steg 2 och 4. Vad seeden innehåller står i
-[den tekniska planen](docs/06-teknisk-plan.md#databasen).
+anteckningar och avgångsmeddelanden seedas en gång, relativt tiden vid första starten, och åldras sedan. Vad seeden
+innehåller står i [den tekniska planen](docs/06-teknisk-plan.md#databasen).
+
+**Färsk demodata.** Inställningen `Seed:ResetDemoData` är av som standard. När den är på tar API:t vid start bort alla
+problem, överlämningsanteckningar och avgångsmeddelanden och seedar dem igen, räknat från nu. Avgångar, enheter,
+användare och roller rörs inte, och API:t loggar en varning med tiden. Lokalt slås den på för en enda start:
+
+```bash
+dotnet run --project src/Servicelogg.Api -- --Seed:ResetDemoData=true
+```
+
+I Render slås den på med miljövariabeln `Seed__ResetDemoData=true` före inspelningen av demon och stängs av efteråt,
+eftersom varje start med flaggan på också tar bort de problem, anteckningar och meddelanden som användarna har skapat.
+Vill du börja om helt tar du bort databasens volym med `docker compose down -v` och gör om steg 2 och 4.
 
 **Efter en schemaändring**, alltså en ny eller ändrad entitet eller konfiguration, skapas en migrering i `backend/`:
 
