@@ -188,9 +188,16 @@ Reglerna gäller allt i [`frontend/`](frontend/). Hur frontenden startas står i
   (`ApiError.fieldErrors`) visas vid sitt fält.
 - **Text från API:t visas som text i React.** `dangerouslySetInnerHTML` används inte, så att en sparad `<script>`
   aldrig körs (MB-5.1, MB-5.2). ESLint stoppar det.
-- **Utseende.** Färger, typsnitt, hörnradie och rutnät kommer från tokens i `src/index.css`, inte från Tailwinds
-  standardpalett. Ikonerna kommer från lucide-react, aldrig emojis. Radix-primitiver läggs till först när en story
-  behöver en dialog, en meny eller ett val, och inget UI-kit används.
+- **Utseende enligt riktning A Logg** ([#96](https://github.com/klasolsson81/stena-line-servicelogg/issues/96)).
+  Färger, typsnittet IBM Plex Sans, textstorlekar, rutnätet på 4 och 8 px och hörnradien kommer från tokens i
+  `src/index.css`. Tailwinds standardvärden är borttagna, så bara tokens går att använda. Linjer används i stället för
+  skuggor, och accentfärgen bara till primärknappen, länkar och valt läge.
+- **Svårighetsgraden** visas alltid med komponenten `Severity`: färg, ikon och texten Hög, Medel eller Låg, aldrig
+  bara färg.
+- **En primärknapp per vy.** I formulärvyerna V-3, V-5 och V-6 ligger den i `BottomActions`, fast längst ner vid
+  tummen i mobilen. I V-2 står Logga problem i flödet.
+- **Ikonerna** kommer från lucide-react, aldrig emojis. Radix-primitiver läggs till först när en story behöver en
+  dialog, en meny eller ett val, och inget UI-kit används.
 - **Tillgänglighet enligt WCAG 2.2 AA.** Tryckytor på minst 44 px, synligt fokus, en etikett på varje fält och
   `role="alert"` eller `aria-live` för fel och bekräftelser. Rörelser tar 150–200 ms och respekterar
   `prefers-reduced-motion`.
