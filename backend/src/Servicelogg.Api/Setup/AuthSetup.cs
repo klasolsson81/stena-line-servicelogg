@@ -83,13 +83,13 @@ public static class AuthSetup
     }
 
     // The built-in check reads the system clock. This one has the same rules but reads TimeProvider, the clock that
-    // issued the token, so that the tests can let a token expire: exp may have passed by at most ClockSkew, and nbf
-    // may be at most ClockSkew ahead.
+    // issued the token, so that the tests can let a token expire: exp may have passed by at most ClockSkew, nbf may be
+    // at most ClockSkew ahead, and nbf may not be after exp.
     private static LifetimeValidator LifetimeOn(TimeProvider timeProvider) =>
         (notBefore, expires, _, parameters) =>
         {
             var now = timeProvider.GetUtcNow().UtcDateTime;
             return expires >= now - parameters.ClockSkew
-                && (notBefore is null || notBefore <= now + parameters.ClockSkew);
+                && (notBefore is null || (notBefore <= expires && notBefore <= now + parameters.ClockSkew));
         };
 }
