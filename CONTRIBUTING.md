@@ -329,10 +329,23 @@ Reglerna gäller allt i [`frontend/`](frontend/). Hur frontenden startas står i
 - **Varje klickbart mål är minst 48 px högt** (`min-h-tap`), även länkar i toppraden som Logga ut och länken för att
   hoppa till innehållet. Undantaget är en länk mitt i en mening.
 - **Fokusringen klipps aldrig.** En grupp med `overflow-hidden` klipper ringen på raderna inuti, så en radlänk i en
-  sådan grupp, till exempel en problemrad, får klassen `outline-inset`, som lägger ringen innanför kanten.
-- **Text som står efter varandra har ett riktigt avgränsartecken**, till exempel kategori och anmälare:
-  `{category} <span aria-hidden="true">·</span> {reportedBy}`. Mellanslagen står utanför det dolda elementet,
-  eftersom skärmläsaren annars läser *HyttMalin Lind*.
+  sådan grupp, till exempel en problemrad, får klassen `outline-inset`, som lägger ringen innanför kanten. Har gruppen
+  rundade hörn får första och sista raden också hörnradien minus linjen (`rounded-t-inner` och `rounded-b-inner`) i
+  de yttre hörnen, annars bryts ringen i hörnet:
+
+  ```tsx
+  <ul className="overflow-hidden rounded border border-line bg-surface">
+    <li className="border-line not-first:border-t first:*:rounded-t-inner last:*:rounded-b-inner">
+      <Link to={paths.problem(problem.id)} className="block p-4 outline-inset">…</Link>
+    </li>
+  </ul>
+  ```
+- **Text som står efter varandra skiljs åt i texten, inte bara visuellt**, till exempel kategori och anmälare.
+  Antingen med ett riktigt mellanslag, som i B Fälts V-2 (`<span>{category}</span> <span>{reportedBy}</span>`),
+  eller med ett dolt `·` där mellanslagen står utanför det dolda elementet
+  (`{category} <span aria-hidden="true">·</span> {reportedBy}`). Annars läser skärmläsaren *HyttMalin Lind*. I JSX
+  måste mellanslaget stå på samma rad som delarna eller skrivas `{' '}`, eftersom JSX tar bort mellanslag vid en
+  radbrytning. Prettier lägger bara in `{' '}` när den själv bryter raden.
 - **Tester** skrivs med Vitest och Testing Library mot mockade API-svar och ligger bredvid koden som
   `*.test.ts` eller `*.test.tsx`. Ett test som bevisar ett acceptanskriterium eller en missbruksberättelse börjar
   med id:t, till exempel `it('AK-1.1.4: sparar inte utan kategori', …)`, så att `npm test -- -t "AK-1.1.4"` kör
