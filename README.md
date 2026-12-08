@@ -382,10 +382,10 @@ curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/
 - **Fel e-post och fel lösenord** ger samma 401 med samma meddelande. Efter fem misslyckade försök är kontot låst i
   fem minuter, och då ger även rätt lösenord samma 401. Inloggningarna för en e-post prövas en i taget, så en
   inloggning som kommer medan en annan för samma e-post pågår får också 401 och kan försöka igen.
-- **Refresh token.** `POST /api/auth/refresh` med `{ "refreshToken": "…" }` ger ett nytt par utan access token, och
-  `POST /api/auth/logout` med samma body avslutar inloggningen och svarar 204. Varje refresh token fungerar en gång.
-  Används den igen återkallas hela kedjan från inloggningen, och kedjan gäller högst 7 dagar från inloggningen
-  (`RefreshToken:Lifetime` i `appsettings.json`). Frontenden använder inte refresh token än. Mer i
+- **Refresh token.** `POST /api/auth/refresh` med `{ "refreshToken": "…" }` ger ett nytt par, och anropet behöver
+  ingen access token. `POST /api/auth/logout` med samma body avslutar inloggningen och svarar 204. Varje refresh
+  token fungerar en gång. Används den igen återkallas hela kedjan från inloggningen, och kedjan gäller högst 7 dagar
+  från inloggningen (`RefreshToken:Lifetime` i `appsettings.json`). Frontenden använder inte refresh token än. Mer i
   [den tekniska planen](docs/06-teknisk-plan.md#refresh-token-och-utloggning).
 - **Signeringsnyckeln** (`Jwt:Key`) ligger i user-secrets lokalt (steg 4 under [Databasen](#databasen)) och i
   miljövariabeln `Jwt__Key` i driften. Utan en nyckel på minst 32 byte stoppar API:t innan det rör databasen. Byts

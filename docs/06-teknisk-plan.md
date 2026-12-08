@@ -288,8 +288,8 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
 2. `TokenService` utfärdar en JWT (HS256, 15 minuter) med `sub`, `role`, `unit_type` och `unit_id` från `AppUser`.
    Tokenen innehåller inget namn och ingen e-post. `RefreshTokenService` utfärdar en refresh token (#44), som sparas
    som hash via `RefreshTokenRepository`, se [Refresh token och utloggning](#refresh-token-och-utloggning). Båda
-   utfärdas efter commit, så att låset hålls lika kort som förut: det skyddar räkningen av misslyckade försök, och
-   tokenerna varken läser eller ändrar den.
+   utfärdas efter commit, så att låset bara hålls medan lösenordet prövas och felet räknas. Tokenerna varken läser
+   eller ändrar räkningen.
 3. React-appen skickar access token i `Authorization`-headern. Appen läser `role` och `unit_type` ur tokenen för att
    välja vyer, men det är bara för visningen.
 4. API:t kontrollerar varje anrop i den ordning som behörighetsmatrisen anger: token (401), roll (403), avgränsning i
@@ -321,6 +321,15 @@ version 1 (#43): en utgången access token leder till inloggningssidan.
 - **Utloggningen** (`POST /api/auth/logout`) återkallar hela kedjan som tokenen hör till och svarar 204, även när
   tokenen är okänd eller redan återkallad. Efteråt fungerar tokenen inte i något av fallen, och svaret avslöjar inte
   om den fanns.
+- **Svarstiden** avslöjar däremot att en token finns. Uppmätt lokalt med en pool av anslutningar, i median jämfört
+  med en okänd token, tar en använd eller återkallad token ungefär 3,7 ms längre vid refresh, eftersom rotationen
+  prövar den och kedjan återkallas, och en lagrad token ungefär 1,8 ms längre vid logout. Accepterad risk (#44):
+  32 slumpade byte går inte att räkna upp, och den som prövar en lagrad token återkallar dess kedja, om den inte
+  redan är återkallad.
+- **Avbrutna anrop.** Kopplar klienten ner avbryts läsningen av tokenen och rotationen, och inget ändras.
+  Återkallelsen avbryts inte: när rotationen har sett att tokenen redan är använd återkallas kedjan även om klienten
+  har kopplat ner, så att den som skickar en använd token inte kan stoppa återkallelsen. Logout återkallar kedjan på
+  samma sätt när tokenen väl är läst.
 - **Samtidiga anrop.** Rotationen markerar tokenen med en villkorad `UPDATE` (`UsedAt IS NULL`, `RevokedAt IS NULL`
   och inte utgången) och lägger till efterföljaren i samma transaktion. Ändrades ingen rad var tokenen redan använd
   eller återkallad, och kedjan återkallas. Rotationen och återkallelsen tar dessutom ett advisory lock för kedjan
