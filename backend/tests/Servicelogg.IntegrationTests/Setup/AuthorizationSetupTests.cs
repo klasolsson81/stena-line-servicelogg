@@ -20,17 +20,21 @@ public class AuthorizationSetupTests(PostgresFixture postgres)
     private const string ValidJson =
         """{ "category": "Cabin", "location": "Hytt 412", "severity": "Medium", "description": "Trasig läslampa" }""";
 
-    // The only endpoints that answer without a token. A new endpoint gives 401 until it is added here on purpose.
-    private static readonly string[] OpenEndpoints = ["GET /health", "HEAD /health", "POST /api/auth/login"];
+    // The endpoints that #42 lets answer without a token: login, /health, and refresh and logout from #44. A new
+    // endpoint gives 401 until it is added here on purpose.
+    private static readonly string[] OpenEndpoints =
+        ["GET /health", "HEAD /health", "POST /api/auth/login", "POST /api/auth/refresh", "POST /api/auth/logout"];
 
+    // Of the open endpoints, those that exist answer without a token, and every other endpoint gives 401.
     [Fact]
-    public async Task Every_endpoint_but_login_and_health_gives_401_without_a_token()
+    public async Task Only_login_health_refresh_and_logout_answer_without_a_token()
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
         var client = api.CreateClient();
+        var endpoints = Endpoints(api).ToList();
         var answered = new List<string>();
 
-        foreach (var (method, pattern) in Endpoints(api))
+        foreach (var (method, pattern) in endpoints)
         {
             using var request = new HttpRequestMessage(new HttpMethod(method), Path(pattern));
             if (method is "POST" or "PUT" or "PATCH")
@@ -45,7 +49,8 @@ public class AuthorizationSetupTests(PostgresFixture postgres)
             }
         }
 
-        Assert.Equal(OpenEndpoints.Order(), answered.Order());
+        var existingOpen = OpenEndpoints.Intersect(endpoints.Select(endpoint => $"{endpoint.Method} {endpoint.Pattern}"));
+        Assert.Equal(existingOpen.Order(), answered.Order());
     }
 
     [Theory]
@@ -67,7 +72,7 @@ public class AuthorizationSetupTests(PostgresFixture postgres)
     }
 
     // Malin Lind is staff on M/S Nordvind. With the role changed to route manager, or the unit to M/S Sydvind, the
-    // token would let her read M/S Sydvind's problem or log a problem there, if the API accepted it.
+    // token would read M/S Sydvind's problem or log a problem there, if the API accepted it.
     [Theory]
     [Trait("Abuse", "MB-4.2")]
     [InlineData("POST", "role")]
