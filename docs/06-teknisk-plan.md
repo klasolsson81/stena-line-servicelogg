@@ -196,11 +196,27 @@ fälten ovan.
 | US-3.1 Visa topp fem återkommande problem per fartyg | `Problem.ShipId`, `Category`, `Location` och `CreatedAt` i alla lägen, räknat fram vid anropet (AK-3.1.1–AK-3.1.3, KF-12) |
 | US-3.2 Söka i det historiska arkivet | Stängda problem med ursprungsdata, `ClosingNote` och `ClosedAt`. Inget raderas, så ett år bakåt finns kvar. `ShipId`, `TerminalId` och `Category` används som filter (AK-3.2.1). Inget i modellen återöppnar ett stängt problem (AK-3.2.2) |
 
+### Avvikelser i koden
+
+Koden följer modellen ovan, med de här skillnaderna från #38:
+
+- **Rutten heter `FerryRoute` i koden.** Web SDK:ns implicita `using Microsoft.AspNetCore.Routing` tar med klassen
+  `Route`, så en entitet med samma namn ger tvetydiga typnamn i varje fil som använder båda. Tabellen heter `Routes`,
+  och fälten `Departure.RouteId` och `Departure.Route` har kvar sina namn.
+- **Fler check constraints än `Problem`s.** `CK_HandoverNotes_OneUnit` kräver att en överlämningsanteckning hör till
+  precis ett av fartyg och terminal. `CK_AspNetUsers_AtMostOneUnit` tillåter högst en enhet per användare, eftersom
+  Ruttansvarig inte har någon.
+- **Avgångskoden i seeden** har formatet `AVG-261208-N1`: datum i `Europe/Stockholm`, fartygets bokstav och avgångens
+  nummer under dygnet. Koden blir då unik för varje dygn i tidsschemat. Testerna bygger egna avgångar och kan använda
+  koderna i acceptanskriterierna, till exempel `AVG-101`.
+- **Rollerna** heter `Personal`, `Skiftledare` och `Ruttansvarig` i Identitys rolltabell och i claimet `role`. I koden
+  nås de som `Roles.Staff`, `Roles.ShiftLeader` och `Roles.RouteManager`.
+
 ## Arkitektur
 
 Systemet är en React-app som anropar ett .NET 10 Web API med JSON över HTTPS. API:t har lagren controllers → services
 → repositories → EF Core, och EF Core läser och skriver databasen. Inloggningen sker med ASP.NET Core Identity och en
-kortlivad JWT med roll och enhet (#41). Databasmotorn väljs och motiveras i #38.
+kortlivad JWT med roll och enhet (#41). Databasen är PostgreSQL 17, se [Databasen](#databasen).
 
 Vad som skyddas, var förtroendegränserna går och vilka hot som är störst står i [hotmodellen](hotmodell.md).
 
@@ -221,7 +237,7 @@ flowchart LR
         R["Repositories<br/>frågor filtrerade på enheten"]
         EF["EF Core<br/>IdentityDbContext och migreringar"]
     end
-    DB[("Databas")]
+    DB[("PostgreSQL 17")]
 
     SPA -->|"JSON över HTTPS,<br/>Authorization: Bearer"| MW
     MW --> AUTH
@@ -252,7 +268,7 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
 | Domänlogik | Rena regler utan beroenden: skiftregeln, markeringen, normaliseringen av plats och livscykeln, till exempel `Problem.Close(...)` som kräver notering. Testas med enhetstester | Databas och HTTP |
 | Repositories | Interface med EF Core bakom. Filtrerar i databasfrågan, även på enheten, med LINQ och parametrar. Vid inloggningen fungerar Identitys `UserManager` och ett `RefreshTokenRepository` som repositories | Affärsregler |
 | EF Core och Identity | `IdentityDbContext`, relationer, migreringar och seed (#38). Identity hashar lösenorden | |
-| Databas | Relationsdatabas. Motorn väljs i #38 | |
+| Databas | PostgreSQL 17, samma motor lokalt, i test och i drift (#38) | |
 
 ### Inloggning och roller
 
@@ -295,6 +311,91 @@ Formen på indata, som obligatoriska fält, längder och tillåtna värden, prö
 som beror på data, tid eller vem som anropar, som enhet, skapare, skift och läge, prövas i servicen och domänlogiken.
 Servicen returnerar ett resultat, och controllern gör om det till statuskod: hittades inte blir 404, nekat blir 403
 och lyckat blir 200 med en DTO.
+
+### Databasen
+
+Byggd i #38. Koden ligger i `backend/src/Servicelogg.Api/Data/`.
+
+- **Motorn är PostgreSQL 17.** Render, som valdes för driften (#47), har hanterad PostgreSQL i gratisnivån. Därför kan
+  samma motor köras lokalt (tjänsten `db` i `compose.yaml`), i testerna (Testcontainers, #40), i Docker compose för hela
+  lösningen (#14) och i driften. Migreringarna skrivs för en viss motor, och en annan motor i testerna kan dölja fel som
+  bara syns i den riktiga, till exempel hur text jämförs, hur tidpunkter med tidszon sparas och hur check constraints
+  skrivs. Major-versionen låses till 17 i `compose.yaml` och i Testcontainers-imagen (#40), och databasen hos Render
+  skapas med samma major-version (#47), så att alla miljöer kör samma version.
+- **`AppDbContext`** ärver `IdentityDbContext<AppUser>`, så Identitys tabeller (`AspNetUsers`, `AspNetRoles`,
+  `AspNetUserRoles` med flera) ligger i samma databas och samma migrering som domänens tabeller. Den registreras med
+  `AddDatabase` i `Setup/DatabaseSetup.cs` och får connection string från `ConnectionStrings:Default`.
+  `AddDbContext` registrerar den scoped, alltså en instans per anrop, och ingen singleton tar emot den. I Development
+  kontrollerar värden det när appen byggs (`ValidateScopes` och `ValidateOnBuild`).
+- **Konfigurationen** ligger i en `IEntityTypeConfiguration<T>` per entitet i `Data/Configurations/`: längder,
+  relationer, index och check constraints. Längderna är desamma som i [DTO:erna](#dtoer). Relationerna har
+  `Restrict` vid borttagning, eftersom inget raderas (KF-6). Av domänens relationer tas bara en användares refresh
+  tokens bort med användaren. Identitys egna tabeller (`AspNetUserRoles` med flera) har `Cascade` som standard.
+- **Tid och enums.** `DateTimeOffset` blir `timestamp with time zone`, och Npgsql vägrar spara en tidpunkt som inte är
+  i UTC. Enums sparas som text, till exempel `Cabin`, `High` och `Open`, så att databasen går att läsa utan koden och ett
+  nytt värde i en enum inte ändrar betydelsen av de gamla. Texten sorteras i bokstavsordning (`High`, `Low`,
+  `Medium`), så en fråga som sorterar på svårighetsgrad (KF-8) gör det med ett uttryck i LINQ, inte direkt på
+  kolumnen. Datum utan klockslag blir `DateOnly`, men modellen har inga sådana fält än.
+- **Index.** Unika index på `Departure.Code`, `RefreshToken.TokenHash` och namnen på rutt, fartyg och terminal.
+  `(ShipId, ArrivesAt)` på `Departures` för fartygets pågående avgång, och `FamilyId` på `RefreshTokens` för att
+  återkalla en kedja (#44). EF Core lägger själv index på de främmande nycklarna.
+- **Migreringarna** ligger i `Data/Migrations/`. Den första, `InitialCreate`, innehåller hela modellen, även Identitys
+  tabeller och `RefreshTokens`, så att #41 och #44 inte behöver en egen migrering. Databasen skapas bara från
+  migreringarna, aldrig med `EnsureCreated`.
+- **Migreringen körs när API:t startar.** `MigrateAndSeedDatabaseAsync` körs i `Program.cs` innan API:t tar emot
+  anrop: först `MigrateAsync`, sedan seeden. Render Hobby har inget gratis steg före driftsättningen där migreringen
+  annars kunde köras. `MigrateAsync` låser historiktabellen medan den kör och gör ingenting när databasen redan har
+  alla migreringar. Har modellen ändringar som saknas i en migrering kastar EF Core ett fel, och API:t startar inte.
+- **Underlag till containern och driften (#14 och #47).**
+  - Containerimagen måste ha tzdata, eftersom `TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm")` i seeden
+    annars kastar. `aspnet:10.0` (Ubuntu) har det, men chiseled och alpine har det bara i `-extra`-varianterna.
+  - `ConnectionStrings__Default` skrivs i nyckel-värde-format (`Host=…;Database=…;Username=…;Password=…;SSL Mode=…`),
+    eftersom Npgsql inte läser Renders `postgresql://`-URL.
+- **Seeden** (`Data/Seed/`) körs efter migreringen vid varje start, i en transaktion, och läser tiden från
+  `TimeProvider`. Transaktionen börjar med ett advisory lock (`pg_advisory_xact_lock`), så att två instanser som
+  startar samtidigt mot samma databas, till exempel flera testvärdar i #40, seedar en i taget. Utan låset hittar båda
+  att en rad saknas, båda lägger till den, och den andra kraschar på ett unikt index. Seeden gör så här:
+  - Rutten Göteborg–Frederikshavn, fartygen M/S Nordvind och M/S Sydvind, terminalerna i Göteborg och Frederikshavn,
+    rollerna och användarna läggs till om de saknas. De letas upp på namn och på normaliserad e-post.
+  - Avgångarna är ett tidsschema för varje dygn från nu − 400 till nu + 90 dygn, räknat i `Europe/Stockholm`. Varje
+    fartyg gör fyra överfarter om dagen på 3 timmar och 15 minuter och slutar dygnet i den hamn där det började.
+    Seeden räknar fram koderna i fönstret och lägger bara till de avgångar vars kod saknas, så fönstret följer klockan:
+    nya dygn fylls på vid varje start, och gamla ligger kvar.
+  - Problem, överlämningsanteckningar och avgångsmeddelanden seedas en gång, när tabellen är tom, relativt tiden vid
+    första starten. Datan har en pågående avgång med problem, Hytt 7312 med Hög som har följt med från en tidigare
+    avgång och därför markeras, ett problem med Hög i Terminal Göteborg som varit öppet i 10 timmar, ett tydligt topp
+    fem-mönster de senaste 30 dygnen, en period på 30 dygn före dem för M-2 och ett arkiv med stängda problem mer än
+    ett år bakåt. Terminal Frederikshavn har ingen överlämningsanteckning, så tomtillståndet går att visa.
+  - **`Seed:ResetDemoData`** (bool, av som standard, miljövariabeln `Seed__ResetDemoData` i drift) håller demodatan
+    aktuell. Demodatan seedas relativt första starten och åldras. Den avgång som var pågående vid seeden förblir
+    pågående tills den ankommer, enligt tidtabellen högst 4,5 timmar när seeden körs under dagen och cirka 10,5 timmar
+    när den körs strax efter nattens sista ankomst. Därefter är den pågående avgången en ny avgång utan problem som
+    rapporterats på den och utan avgångsmeddelanden. De öppna problemen på fartyget syns fortfarande, eftersom alla
+    öppna problem på fartyget visas på den pågående avgången. Med flaggan på tar seeden bort `PassengerMessages`,
+    `HandoverNotes` och `Problems` med `ExecuteDeleteAsync`, i samma transaktion och under samma lås, och seedar dem
+    sedan som vanligt från nu. Ingen tabell refererar till de tre, så inget annat tas bort. Avgångar, enheter, användare
+    och roller rörs inte, och avgångarna fylls på som vanligt. Inställningen läses med `IOptions<SeedOptions>`, och
+    API:t loggar en varning med tiden varje gång flaggan används. Den slås på i Render före inspelningen av demon och
+    stängs av efteråt, eftersom varje start med flaggan på också tar bort de problem, anteckningar och meddelanden som
+    användarna har skapat.
+  - Användarna får inget lösenord. Lösenorden sätts i #41 med `UserManager`, och `LockoutEnabled` är satt så att
+    spärren efter fem misslyckade försök gäller dem.
+
+Seeden har en användare per roll och enhet, så att det finns data som en roll inte ska se
+([behörighetsmatrisen](#behörighetsmatris)). Alla namn och e-postadresser är påhittade.
+
+| Användare | E-post | Roll | Enhet |
+|---|---|---|---|
+| Malin Lind | `malin.lind@servicelogg.test` | Personal | M/S Nordvind |
+| Sara Ek | `sara.ek@servicelogg.test` | Personal | M/S Nordvind |
+| Henrik Berg | `henrik.berg@servicelogg.test` | Skiftledare | M/S Nordvind |
+| Anders Vik | `anders.vik@servicelogg.test` | Personal | M/S Sydvind |
+| Lena Strand | `lena.strand@servicelogg.test` | Skiftledare | M/S Sydvind |
+| Patrik Holm | `patrik.holm@servicelogg.test` | Personal | Terminal Göteborg |
+| Karin Sjö | `karin.sjo@servicelogg.test` | Skiftledare | Terminal Göteborg |
+| Mette Lund | `mette.lund@servicelogg.test` | Personal | Terminal Frederikshavn |
+| Rasmus Dahl | `rasmus.dahl@servicelogg.test` | Skiftledare | Terminal Frederikshavn |
+| Eva Nyman | `eva.nyman@servicelogg.test` | Ruttansvarig | Hela rutten |
 
 ## API-endpoints
 
