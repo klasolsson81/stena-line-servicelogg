@@ -35,6 +35,28 @@ function ProblemList({ timeoutMs }: { timeoutMs?: number }) {
   );
 }
 
+interface HandoverNote {
+  text: string;
+}
+
+function LatestHandoverNote() {
+  const query = useQuery({
+    queryKey: ['handover-notes', 'latest'],
+    queryFn: ({ signal }) =>
+      apiFetch<HandoverNote | null>('/api/handover-notes/latest', { signal }),
+  });
+
+  return (
+    <QueryState
+      query={query}
+      skeleton={<p>Anteckningen laddas</p>}
+      empty={<p>Ingen överlämningsanteckning än.</p>}
+    >
+      {(note) => <p>{note.text}</p>}
+    </QueryState>
+  );
+}
+
 function renderList(props: { timeoutMs?: number } = {}) {
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -133,12 +155,43 @@ describe('QueryState', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  it('låter fokus stanna på knappen medan Försök igen hämtar', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse(503, { title: 'Service Unavailable', status: 503 }))
+        .mockImplementationOnce(() => new Promise<Response>(() => {})),
+    );
+    renderList();
+    const retry = await screen.findByRole('button', { name: 'Försök igen' });
+
+    await userEvent.click(retry);
+
+    const retrying = await screen.findByRole('button', { name: 'Försöker igen' });
+    expect(retrying).toHaveFocus();
+    expect(retrying).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('visar ett tomt resultat som tomt och inte som ett fel', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, [])));
 
     renderList();
 
     expect(await screen.findByText('Inga öppna problem på enheten.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('visar tomt läge och inget fel när API:t svarar 204', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <LatestHandoverNote />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Ingen överlämningsanteckning än.')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

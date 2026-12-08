@@ -46,10 +46,10 @@ describe('apiFetch', () => {
     expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
   });
 
-  it('returnerar inget vid 204', async () => {
+  it('returnerar null vid 204', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
 
-    await expect(apiFetch('/api/handover-notes/latest')).resolves.toBeUndefined();
+    await expect(apiFetch('/api/handover-notes/latest')).resolves.toBeNull();
   });
 
   it('ger valideringsfelen per fält när API:t svarar 400 med ProblemDetails', async () => {
