@@ -367,13 +367,17 @@ Byggd i #38. Koden ligger i `backend/src/Servicelogg.Api/Data/`.
     fem-mönster de senaste 30 dygnen, en period på 30 dygn före dem för M-2 och ett arkiv med stängda problem mer än
     ett år bakåt. Terminal Frederikshavn har ingen överlämningsanteckning, så tomtillståndet går att visa.
   - **`Seed:ResetDemoData`** (bool, av som standard, miljövariabeln `Seed__ResetDemoData` i drift) håller demodatan
-    aktuell. Demodatan seedas relativt första starten och åldras, och efter cirka 18 timmar har den pågående avgången
-    inga problem. Med flaggan på tar seeden bort `PassengerMessages`, `HandoverNotes` och `Problems` med
-    `ExecuteDeleteAsync`, i samma transaktion och under samma lås, och seedar dem sedan som vanligt från nu. Ingen
-    tabell refererar till de tre, så inget annat tas bort. Avgångar, enheter, användare och roller rörs inte, och
-    avgångarna fylls på som vanligt. Inställningen läses med `IOptions<SeedOptions>`, och API:t loggar en varning med
-    tiden varje gång flaggan används. Den slås på i Render före inspelningen av demon och stängs av efteråt, eftersom
-    varje start med flaggan på också tar bort de problem, anteckningar och meddelanden som användarna har skapat.
+    aktuell. Demodatan seedas relativt första starten och åldras. Den avgång som var pågående vid seeden förblir
+    pågående tills den ankommer, enligt tidtabellen högst 4,5 timmar när seeden körs under dagen och cirka 10,5 timmar
+    när den körs strax efter nattens sista ankomst. Därefter är den pågående avgången en ny avgång utan problem som
+    rapporterats på den och utan avgångsmeddelanden. De öppna problemen på fartyget syns fortfarande, eftersom alla
+    öppna problem på fartyget visas på den pågående avgången. Med flaggan på tar seeden bort `PassengerMessages`,
+    `HandoverNotes` och `Problems` med `ExecuteDeleteAsync`, i samma transaktion och under samma lås, och seedar dem
+    sedan som vanligt från nu. Ingen tabell refererar till de tre, så inget annat tas bort. Avgångar, enheter, användare
+    och roller rörs inte, och avgångarna fylls på som vanligt. Inställningen läses med `IOptions<SeedOptions>`, och
+    API:t loggar en varning med tiden varje gång flaggan används. Den slås på i Render före inspelningen av demon och
+    stängs av efteråt, eftersom varje start med flaggan på också tar bort de problem, anteckningar och meddelanden som
+    användarna har skapat.
   - Användarna får inget lösenord. Lösenorden sätts i #41 med `UserManager`, och `LockoutEnabled` är satt så att
     spärren efter fem misslyckade försök gäller dem.
 
