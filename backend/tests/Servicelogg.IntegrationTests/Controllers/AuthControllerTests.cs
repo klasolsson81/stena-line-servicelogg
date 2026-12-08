@@ -123,7 +123,7 @@ public class AuthControllerTests(PostgresFixture postgres)
         var hasher = new CountingPasswordHasher();
         await using var api = WithHasher(hasher, await postgres.CreateDatabaseAsync());
         var client = api.CreateClient();
-        await FailFiveTimesAsync(client, SeedAccounts.MalinLind);
+        await FailAsync(client, SeedAccounts.MalinLind, times: 5);
 
         await AssertOne401WithOneCheckAsync(client, hasher, SeedAccounts.MalinLind, SeedAccounts.Password);
         await AssertOne401WithOneCheckAsync(client, hasher, SeedAccounts.MalinLind, WrongPassword);
@@ -136,11 +136,28 @@ public class AuthControllerTests(PostgresFixture postgres)
         var client = api.CreateClient();
         var wrongEmail = await ProblemWithoutTraceIdAsync(await LoginAsync(client, UnknownEmail, WrongPassword));
 
-        await FailFiveTimesAsync(client, SeedAccounts.MalinLind);
+        await FailAsync(client, SeedAccounts.MalinLind, times: 5);
         var response = await LoginAsync(client, SeedAccounts.MalinLind, SeedAccounts.Password);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal(wrongEmail, await ProblemWithoutTraceIdAsync(response));
+    }
+
+    // The fifth failure in a row locks the account, not an earlier one, and a login with the right password starts the
+    // count over.
+    [Fact]
+    public async Task Four_failed_attempts_do_not_lock_and_a_login_starts_the_count_over()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var client = api.CreateClient();
+
+        await FailAsync(client, SeedAccounts.MalinLind, times: 4);
+        var afterFour = await LoginAsync(client, SeedAccounts.MalinLind, SeedAccounts.Password);
+        await FailAsync(client, SeedAccounts.MalinLind, times: 4);
+        var afterFourMore = await LoginAsync(client, SeedAccounts.MalinLind, SeedAccounts.Password);
+
+        Assert.Equal(HttpStatusCode.OK, afterFour.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, afterFourMore.StatusCode);
     }
 
     // Identity reads the real clock for the lockout unless the app gives it TimeProvider.
@@ -149,7 +166,7 @@ public class AuthControllerTests(PostgresFixture postgres)
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
         var client = api.CreateClient();
-        await FailFiveTimesAsync(client, SeedAccounts.MalinLind);
+        await FailAsync(client, SeedAccounts.MalinLind, times: 5);
 
         api.Time.Advance(new TimeSpan(0, 4, 59));
         var stillLocked = await LoginAsync(client, SeedAccounts.MalinLind, SeedAccounts.Password);
@@ -219,9 +236,9 @@ public class AuthControllerTests(PostgresFixture postgres)
         return (response.Content.Headers.ContentType?.ToString(), problem.ToJsonString());
     }
 
-    private static async Task FailFiveTimesAsync(HttpClient client, string email)
+    private static async Task FailAsync(HttpClient client, string email, int times)
     {
-        for (var attempt = 1; attempt <= 5; attempt++)
+        for (var attempt = 1; attempt <= times; attempt++)
         {
             Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(client, email, WrongPassword)).StatusCode);
         }
