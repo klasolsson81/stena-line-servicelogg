@@ -66,11 +66,31 @@ eget workflow eller en fil de delar (`ci.yml`, `.editorconfig` och `.gitattribut
 kontrolleras båda, så att den senaste körningen på `main` täcker hela trädet. Jobbet `ci-status` samlar resultatet,
 och rulesetet kräver att `ci-status` är grön före merge.
 
+Rulesetet kräver också resultat från CodeQL
+([#46](https://github.com/klasolsson81/stena-line-servicelogg/issues/46)). Ett fynd med hög eller kritisk
+allvarlighetsgrad på rader som PR:en ändrar stoppar merge, och medan analysen körs väntar merge. Dependabots PR:er är
+undantagna från regeln, och PR:er från forkar analyseras inte.
+
 Rulesetet kräver inget godkännande. Repot har en enda utvecklare och GitHub låter ingen godkänna sin egen PR, så
 kravet skulle stoppa varje merge. I stället granskas varje PR före merge mot
 [PR-mallen](.github/pull_request_template.md): Vad, Varför och Hur testat är ifyllda, varje punkt i checklistan är
 avbockad eller förklarad, och `ci-status` är grön. En PR som ändrar `.github/` säger dessutom varför behörigheter,
 triggers eller secrets ändras.
+
+### Dependabots PR:er
+
+Dependabot öppnar PR:er med versions- och säkerhetsuppdateringar enligt
+[`.github/dependabot.yml`](.github/dependabot.yml). De går inte från issue till main som ovan:
+
+- De har inget issue och inget kort i GitHub Project, och branchnamnet börjar med `dependabot/`. Texten är på
+  engelska med prefixet `chore:`, till exempel `chore: bump the npm-minor-patch group in /frontend with 2 updates`,
+  och etiketten (`backend`, `frontend` eller `infra`) kommer från `dependabot.yml`.
+- De granskas mot grön `ci-status` och paketets ändringslogg, som Dependabot länkar i PR:en, och mergas med merge
+  commit som andra PR:er.
+- Ligger en PR efter `main` kommenteras `@dependabot rebase`. Använd inte *Update branch* och slå inte ihop `main` i
+  branchen, eftersom Dependabot då slutar uppdatera PR:en.
+- Har någon annan än Dependabot pushat till branchen skapas PR:en om med `@dependabot recreate`, som skriver över
+  ändringarna. En majoruppdatering som inte ska göras stängs med `@dependabot ignore this major version`.
 
 ### Prefix
 
