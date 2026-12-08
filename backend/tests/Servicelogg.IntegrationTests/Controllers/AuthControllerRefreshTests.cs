@@ -254,7 +254,7 @@ public class AuthControllerRefreshTests(PostgresFixture postgres)
         var token = (await LoginAsync(client)).RefreshToken;
         read.Arm();
 
-        await RefreshAndHangUpAsync(client, token, read, aborted);
+        await PostAndHangUpAsync(client, "/api/auth/refresh", token, read, aborted);
 
         Assert.Null(Assert.Single(await ChainAsync(api)).UsedAt);
         Assert.Equal(HttpStatusCode.OK, (await RefreshAsync(client, token)).StatusCode);
@@ -274,12 +274,32 @@ public class AuthControllerRefreshTests(PostgresFixture postgres)
         var latest = (await ReadTokensAsync(await RefreshAsync(client, first))).RefreshToken;
         rotation.Arm();
 
-        await RefreshAndHangUpAsync(client, first, rotation, aborted);
+        await PostAndHangUpAsync(client, "/api/auth/refresh", first, rotation, aborted);
 
         var chain = await ChainAsync(api);
         Assert.Equal(2, chain.Count);
         Assert.All(chain, stored => Assert.NotNull(stored.RevokedAt));
         Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(client, latest)).StatusCode);
+    }
+
+    // The client hangs up while its logout is held after the token has been read. The revocation does not get the
+    // cancellation, so the chain is revoked although the client never gets its 204.
+    [Fact]
+    public async Task A_logout_revokes_the_chain_also_when_the_client_hangs_up()
+    {
+        var read = new HeldCommand(ReadsATokenByItsHash);
+        var aborted = new AbortedRequestSignal();
+        await using var api = WithInterceptor(read.Interceptor, await postgres.CreateDatabaseAsync(), aborted);
+        var client = api.CreateClient();
+        var first = (await LoginAsync(client)).RefreshToken;
+        var latest = (await ReadTokensAsync(await RefreshAsync(client, first))).RefreshToken;
+        read.Arm();
+
+        await PostAndHangUpAsync(client, "/api/auth/logout", latest, read, aborted);
+
+        var chain = await ChainAsync(api);
+        Assert.Equal(2, chain.Count);
+        Assert.All(chain, stored => Assert.NotNull(stored.RevokedAt));
     }
 
     [Theory]
@@ -360,18 +380,18 @@ public class AuthControllerRefreshTests(PostgresFixture postgres)
             },
         };
 
-    // Sends a refresh, cancels it as a client that hangs up while the server is held, lets the server go on and
-    // waits until it has finished the request.
-    private static async Task RefreshAndHangUpAsync(
-        HttpClient client, string refreshToken, HeldCommand held, AbortedRequestSignal aborted)
+    // Sends a refresh or logout, cancels it as a client that hangs up while the server is held, lets the server go on
+    // and waits until it has finished the request.
+    private static async Task PostAndHangUpAsync(
+        HttpClient client, string path, string refreshToken, HeldCommand held, AbortedRequestSignal aborted)
     {
         using var hangUp = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        var refresh = client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken }, hangUp.Token);
+        var call = client.PostAsJsonAsync(path, new { refreshToken }, hangUp.Token);
         await held.IsHeld.WaitAsync(HoldAtMost, TestContext.Current.CancellationToken);
         await hangUp.CancelAsync();
         held.Release();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => refresh);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
         await aborted.Finished.WaitAsync(HoldAtMost, TestContext.Current.CancellationToken);
     }
 
