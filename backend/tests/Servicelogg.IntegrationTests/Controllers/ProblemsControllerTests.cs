@@ -252,6 +252,7 @@ public class ProblemsControllerTests(PostgresFixture postgres)
         var response = await PostAsync(client, """{ "category": "Cabin", "location": """);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         // A stack frame looks like "at Servicelogg.Api.Controllers.ProblemsController.Create(". The message from the
         // JSON reader says "at the end of the JSON payload", so " at " alone is not enough.
@@ -274,12 +275,13 @@ public class ProblemsControllerTests(PostgresFixture postgres)
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
-    // Kestrel's limit on the body applies only in a real server, so this test runs the API in Kestrel.
+    // Kestrel's limit on the body applies only in a real server, so this test runs the API in Kestrel, on a free port
+    // so that two test runs at the same time do not collide.
     [Fact]
     public async Task A_body_over_1_MB_gives_413_as_problem_details_and_nothing_is_saved()
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
-        api.UseKestrel();
+        api.UseKestrel(0);
         var client = await api.LoggedInAs(SeedAccounts.MalinLind);
         var before = await api.CountProblemsAsync();
 
@@ -576,6 +578,7 @@ public class ProblemsControllerTests(PostgresFixture postgres)
     private static async Task AssertBadRequestForAsync(HttpResponseMessage response, params string[] fields)
     {
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var errors = (await ReadBodyAsync(response))["errors"]!.AsObject()
             .Select(error => error.Key.Replace("$.", "", StringComparison.Ordinal));
         foreach (var field in fields)
