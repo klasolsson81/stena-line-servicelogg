@@ -414,7 +414,7 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
   den pågående avgången avgår i morgon. Ett avgångs-id som inte finns ger 404, och ett som inte är ett heltal ger 400
   (UC-6.F1, AK-3.4.3). Frontend visar samma felsida för båda. Den publika routen har inget villkor som
   `{departureId:int}`, eftersom en sökväg som ingen route matchar faller under fallback-policyn och då ger 401 till en
-  besökare utan inloggning. Taket för antal anrop ligger i #57 (MB-3.2), räknas per klient och ger 429 med
+  besökare utan inloggning. Taket för antal anrop ligger i #57 (MB-3.2, MB-3.3), räknas per klient och ger 429 med
   `Retry-After`.
 - **Mätvärdena** (#34) räknas fram ur fälten och endpointerna ovan och kräver inga nya, se [Mätvärden](#mätvärden).
 
