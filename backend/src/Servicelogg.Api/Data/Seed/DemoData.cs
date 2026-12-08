@@ -15,10 +15,10 @@ public class DemoData
     private readonly DateTimeOffset now;
     private readonly Dictionary<string, AppUser> users;
     private readonly ILookup<int, Departure> departuresByShip;
-    private readonly Unit nordvind;
-    private readonly Unit sydvind;
-    private readonly Unit gothenburg;
-    private readonly Unit frederikshavn;
+    private readonly UnitStaffing nordvind;
+    private readonly UnitStaffing sydvind;
+    private readonly UnitStaffing gothenburg;
+    private readonly UnitStaffing frederikshavn;
 
     public DemoData(
         DateTimeOffset now, SeededUnits units, Dictionary<string, AppUser> users, IEnumerable<Departure> departures)
@@ -26,10 +26,10 @@ public class DemoData
         this.now = now;
         this.users = users;
         departuresByShip = departures.OrderBy(d => d.DepartsAt).ToLookup(d => d.ShipId);
-        nordvind = new Unit(units.Nordvind, null, HenrikBerg, [MalinLind, SaraEk]);
-        sydvind = new Unit(units.Sydvind, null, LenaStrand, [AndersVik]);
-        gothenburg = new Unit(null, units.Gothenburg, KarinSjo, [PatrikHolm]);
-        frederikshavn = new Unit(null, units.Frederikshavn, RasmusDahl, [MetteLund]);
+        nordvind = new UnitStaffing(units.Nordvind, null, HenrikBerg, [MalinLind, SaraEk]);
+        sydvind = new UnitStaffing(units.Sydvind, null, LenaStrand, [AndersVik]);
+        gothenburg = new UnitStaffing(null, units.Gothenburg, KarinSjo, [PatrikHolm]);
+        frederikshavn = new UnitStaffing(null, units.Frederikshavn, RasmusDahl, [MetteLund]);
     }
 
     public IEnumerable<Problem> Problems() =>
@@ -171,7 +171,8 @@ public class DemoData
         yield return Closed(nordvind, Cabin, "Hytt 3105", Low, "Fönstret i hytten är immigt", 364, Fixed,
             "Rengjort ventilationen");
 
-        (Unit Unit, ProblemCategory Category, string Location, string Description, string ClosingNote)[] templates =
+        (UnitStaffing Unit, ProblemCategory Category, string Location, string Description, string ClosingNote)[]
+            templates =
         [
             (nordvind, Cabin, "Hytt 7312", "Dörren går inte att låsa", "Bytt batteri i låset"),
             (gothenburg, SignageAndWayfinding, "Incheckningen", "Skylten visar fel avgång", "Uppdaterat skylten"),
@@ -196,7 +197,7 @@ public class DemoData
 
     // Staff report and the shift leader closes. The hour of the day varies with the age, so the problems land on
     // different departures. Most are closed the same shift (M-1), and every fourth a day later.
-    private ProblemSeed Closed(Unit unit, ProblemCategory category, string location, ProblemSeverity severity,
+    private ProblemSeed Closed(UnitStaffing unit, ProblemCategory category, string location, ProblemSeverity severity,
         string description, int daysAgo, ProblemStatus status, string closingNote)
     {
         var createdAt = Ago(days: daysAgo, hours: daysAgo % 23);
@@ -236,7 +237,7 @@ public class DemoData
         return problem;
     }
 
-    private HandoverNote Note(Unit unit, string text, DateTimeOffset createdAt) => new()
+    private HandoverNote Note(UnitStaffing unit, string text, DateTimeOffset createdAt) => new()
     {
         ShipId = unit.Ship?.Id,
         TerminalId = unit.Terminal?.Id,
@@ -245,7 +246,8 @@ public class DemoData
         CreatedAt = createdAt,
     };
 
-    private PassengerMessage Message(Unit unit, string text, DateTimeOffset createdAt, DateTimeOffset? hiddenAt = null)
+    private PassengerMessage Message(
+        UnitStaffing unit, string text, DateTimeOffset createdAt, DateTimeOffset? hiddenAt = null)
     {
         var shiftLeaderId = users[unit.ShiftLeader].Id;
         return new PassengerMessage
@@ -264,10 +266,10 @@ public class DemoData
         departuresByShip[ship.Id].First(d => d.ArrivesAt > time);
 
     // The current shift started when the ship arrived from its previous departure.
-    private DateTimeOffset CurrentShiftStart(Unit unit) =>
+    private DateTimeOffset CurrentShiftStart(UnitStaffing unit) =>
         departuresByShip[unit.Ship!.Id].Last(d => d.ArrivesAt <= now).ArrivesAt;
 
-    private DateTimeOffset DuringCurrentShift(Unit unit, double share)
+    private DateTimeOffset DuringCurrentShift(UnitStaffing unit, double share)
     {
         var start = CurrentShiftStart(unit);
         return start + ((now - start) * share);
@@ -276,12 +278,12 @@ public class DemoData
     private DateTimeOffset Ago(int days = 0, int hours = 0, int minutes = 0) =>
         now - new TimeSpan(days, hours, minutes, 0);
 
-    private sealed record Unit(Ship? Ship, Terminal? Terminal, string ShiftLeader, string[] Staff);
+    private sealed record UnitStaffing(Ship? Ship, Terminal? Terminal, string ShiftLeader, string[] Staff);
 
     private sealed record Closing(ProblemStatus Status, string Note, TimeSpan After);
 
     private sealed record ProblemSeed(
-        Unit Unit,
+        UnitStaffing Unit,
         ProblemCategory Category,
         string Location,
         ProblemSeverity Severity,

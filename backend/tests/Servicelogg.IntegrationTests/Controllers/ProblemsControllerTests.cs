@@ -369,7 +369,8 @@ public class ProblemsControllerTests(PostgresFixture postgres)
             .Include(p => p.CreatedBy)
             .SingleAsync(p => p.Id == id, TestContext.Current.CancellationToken));
         Assert.Equal(
-            (ProblemStatus.Open, Nordvind, null, NordvindCurrentDeparture, SeedAccounts.MalinLind, api.Time.GetUtcNow()),
+            (ProblemStatus.Open, Nordvind, null, NordvindCurrentDeparture, SeedAccounts.MalinLind,
+                api.Time.GetUtcNow()),
             (problem.Status, problem.Ship?.Name, problem.TerminalId, problem.ReportedDeparture?.Code,
                 problem.CreatedBy.Email, problem.CreatedAt));
         Assert.Equal((null, null, null), (problem.ClosedById, problem.ClosedAt, problem.ClosingNote));

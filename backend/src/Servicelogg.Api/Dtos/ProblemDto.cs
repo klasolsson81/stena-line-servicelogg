@@ -44,5 +44,6 @@ public record ProblemDto(
 
     private static DepartureRefDto? RefOf(Departure? departure) => departure is null
         ? null
-        : new(departure.Id, departure.Code, departure.FromTerminal.Name, departure.ToTerminal.Name, departure.DepartsAt);
+        : new(
+            departure.Id, departure.Code, departure.FromTerminal.Name, departure.ToTerminal.Name, departure.DepartsAt);
 }

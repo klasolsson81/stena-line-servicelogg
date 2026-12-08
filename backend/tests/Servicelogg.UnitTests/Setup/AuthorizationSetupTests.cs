@@ -60,7 +60,8 @@ public class AuthorizationSetupTests
         var fallback = await FallbackPolicyAsync();
 
         var authorization = AuthorizationService();
-        Assert.False((await authorization.AuthorizeAsync(new ClaimsPrincipal(new ClaimsIdentity()), fallback)).Succeeded);
+        var anonymous = new ClaimsPrincipal(new ClaimsIdentity());
+        Assert.False((await authorization.AuthorizeAsync(anonymous, fallback)).Succeeded);
         Assert.True((await authorization.AuthorizeAsync(User(Roles.Staff, Ship), fallback)).Succeeded);
     }
 

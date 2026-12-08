@@ -59,7 +59,8 @@ public class ProblemServiceTests
         var problem = Assert.Single(problems.Saved);
         Assert.Equal((null, TerminalId, null), (problem.ShipId, problem.TerminalId, problem.ReportedDepartureId));
         Assert.Null(departures.AskedAt);
-        Assert.Equal((UnitType.Terminal, TerminalId, null), (created?.UnitType, created?.UnitId, created?.ReportedDeparture));
+        Assert.Equal(
+            (UnitType.Terminal, TerminalId, null), (created?.UnitType, created?.UnitId, created?.ReportedDeparture));
     }
 
     [Fact]
