@@ -276,14 +276,14 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
    `AuthService` börjar en transaktion och tar i den ett advisory lock för den normaliserade e-posten
    (`pg_try_advisory_xact_lock` via `ILoginLock`), också när e-posten inte finns. Under låset hämtar den användaren med
    Identitys `UserManager`, jämför lösenordet med hashen med Identitys hasher, en gång per försök och före spärren, och
-   räknar felet eller nollställer räkningen. Sedan committas transaktionen, och låset släpps (#41). Ett försök som kommer
-   medan en annan inloggning för samma e-post pågår väntar inte på låset. Det prövar inget lösenord och räknas inte,
-   men jämför lösenordet mot den påhittade hashen och får samma 401. Så prövas högst fem lösenord innan kontot låses,
-   hur försöken än kommer (#41). Finns inte e-posten jämförs lösenordet mot en påhittad hash som hashern själv har
-   skapat, och är kontot låst jämförs det ändå, så att svarstiden inte avslöjar om kontot finns (#41). Kontot låses i
-   fem minuter efter fem misslyckade försök. Identity räknar spärren med `DateTimeOffset.UtcNow`, så `AppUserManager`
-   räknar den i stället med `TimeProvider`, samma klocka som tokenen (#41). Rate limitern begränsar antalet försök per
-   minut och svarar 429 över taket (#45, MB-4.1).
+   räknar felet eller nollställer räkningen. Sedan committas transaktionen, och låset släpps (#41). Finns inte e-posten
+   jämförs lösenordet mot en påhittad hash som hashern själv har skapat, och är kontot låst jämförs det ändå, så att
+   svarstiden inte avslöjar om kontot finns (#41). Ett försök som kommer medan en annan inloggning för samma e-post
+   pågår väntar inte på låset. Det prövar inget lösenord mot kontot och räknas inte, men jämför lösenordet mot den
+   påhittade hashen och får samma 401. Så prövas högst fem lösenord innan kontot låses, hur försöken än kommer (#41).
+   Kontot låses i fem minuter efter fem misslyckade försök. Identity räknar spärren med `DateTimeOffset.UtcNow`, så
+   `AppUserManager` räknar den i stället med `TimeProvider`, samma klocka som tokenen (#41). Rate limitern begränsar
+   antalet försök per minut och svarar 429 över taket (#45, MB-4.1).
 2. `TokenService` utfärdar en JWT (HS256, 15 minuter) med `sub`, `role`, `unit_type` och `unit_id` från `AppUser`, och
    en refresh token (#44), som sparas som hash via `RefreshTokenRepository`. Tokenen innehåller inget namn och ingen
    e-post.

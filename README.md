@@ -379,7 +379,8 @@ curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/
   `unit_id`, och dessutom `iss`, `aud`, `exp`, `nbf` och `iat`. Ruttansvarig har ingen enhet. Tokenen har inget namn
   och ingen e-post, eftersom den bara är signerad och inte krypterad och kan läsas av den som har den.
 - **Fel e-post och fel lösenord** ger samma 401 med samma meddelande. Efter fem misslyckade försök är kontot låst i
-  fem minuter, och då ger även rätt lösenord samma 401.
+  fem minuter, och då ger även rätt lösenord samma 401. Inloggningarna för en e-post prövas en i taget, så en
+  inloggning som kommer medan en annan för samma e-post pågår får också 401 och kan försöka igen.
 - **Signeringsnyckeln** (`Jwt:Key`) ligger i user-secrets lokalt (steg 4 under [Databasen](#databasen)) och i
   miljövariabeln `Jwt__Key` i driften. Utan en nyckel på minst 32 byte stoppar API:t innan det rör databasen. Byts
   nyckeln slutar alla tokens som är signerade med den gamla att gälla. `Jwt:Issuer` och `Jwt:Audience` är inga
