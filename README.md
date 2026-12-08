@@ -284,7 +284,7 @@ repot, från issue till mergad PR, står i [CONTRIBUTING.md](CONTRIBUTING.md).
 Kräver bara Docker med Compose v2, till exempel Docker Desktop. API:t och frontenden byggs från sina egna
 `Dockerfile`, och databasen är PostgreSQL 17. Från en tom klon:
 
-1. Skapa `.env` från mallen och byt platshållarna mot egna värden. `.env` committas inte.
+1. Skapa `.env` från mallen och fyll i de två värdena, som är tomma i mallen. `.env` committas inte.
 
    ```bash
    cp .env.example .env
@@ -292,7 +292,8 @@ Kräver bara Docker med Compose v2, till exempel Docker Desktop. API:t och front
    openssl rand -base64 48   # en nyckel till Jwt__Key
    ```
 
-   På Windows finns `openssl` i Git Bash.
+   På Windows finns `openssl` i Git Bash. Saknas ett värde stoppar `docker compose` och säger vilket, till exempel
+   `required variable Jwt__Key is missing a value`.
 
 2. Bygg och starta.
 
@@ -331,7 +332,7 @@ docker compose down -v         # stoppar och tar bort databasen
 Kräver Docker och .NET 10 SDK. Databasen är PostgreSQL 17 i tjänsten `db` i [`compose.yaml`](compose.yaml), med
 porten bara på `127.0.0.1`. Från en tom klon:
 
-1. Skapa `.env` från mallen och byt platshållarna mot egna värden, som i
+1. Skapa `.env` från mallen och fyll i värdena, som i
    [Hela lösningen med docker compose](#hela-lösningen-med-docker-compose). `.env` committas inte. Compose kräver
    båda värdena, också när bara `db` startas.
 
