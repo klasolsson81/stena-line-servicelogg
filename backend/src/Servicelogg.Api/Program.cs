@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using Servicelogg.Api.Dtos;
 using Servicelogg.Api.Setup;
@@ -8,11 +9,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = MaxRequestBodyBytes);
 
+// The controllers read an enum only from one of its names. OpenAPI builds its schemas from the HTTP JSON options, and
+// there JsonStringEnumConverter describes each enum with its names, the same names that the controllers accept.
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new EnumNameConverter()));
 builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new EnumNameConverter()));
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 builder.Services.AddErrorHandling();
 builder.Services.AddFrontendCors(builder.Configuration);
 builder.Services.AddOpenApi();
