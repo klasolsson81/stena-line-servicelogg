@@ -16,26 +16,24 @@ export function AppLayout() {
       >
         Hoppa till innehållet
       </a>
-      <header className="border-b border-line">
-        <div className="flex min-h-14 items-stretch gap-x-4 px-4 md:gap-x-8 md:px-8">
+      <header className="border-b border-line bg-surface">
+        <div className="flex min-h-14 flex-wrap items-center gap-x-4 px-4 py-1 md:min-h-16 md:gap-x-8 md:px-8">
           <Link
             to={paths.overview}
-            className="inline-flex items-center font-bold text-text no-underline"
+            className="inline-flex min-h-tap items-center text-lg font-bold text-text no-underline"
           >
             Servicelogg
           </Link>
-          <nav aria-label="Huvudmeny" className="flex">
-            <ul className="flex">
+          <nav aria-label="Huvudmeny">
+            <ul className="flex gap-1 md:gap-2">
               {navItems.map((item) => (
                 <li key={item.to} className="flex">
                   <NavLink
                     to={item.to}
                     end
                     className={({ isActive }) =>
-                      `inline-flex min-h-tap items-center border-b-3 px-2 font-medium no-underline md:px-3 ${
-                        isActive
-                          ? 'border-accent text-text'
-                          : 'border-transparent text-text-muted hover:text-text'
+                      `inline-flex min-h-tap items-center rounded border px-3 font-bold text-text no-underline md:px-4 ${
+                        isActive ? 'border-line-strong bg-bg' : 'border-transparent hover:bg-bg'
                       }`
                     }
                   >

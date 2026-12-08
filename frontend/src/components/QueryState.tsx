@@ -37,7 +37,7 @@ function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
       role="alert"
       className="flex items-start gap-3 rounded border border-line-strong bg-surface p-4"
     >
-      <CircleAlert aria-hidden="true" size={20} className="mt-0.5 shrink-0 text-high" />
+      <CircleAlert aria-hidden="true" size={24} className="shrink-0 text-high" />
       <div className="flex flex-col items-start gap-3">
         <p>{error instanceof ApiError ? error.message : 'Något gick fel.'}</p>
         <button type="button" className={buttonClassName('secondary')} onClick={onRetry}>
