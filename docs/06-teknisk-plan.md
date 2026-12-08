@@ -537,7 +537,7 @@ anteckning eller ett meddelande visas med visningsnamnet (`AppUser.DisplayName`)
 | DTO | Fält | Regler och kommentar |
 |---|---|---|
 | `LoginRequest` | `email`, `password` | Båda krävs |
-| `TokenResponse` | `accessToken`, `expiresAt`, `refreshToken`, `displayName` | Access token gäller 15 minuter (#41) och refresh token högst 7 dagar från inloggningen (#44). `displayName` är namnet som appen visar för den inloggade, eftersom tokenen inte innehåller något namn |
+| `TokenResponse` | `accessToken`, `expiresAt` (#41), `refreshToken` (#44) | Access token gäller 15 minuter (#41). `refreshToken` läggs till i #44 och gäller högst 7 dagar från inloggningen |
 | `RefreshRequest` | `refreshToken` | Krävs |
 | `CreateProblemRequest` | `category`, `location`, `severity`, `description` | Alla krävs (KF-3, UC-1.F1, AK-1.1.4). `category` är ett av värdena i `ProblemCategory`. `location` 1–100 tecken efter `Trim`. `description` 1–500 tecken efter `Trim`. Inga fält för enhet, avgång, skapare eller tid |
 | `UpdateProblemRequest` | `category`, `location`, `severity`, `description` | Samma regler som `CreateProblemRequest` |
