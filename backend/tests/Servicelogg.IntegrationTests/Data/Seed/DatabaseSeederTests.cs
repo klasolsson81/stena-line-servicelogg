@@ -26,14 +26,18 @@ public class DatabaseSeederTests(PostgresFixture postgres)
         await using var alone = new ApiFactory(await postgres.CreateDatabaseAsync());
         var expected = await CountRowsAsync(alone);
 
-        var database = await postgres.CreateDatabaseAsync();
-        await using var first = new ApiFactory(database);
-        await using var second = new ApiFactory(database);
-        await Task.WhenAll(
-            Task.Run(first.StartServer, TestContext.Current.CancellationToken),
-            Task.Run(second.StartServer, TestContext.Current.CancellationToken));
+        // Without the lock the starts only collide when their seeds overlap, so a single round could pass by chance.
+        for (var round = 1; round <= 3; round++)
+        {
+            var database = await postgres.CreateDatabaseAsync();
+            await using var first = new ApiFactory(database);
+            await using var second = new ApiFactory(database);
+            await Task.WhenAll(
+                Task.Run(first.StartServer, TestContext.Current.CancellationToken),
+                Task.Run(second.StartServer, TestContext.Current.CancellationToken));
 
-        Assert.Equal(expected, await CountRowsAsync(first));
+            Assert.Equal(expected, await CountRowsAsync(first));
+        }
     }
 
     [Fact]
