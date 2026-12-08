@@ -202,7 +202,7 @@ Genomgången hittade luckor som ingen issue täckte. Skydden mot dem är tillagd
 | Taket för antal anrop kan räknas gemensamt för alla, eller på en adress som klienten själv sätter | G-1 och G-2, Denial of service och Spoofing | Räkna taket per klient, och låt `UseForwardedHeaders` bara lita på plattformens proxy | #45, #57. Prövas i drift i #17 |
 | Förnyelsen av token och utloggningen går att anropa utan konto men har inget tak | G-1 Denial of service | Ett tak med 429 och `Retry-After` även för `POST /api/auth/refresh` och `POST /api/auth/logout` | #45 |
 | Svarstiden vid inloggningen kan avslöja om e-posten finns | G-1 Information disclosure | Jämför lösenordet mot en hash vid varje 401: en påhittad när e-posten saknas, och även när kontot är låst | #41 |
-| Ingen missbruksberättelse täcker att taket kringgås med en ny `X-Forwarded-For` i varje anrop | G-2 Spoofing och Denial of service | Ett kriterium i MB-3: API:t svarar ändå 429 när en klient byter `X-Forwarded-For` mellan anropen | #68, som skriver kriteriet MB-3.3, och #57, som testar det |
+| Ingen missbruksberättelse täcker att taket kringgås med en ny `X-Forwarded-For` i varje anrop | G-2 Spoofing och Denial of service | Kriteriet MB-3.3 i MB-3: API:t svarar ändå 429 när en klient byter `X-Forwarded-For` mellan anropen | MB-3.3, som skrevs i #68 och testas i #57 |
 | Frontendens filer saknar säkerhetsheaders | G-3 Tampering | `Strict-Transport-Security`, `X-Frame-Options: DENY` och en Content-Security-Policy med `script-src 'self'` | #47 |
 | Databasen kan gå att nå från internet | G-4 Spoofing | Databasen nås bara från API:t | #47 |
 | API:ts konto i databasen kan ändra tabeller | G-4 Elevation of privilege | Ett konto med bara läs- och skrivrätt, om plattformen gör det enkelt | #47 |

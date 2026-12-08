@@ -174,6 +174,7 @@ Som oinloggad angripare vill jag anropa skyddade endpoints utan token eller spam
 - **Det här ska nekas:**
   - **MB-3.1** Givet att en oinloggad användare anropar en skyddad endpoint för att läsa eller skapa problem utan token, när anropet skickas, så svarar API:t HTTP 401 och ingen data returneras eller sparas.
   - **MB-3.2** Givet att en klient överskrider taket för antal anrop per minut mot den publika avgångs-endpointen, när nästa anrop skickas inom samma tidsfönster, så svarar API:t HTTP 429 och returnerar ingen avgångsdata.
+  - **MB-3.3** Givet att en klient har överskridit taket för antal anrop per minut mot den publika avgångs-endpointen och skickar en ny `X-Forwarded-For` i varje anrop, när nästa anrop skickas inom samma tidsfönster, så svarar API:t ändå HTTP 429 med headern `Retry-After` och returnerar ingen avgångsdata, eftersom taket räknas på den adress som driftplattformens proxy har lagt till och inte på en `X-Forwarded-For` som klienten har skickat. Testas med ett integrationstest i #57, och taket räknas per klient på samma sätt som i #45.
 
 ### MB-4 Gissa inloggningsuppgifter eller förfalska en JWT-token
 
