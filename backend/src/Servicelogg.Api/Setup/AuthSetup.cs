@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Servicelogg.Api.Data;
@@ -17,11 +18,13 @@ public static class AuthSetup
         AddJwt(services);
         services.AddAuthorization();
         services.AddSingleton<ITokenService, TokenService>();
+        services.AddScoped<IAuthService, AuthService>();
         return services;
     }
 
     // Identity without its pages and cookies: the API only answers with JSON and tokens.
-    private static void AddIdentity(IServiceCollection services) =>
+    private static void AddIdentity(IServiceCollection services)
+    {
         services.AddIdentityCore<AppUser>(options =>
             {
                 options.Password.RequiredLength = 12;
@@ -32,6 +35,12 @@ public static class AuthSetup
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<AppDbContext>()
             .AddUserManager<AppUserManager>();
+
+        // Identity registers the hasher as scoped, but it keeps no state. As a singleton, the PasswordVerifier
+        // singleton can use it and make the hash for unknown e-mails once, not on every login.
+        services.Replace(ServiceDescriptor.Singleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>());
+        services.AddSingleton<PasswordVerifier>();
+    }
 
     private static void AddJwt(IServiceCollection services)
     {
