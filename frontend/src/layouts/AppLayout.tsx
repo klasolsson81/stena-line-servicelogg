@@ -30,32 +30,35 @@ export function AppLayout() {
           >
             Servicelogg
           </Link>
-          <nav aria-label="Huvudmeny">
-            <ul className="flex gap-1 md:gap-2">
-              {visibleItems.map((item) => (
-                <li key={item.to} className="flex">
-                  <NavLink
-                    to={item.to}
-                    end
-                    className={({ isActive }) =>
-                      `inline-flex min-h-tap items-center rounded border px-3 font-bold text-text no-underline md:px-4 ${
-                        isActive ? 'border-line-strong bg-bg' : 'border-transparent hover:bg-bg'
-                      }`
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <button
-            type="button"
-            onClick={endSession}
-            className="ml-auto inline-flex min-h-tap items-center rounded px-3 font-bold text-text hover:bg-bg md:px-4"
-          >
-            {sessionTexts.logOut}
-          </button>
+          {/* The menu and Logga ut wrap together, so Logga ut stays on the menu's row on a narrow screen. */}
+          <div className="flex flex-1 flex-wrap items-center gap-x-2 md:gap-x-8">
+            <nav aria-label="Huvudmeny">
+              <ul className="flex gap-1 md:gap-2">
+                {visibleItems.map((item) => (
+                  <li key={item.to} className="flex">
+                    <NavLink
+                      to={item.to}
+                      end
+                      className={({ isActive }) =>
+                        `inline-flex min-h-tap items-center rounded border px-2 font-bold whitespace-nowrap text-text no-underline md:px-4 ${
+                          isActive ? 'border-line-strong bg-bg' : 'border-transparent hover:bg-bg'
+                        }`
+                      }
+                    >
+                      {item.label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <button
+              type="button"
+              onClick={endSession}
+              className="ml-auto inline-flex min-h-tap items-center rounded px-2 font-bold whitespace-nowrap text-text hover:bg-bg md:px-4"
+            >
+              {sessionTexts.logOut}
+            </button>
+          </div>
         </div>
       </header>
       <main id="main" tabIndex={-1} className="flex-1 px-4 py-6 outline-none md:px-8">
