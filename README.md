@@ -276,9 +276,11 @@ skapat den. Det är väntat. Seeden lägger till avgångar för nu − 400 till 
 anteckningar och avgångsmeddelanden seedas en gång, relativt tiden vid första starten, och åldras sedan. Vad seeden
 innehåller står i [den tekniska planen](docs/06-teknisk-plan.md#databasen).
 
-**Färsk demodata.** Inställningen `Seed:ResetDemoData` är av som standard. När den är på tar API:t vid start bort alla
-problem, överlämningsanteckningar och avgångsmeddelanden och seedar dem igen, räknat från nu. Avgångar, enheter,
-användare och roller rörs inte, och API:t loggar en varning med tiden. Lokalt slås den på för en enda start:
+**Färsk demodata.** Inställningen `Seed:ResetDemoData` är av som standard. Värdet är `true` eller `false`, och ett annat
+värde, till exempel `1` eller `yes`, stoppar starten med `InvalidOperationException` innan API:t tar emot anrop. När den
+är på tar API:t vid start bort alla problem, överlämningsanteckningar och avgångsmeddelanden och seedar dem igen, räknat
+från nu. Avgångar, enheter, användare och roller rörs inte, och API:t loggar en varning med tiden. Lokalt slås den på
+för en enda start:
 
 ```bash
 dotnet run --project src/Servicelogg.Api -- --Seed:ResetDemoData=true
