@@ -1,0 +1,70 @@
+/* Direction B – Fält. Design tokens as CSS custom properties: same names in all three directions, different values. */
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/atkinson-hyperlegible-next-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/atkinson-hyperlegible-next-latin-700-normal.woff2") format("woff2");
+}
+
+:root {
+  /* Neutral greys, slightly warm */
+  --color-bg: #f2f2ee;
+  --color-surface: #ffffff;
+  --color-text: #1c1e1a;
+  --color-text-muted: #565a50;
+  --color-line: #dcddd6;
+  --color-line-strong: #7c7f74;
+
+  /* One accent colour, olive: only primary actions, links and the selected state */
+  --color-accent: #4a5d16;
+  --color-accent-strong: #3a4a10;
+  --color-on-accent: #ffffff;
+  --color-accent-subtle: #eef1e0;
+  --color-focus: #4a5d16;
+
+  /* Severity: text and icon on bg and surface, a tinted background, and white text on the solid colour */
+  --color-high: #b3261e;
+  --color-high-subtle: #fbeae8;
+  --color-medium: #8a5300;
+  --color-medium-subtle: #fcf1de;
+  --color-low: #5e6358;
+  --color-low-subtle: #efefea;
+  --color-on-severity: #ffffff;
+
+  /* Type: Atkinson Hyperlegible Next, tabular figures switched on with tnum */
+  --font-sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --font-numeric: tabular-nums;
+  --text-xs: 0.875rem; /* 14 px */
+  --text-sm: 0.9375rem; /* 15 px */
+  --text-base: 1.0625rem; /* 17 px */
+  --text-lg: 1.25rem; /* 20 px */
+  --text-xl: 1.625rem; /* 26 px */
+  --weight-regular: 400;
+  --weight-medium: 700;
+  --weight-bold: 700;
+  --leading-tight: 1.2;
+  --leading-body: 1.5;
+
+  /* 4 and 8 px grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --tap: 48px;
+
+  /* Shape: one corner radius, lines instead of shadows */
+  --radius: 12px;
+  --line-width: 1px;
+  --focus-width: 3px;
+}

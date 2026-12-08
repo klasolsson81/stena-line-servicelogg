@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V-3 Logga problem – riktning C Skylt</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="skarm.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-high" viewBox="0 0 24 24"><path d="M6 12.5l6-6 6 6M6 18.5l6-6 6 6"/></symbol>
+  <symbol id="i-medium" viewBox="0 0 24 24"><path d="M6 9.5h12M6 14.5h12"/></symbol>
+  <symbol id="i-low" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+</svg>
+
+<header class="band subbar">
+  <a href="v-2.html">Avbryt</a>
+  <h1>Logga problem</h1>
+  <span></span>
+</header>
+
+<main>
+  <form class="form" action="v-2.html" novalidate>
+    <p class="context">Loggas på
+      <strong>M/S Nordvind, avgång <span class="time">8 dec 14:00</span></strong>
+      <span class="route">Göteborg <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg><span class="sr-only">till</span> Frederikshavn</span>
+    </p>
+
+    <fieldset class="field">
+      <legend>Kategori *</legend>
+      <div class="options options-2">
+        <label class="option"><input type="radio" name="category" value="Hytt" aria-describedby="safety"><span>Hytt<svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+        <label class="option"><input type="radio" name="category" value="Restaurang/butik" aria-describedby="safety"><span>Restaurang/butik<svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+        <label class="option"><input type="radio" name="category" value="Städ" aria-describedby="safety"><span>Städ<svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+        <label class="option"><input type="radio" name="category" value="Skyltning/hitta" aria-describedby="safety"><span>Skyltning/hitta<svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+        <label class="option"><input type="radio" name="category" value="Teknik/wifi" aria-describedby="safety"><span>Teknik/wifi<svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+        <label class="option"><input type="radio" name="category" value="Övrigt" aria-describedby="safety"><span>Övrigt<svg class="icon tick" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+      </div>
+      <p class="notice" id="safety"><span><strong>Säkerhetsärende? Logga det inte här.</strong> Rapportera det i den ordinarie säkerhetsrapporteringen.</span></p>
+    </fieldset>
+
+    <div class="field">
+      <label for="f-place">Plats *</label>
+      <input id="f-place" name="place" type="text" autocomplete="off" aria-describedby="hint-place">
+      <p class="hint" id="hint-place">T.ex. däck 7, hytt 7312 eller bildäck</p>
+    </div>
+
+    <fieldset class="field">
+      <legend>Svårighetsgrad *</legend>
+      <div class="options options-3 level">
+        <label class="option"><input type="radio" name="level" value="low"><span class="sev-low"><span class="plate"><svg class="icon" aria-hidden="true"><use href="#i-low"/></svg></span>Låg</span></label>
+        <label class="option"><input type="radio" name="level" value="medium"><span class="sev-medium"><span class="plate"><svg class="icon" aria-hidden="true"><use href="#i-medium"/></svg></span>Medel</span></label>
+        <label class="option"><input type="radio" name="level" value="high"><span class="sev-high"><span class="plate"><svg class="icon" aria-hidden="true"><use href="#i-high"/></svg></span>Hög</span></label>
+      </div>
+    </fieldset>
+
+    <div class="field">
+      <label for="f-description">Beskrivning *</label>
+      <textarea id="f-description" name="description" rows="4" aria-describedby="hint-description"></textarea>
+      <p class="hint" id="hint-description">Skriv inte passagerarens namn eller andra personuppgifter i beskrivningen.</p>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block">Spara problem</button>
+    <p class="required">Fält med * måste fyllas i.</p>
+  </form>
+</main>
+</body>
+</html>
