@@ -1,0 +1,122 @@
+@import 'tailwindcss';
+
+/* Atkinson Hyperlegible Next from Fontsource, latin, self-hosted. SIL Open Font License 1.1 in assets/fonts/OFL.txt. */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/atkinson-hyperlegible-next-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/atkinson-hyperlegible-next-latin-700-normal.woff2') format('woff2');
+}
+
+/*
+ * Tokens from direction B Fält (#96), docs/05-design/riktningar/b-falt/tokens.css.
+ * Tailwind's defaults are removed, so only these values can be used.
+ */
+@theme {
+  /* Neutral greys, slightly warm */
+  --color-*: initial;
+  --color-bg: #f2f2ee;
+  --color-surface: #ffffff;
+  --color-text: #1c1e1a;
+  --color-text-muted: #565a50;
+  --color-line: #dcddd6;
+  --color-line-strong: #7c7f74;
+
+  /* One accent colour, olive: only primary actions, links and the selected state */
+  --color-accent: #4a5d16;
+  --color-accent-strong: #3a4a10;
+  --color-on-accent: #ffffff;
+  --color-accent-subtle: #eef1e0;
+  --color-focus: #4a5d16;
+
+  /* Severity: text and icon on bg and surface, a tinted background, and white text on the solid colour */
+  --color-high: #b3261e;
+  --color-high-subtle: #fbeae8;
+  --color-medium: #8a5300;
+  --color-medium-subtle: #fcf1de;
+  --color-low: #5e6358;
+  --color-low-subtle: #efefea;
+  --color-on-severity: #ffffff;
+
+  /* Type: Atkinson Hyperlegible Next, with tabular figures through the class tabular-nums */
+  --font-*: initial;
+  --font-sans: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-xs: 0.875rem; /* 14 px */
+  --text-sm: 0.9375rem; /* 15 px */
+  --text-base: 1.0625rem; /* 17 px */
+  --text-lg: 1.25rem; /* 20 px */
+  --text-xl: 1.625rem; /* 26 px */
+
+  /* Medium and bold are both 700: the font has two weights */
+  --font-weight-*: initial;
+  --font-weight-regular: 400;
+  --font-weight-medium: 700;
+  --font-weight-bold: 700;
+
+  --leading-*: initial;
+  --leading-tight: 1.2;
+  --leading-body: 1.5;
+
+  /* 4 and 8 px grid: p-1 is 4 px, p-2 8 px, p-4 16 px. min-h-tap is the smallest touch target */
+  --spacing: 4px;
+  --spacing-tap: 48px;
+  /* Room for the fixed bar (BottomActions), which is 81 px: a 56 px button, 2 × 12 px padding and the line */
+  --spacing-dock: 96px;
+
+  /* Shape: one corner radius, lines instead of shadows */
+  --radius-*: initial;
+  --radius: 12px;
+  /* Outer corners of the first and last row inside a framed group: the radius minus the line */
+  --radius-inner: calc(var(--radius) - 1px);
+  --shadow-*: initial;
+}
+
+@layer base {
+  :root {
+    --focus-width: 3px;
+  }
+
+  body {
+    @apply bg-bg font-sans text-base leading-body font-regular text-text tabular-nums antialiased;
+  }
+
+  a {
+    @apply text-accent underline underline-offset-3;
+  }
+
+  :focus-visible {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* Keeps a focused field above the fixed action bar (BottomActions). */
+  html:has([data-bottom-actions]) {
+    scroll-padding-bottom: calc(var(--spacing-dock) + env(safe-area-inset-bottom));
+  }
+}
+
+/* For a row link inside a group with overflow: hidden, which would clip the focus ring outside it. */
+@utility outline-inset {
+  outline-offset: calc(var(--focus-width) * -1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

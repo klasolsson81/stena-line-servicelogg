@@ -159,8 +159,8 @@ Hela kedjan per story står i [spårbarhetstabellen](docs/04-user-stories.md#sp�
 
 ## Teknik
 
-Inget är byggt än. Ramarna nedan gäller byggfasen. Detaljerna beskrivs i den
-[tekniska planen](docs/06-teknisk-plan.md) och byggs i issuet som står i tabellen.
+Byggfasen pågår. Varje del byggs i issuet som står i tabellen, och detaljerna beskrivs i den
+[tekniska planen](docs/06-teknisk-plan.md).
 
 | Del | Teknik | Issue |
 |---|---|---|
@@ -208,7 +208,9 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
 stena-line-servicelogg/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/          # epic, user story, missbruksberättelse och task
-│   └── pull_request_template.md
+│   ├── pull_request_template.md
+│   └── workflows/               # CI på varje PR
+├── backend/                     # .NET 10 Web API
 ├── docs/
 │   ├── 01-foretaget.md
 │   ├── 02-kundfragor.md
@@ -219,24 +221,48 @@ stena-line-servicelogg/
 │   ├── ai-logg.md
 │   ├── hotmodell.md
 │   └── board/                   # skärmdumpar av GitHub Project
+├── frontend/                    # React, Vite och TypeScript
 ├── CLAUDE.md                    # regler för AI-assistenten i repot
 ├── CONTRIBUTING.md              # arbetsflöde från issue till main
 └── README.md
 ```
 
-Backend, frontend och CI-workflows läggs till i byggfasen.
-
 ## Kom igång
 
-Det finns ingen kod att köra än. I Del B kommer här:
+Frontenden startas lokalt som nedan, och API:t som i [CONTRIBUTING](CONTRIBUTING.md#köra-apit-lokalt). I Del B kommer
+här också:
 
-- hur man kör lösningen lokalt,
+- hur man kör hela lösningen lokalt, med API:t och databasen,
 - testkonton per roll, med påhittade lösenord,
 - länken till den driftsatta appen ([#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47)),
 - demovideon ([#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19)).
 
 README:n kompletteras i [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20). Hur man arbetar i
 repot, från issue till mergad PR, står i [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Starta frontenden lokalt
+
+Kräver Node.js 22, version 22.22.2 eller senare, som i [`frontend/.nvmrc`](frontend/.nvmrc). Frontenden körs på
+`http://localhost:5173`, samma adress som `Frontend:Origin` i API:t, så att CORS släpper igenom anropen.
+`VITE_API_URL` i `frontend/.env` pekar ut API:t, som körs på `http://localhost:5080`. Saknas variabeln står det i
+webbläsarens konsol.
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env
+npm run dev
+```
+
+Är port 5173 upptagen stoppar Vite i stället för att välja en annan port, som CORS skulle stoppa.
+
+| Kommando | Gör |
+|---|---|
+| `npm run dev` | Startar utvecklingsservern på `http://localhost:5173` |
+| `npm test` | Kör testerna med Vitest och Testing Library |
+| `npm run lint` | Kontrollerar koden med ESLint |
+| `npm run format:check` | Kontrollerar formateringen med Prettier. `npm run format` rättar den |
+| `npm run build` | Typkontrollerar och bygger produktionsversionen i `frontend/dist/` |
 
 ## AI i arbetet
 

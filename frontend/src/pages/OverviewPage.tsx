@@ -1,0 +1,20 @@
+import { Plus } from 'lucide-react';
+import { Link } from 'react-router';
+import { BottomActions } from '../components/BottomActions';
+import { buttonClassName } from '../components/button';
+import { Page } from '../components/Page';
+import { paths } from '../paths';
+
+export function OverviewPage() {
+  return (
+    <Page title="Översikt för enheten">
+      <p className="text-text-muted">Vyn byggs i US-1.2 (#75).</p>
+      <BottomActions>
+        <Link to={paths.logProblem} className={`${buttonClassName('primary')} w-full md:w-auto`}>
+          <Plus aria-hidden="true" size={24} />
+          Logga problem
+        </Link>
+      </BottomActions>
+    </Page>
+  );
+}
