@@ -12,6 +12,7 @@ Uppdraget och leveranserna beskrivs i [README](README.md).
 - [Definition of Done](#definition-of-done)
 - [Konventioner](#konventioner)
 - [Backend](#backend)
+- [Frontend](#frontend)
 - [Sätta upp en ny dator](#sätta-upp-en-ny-dator)
 
 ## Från issue till main
@@ -293,6 +294,64 @@ Samma utfall ger samma statuskod i alla endpoints, och felsvar skickas alltid so
   `TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm")` och `TimeZoneInfo.ConvertTime(...)`. De räknas aldrig i
   serverns tidszon, eftersom servern i drift och i en container oftast går i UTC.
 - **Datum utan klockslag** lagras som `DateOnly`.
+
+## Frontend
+
+Reglerna gäller allt i [`frontend/`](frontend/). Hur frontenden startas står i
+[README](README.md#starta-frontenden-lokalt).
+
+- **Alla anrop till API:t går via `apiFetch`** i `src/lib/apiClient.ts`. Adressen kommer från `VITE_API_URL`.
+  Klienten avbryter ett anrop som inte svarar inom tidsgränsen, 15 sekunder om anropet inte anger en annan, och gör
+  om ett felsvar till ett `ApiError` med ett begripligt meddelande och valideringsfelen per fält. Ett tomt svar, som
+  204, ger `null`, så ett anrop som kan få ett tomt svar typas som `T | null`. ESLint stoppar `fetch`,
+  `window.fetch` och `globalThis.fetch` utanför klienten.
+- **Varje vy som hämtar data använder `QueryState`** i `src/components/QueryState.tsx`, ovanpå TanStack Query. Medan
+  data laddas visas vyns egen skeleton, inte en spinner över hela sidan. Ett fel visas med ett begripligt meddelande
+  och knappen Försök igen, och ett tomt resultat eller `null` visas som tomt, inte som ett fel. Medan Försök igen
+  hämtar ligger felet kvar och fokus stannar på knappen.
+- **Formulär validerar i klienten** med samma regler som request-DTO:n, så att användaren får besked direkt. Servern
+  validerar ändå varje request (se [Validering](#validering)), och varje valideringsfel från API:t
+  (`ApiError.fieldErrors`) visas vid sitt fält.
+- **Text från API:t visas som text i React.** `dangerouslySetInnerHTML` används inte, så att en sparad `<script>`
+  aldrig körs (MB-5.1, MB-5.2). ESLint stoppar det.
+- **Utseende enligt riktning B Fält** ([#96](https://github.com/klasolsson81/stena-line-servicelogg/issues/96)).
+  Färger, typsnittet Atkinson Hyperlegible Next, textstorlekar, rutnätet på 4 och 8 px och hörnradien kommer från
+  tokens i `src/index.css`. Tailwinds standardvärden är borttagna, så bara tokens går att använda. Linjer används i
+  stället för skuggor, och accentfärgen bara till primärknappen, länkar och valt läge.
+- **Svårighetsgraden** visas alltid med komponenten `Severity`: färg, form och texten Hög, Medel eller Låg, aldrig
+  bara färg. Hög är en triangel, Medel en romb och Låg en cirkel.
+- **En primärknapp per vy.** I V-2 (Logga problem) och i formulärvyerna V-3, V-5 och V-6 ligger den i
+  `BottomActions`, fast längst ner vid tummen i mobilen. Från md och uppåt står den i flödet. `BottomActions` ger
+  innehållet en tom yta längst ner med dockans höjd (`--spacing-dock`) plus `env(safe-area-inset-bottom)`, och
+  `scroll-padding-bottom` med samma höjd gör att ett fält med fokus aldrig hamnar bakom dockan.
+- **Ikonerna** kommer från lucide-react, aldrig emojis. Radix-primitiver läggs till först när en story behöver en
+  dialog, en meny eller ett val, och inget UI-kit används.
+- **Tillgänglighet enligt WCAG 2.2 AA.** Synligt fokus, en etikett på varje fält och `role="alert"` eller
+  `aria-live` för fel och bekräftelser. Rörelser tar 150–200 ms och respekterar `prefers-reduced-motion`.
+- **Varje klickbart mål är minst 48 px högt** (`min-h-tap`), även länkar i toppraden som Logga ut och länken för att
+  hoppa till innehållet. Undantaget är en länk mitt i en mening.
+- **Fokusringen klipps aldrig.** En grupp med `overflow-hidden` klipper ringen på raderna inuti, så en radlänk i en
+  sådan grupp, till exempel en problemrad, får klassen `outline-inset`, som lägger ringen innanför kanten. Har gruppen
+  rundade hörn får första och sista raden också hörnradien minus linjen (`rounded-t-inner` och `rounded-b-inner`) i
+  de yttre hörnen, annars bryts ringen i hörnet:
+
+  ```tsx
+  <ul className="overflow-hidden rounded border border-line bg-surface">
+    <li className="border-line not-first:border-t first:*:rounded-t-inner last:*:rounded-b-inner">
+      <Link to={paths.problem(problem.id)} className="block p-4 outline-inset">…</Link>
+    </li>
+  </ul>
+  ```
+- **Text som står efter varandra skiljs åt i texten, inte bara visuellt**, till exempel kategori och anmälare.
+  Antingen med ett riktigt mellanslag, som i B Fälts V-2 (`<span>{category}</span> <span>{reportedBy}</span>`),
+  eller med ett dolt `·` där mellanslagen står utanför det dolda elementet
+  (`{category} <span aria-hidden="true">·</span> {reportedBy}`). Annars läser skärmläsaren *HyttMalin Lind*. I JSX
+  måste mellanslaget stå på samma rad som delarna eller skrivas `{' '}`, eftersom JSX tar bort mellanslag vid en
+  radbrytning. Prettier lägger bara in `{' '}` när den själv bryter raden.
+- **Tester** skrivs med Vitest och Testing Library mot mockade API-svar och ligger bredvid koden som
+  `*.test.ts` eller `*.test.tsx`. Ett test som bevisar ett acceptanskriterium eller en missbruksberättelse börjar
+  med id:t, till exempel `it('AK-1.1.4: sparar inte utan kategori', …)`, så att `npm test -- -t "AK-1.1.4"` kör
+  testerna för ett krav.
 
 ## Sätta upp en ny dator
 
