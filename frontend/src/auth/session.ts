@@ -7,7 +7,7 @@ export interface Session {
   accessToken: string;
   role: Role;
   unitType: UnitType | null;
-  unitId: string | null;
+  unitId: number | null;
 }
 
 const roles: readonly Role[] = ['Personal', 'Skiftledare', 'Ruttansvarig'];
@@ -34,7 +34,7 @@ export function startSession(accessToken: string): Session {
     accessToken,
     role,
     unitType: unitTypes.find((t) => t === claims.unit_type) ?? null,
-    unitId: typeof claims.unit_id === 'string' ? claims.unit_id : null,
+    unitId: typeof claims.unit_id === 'number' ? claims.unit_id : null,
   };
   update(started, false);
   return started;
