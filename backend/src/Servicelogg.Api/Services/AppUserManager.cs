@@ -18,7 +18,8 @@ public class AppUserManager(
     ILogger<UserManager<AppUser>> logger,
     TimeProvider timeProvider)
     : UserManager<AppUser>(
-        store, optionsAccessor, passwordHasher, userValidators, passwordValidators, keyNormalizer, errors, services, logger)
+        store, optionsAccessor, passwordHasher, userValidators, passwordValidators, keyNormalizer, errors, services,
+        logger)
 {
     public override async Task<bool> IsLockedOutAsync(AppUser user) =>
         await GetLockoutEnabledAsync(user) && await GetLockoutEndDateAsync(user) >= timeProvider.GetUtcNow();
