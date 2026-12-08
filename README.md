@@ -168,7 +168,7 @@ Byggfasen pågår. Varje del byggs i issuet som står i tabellen, och detaljerna
 | Databas | PostgreSQL 17 och EF Core med migreringar, fylld med påhittad testdata | [#38](https://github.com/klasolsson81/stena-line-servicelogg/issues/38) |
 | Frontend | React, Vite och TypeScript, med routing, en gemensam API-klient och laddnings- och feltillstånd | [#39](https://github.com/klasolsson81/stena-line-servicelogg/issues/39) |
 | Inloggning | ASP.NET Core Identity, kortlivad JWT och roller | [#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41), [#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42), [#43](https://github.com/klasolsson81/stena-line-servicelogg/issues/43) |
-| Tester | xUnit med enhetstester och integrationstester mot API:t i minnet (`WebApplicationFactory`). Vitest och Testing Library i frontend | [#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40), [#39](https://github.com/klasolsson81/stena-line-servicelogg/issues/39) |
+| Tester | xUnit v3 med enhetstester och integrationstester mot API:t i minnet (`WebApplicationFactory`). Vitest och Testing Library i frontend | [#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40), [#39](https://github.com/klasolsson81/stena-line-servicelogg/issues/39) |
 | CI | GitHub Actions på varje PR | [#13](https://github.com/klasolsson81/stena-line-servicelogg/issues/13) |
 | Drift | En publik adress med hemligheter utanför repot. Docker compose och driftsättning direkt från GitHub Actions | [#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47), [#14](https://github.com/klasolsson81/stena-line-servicelogg/issues/14), [#15](https://github.com/klasolsson81/stena-line-servicelogg/issues/15) |
 
