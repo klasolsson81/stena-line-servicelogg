@@ -8,7 +8,7 @@ export function BottomActions({ children }: { children: ReactNode }) {
     <>
       <div
         aria-hidden="true"
-        className="h-[calc(--spacing(24)+env(safe-area-inset-bottom))] md:hidden"
+        className="h-[calc(var(--spacing-dock)+env(safe-area-inset-bottom))] md:hidden"
       />
       <div
         data-bottom-actions

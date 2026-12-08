@@ -12,7 +12,7 @@ export function AppLayout() {
     <div className="flex min-h-dvh flex-col">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-20 focus:bg-bg focus:p-2"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-20 focus:flex focus:min-h-tap focus:items-center focus:rounded focus:bg-surface focus:px-4"
       >
         Hoppa till innehållet
       </a>

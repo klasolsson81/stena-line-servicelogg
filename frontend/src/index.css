@@ -71,6 +71,8 @@
   /* 4 and 8 px grid: p-1 is 4 px, p-2 8 px, p-4 16 px. min-h-tap is the smallest touch target */
   --spacing: 4px;
   --spacing-tap: 48px;
+  /* Room for the fixed bar (BottomActions), which is 81 px: a 56 px button, 2 × 12 px padding and the line */
+  --spacing-dock: 96px;
 
   /* Shape: one corner radius, lines instead of shadows */
   --radius-*: initial;
@@ -98,8 +100,13 @@
 
   /* Keeps a focused field above the fixed action bar (BottomActions). */
   html:has([data-bottom-actions]) {
-    scroll-padding-bottom: calc(--spacing(24) + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(var(--spacing-dock) + env(safe-area-inset-bottom));
   }
+}
+
+/* For a row link inside a group with overflow: hidden, which would clip the focus ring outside it. */
+@utility outline-inset {
+  outline-offset: calc(var(--focus-width) * -1);
 }
 
 @media (prefers-reduced-motion: reduce) {
