@@ -370,8 +370,8 @@ curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/
 { "accessToken": "eyJhbGciOiJIUzI1NiIs…", "expiresAt": "2026-12-10T08:15:00+00:00" }
 ```
 
-- **Testkontona** är de påhittade användarna i [den tekniska planen](docs/06-teknisk-plan.md#databasen), en per roll
-  och enhet. Alla har samma påhittade lösenord, `SeedAccounts.Password` i
+- **Testkontona** är de påhittade användarna i [den tekniska planen](docs/06-teknisk-plan.md#databasen), minst en
+  per roll och enhet. Alla har samma påhittade lösenord, `SeedAccounts.Password` i
   [`SeedAccounts.cs`](backend/src/Servicelogg.Api/Data/Seed/SeedAccounts.cs). Det är ingen hemlighet, eftersom all
   data är påhittad och lösenordet redovisas med testkontona
   ([#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20)). Databasen har bara lösenordets hash.
@@ -381,9 +381,10 @@ curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/
 - **Fel e-post och fel lösenord** ger samma 401 med samma meddelande. Efter fem misslyckade försök är kontot låst i
   fem minuter, och då ger även rätt lösenord samma 401.
 - **Signeringsnyckeln** (`Jwt:Key`) ligger i user-secrets lokalt (steg 4 under [Databasen](#databasen)) och i
-  miljövariabeln `Jwt__Key` i driften. API:t startar inte utan en nyckel på minst 32 byte. Byts nyckeln slutar alla
-  tokens som är signerade med den gamla att gälla. `Jwt:Issuer` och `Jwt:Audience` är inga hemligheter och ligger i
-  `appsettings.json`. Testerna slumpar en egen nyckel för varje körning, så de behöver inga user-secrets.
+  miljövariabeln `Jwt__Key` i driften. Utan en nyckel på minst 32 byte stoppar API:t innan det rör databasen. Byts
+  nyckeln slutar alla tokens som är signerade med den gamla att gälla. `Jwt:Issuer` och `Jwt:Audience` är inga
+  hemligheter och ligger i `appsettings.json`. Testerna slumpar en egen nyckel för varje körning, så de behöver inga
+  user-secrets.
 
 ### Starta frontenden lokalt
 

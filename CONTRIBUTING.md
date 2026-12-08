@@ -309,8 +309,9 @@ Samma utfall ger samma statuskod i alla endpoints, och felsvar skickas alltid so
 | Posten finns inte, eller ligger utanför avgränsningen | 404 | `NotFound()` |
 | Krock med befintligt tillstånd | 409 | `Conflict()` |
 
-401 och 403 kommer från inloggningen och policyerna (#41), och 429 från rate limitern
-([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Resten sätts av ramverket:
+401 kommer från inloggningen (#41) och policyerna
+([#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)), 403 från policyerna och 429 från rate
+limitern ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Resten sätts av ramverket:
 
 - 405 för en metod som sökvägen inte har.
 - 413 för en body över 1 MB (Kestrels `MaxRequestBodySize` i `Program.cs`).
@@ -484,7 +485,7 @@ public class ProblemServiceTests
   tjänsterna registreras. `UseSetting` når dit i tid, men `ConfigureAppConfiguration` gör det inte. Ett enskilt test
   sätter fler inställningar med `Settings`, till exempel `Seed:ResetDemoData`.
 - **En egen signeringsnyckel.** `ApiFactory` sätter `Jwt:Key` till en nyckel som slumpas för varje körning, så
-  testerna behöver inga user-secrets, och ingen nyckel finns i repot, inte ens för testerna.
+  testerna behöver inga user-secrets.
 - **En falsk klocka.** `ConfigureTestServices` byter `TimeProvider` mot en `FakeTimeProvider`, som testet når som
   `api.Time`. Den står på `ApiFactory.StartTime`, 16 november 2026 kl. 09:00 i Stockholm, tills testet flyttar den,
   så seeden blir likadan i varje körning. Tokenen utfärdas och valideras, och kontospärren räknas, med samma klocka.
