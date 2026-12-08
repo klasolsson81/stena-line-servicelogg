@@ -28,7 +28,7 @@ public class RefreshTokenServiceTests
     }
 
     [Fact]
-    public async Task Issue_gives_32_random_bytes_and_stores_only_their_SHA256_hash()
+    public async Task Issue_gives_32_random_bytes_and_stores_only_the_SHA256_hash_of_the_token()
     {
         var token = await refreshTokens.IssueAsync(UserId);
 

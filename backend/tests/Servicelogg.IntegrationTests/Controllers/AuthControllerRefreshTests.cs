@@ -343,7 +343,8 @@ public class AuthControllerRefreshTests(PostgresFixture postgres)
     }
 
     private static Task<List<RefreshToken>> ChainAsync(ApiFactory api) =>
-        api.QueryDatabaseAsync(db => db.RefreshTokens.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
+        api.QueryDatabaseAsync(db =>
+            db.RefreshTokens.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
 
     private static ApiFactory WithInterceptor(
         PausingCommandInterceptor interceptor, string database, AbortedRequestSignal? aborted = null) => new(database)
