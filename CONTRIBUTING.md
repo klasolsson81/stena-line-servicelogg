@@ -400,7 +400,7 @@ Ett test prövar en regel, och namnet säger vad som ska gälla, till exempel
 ### En regel i en service
 
 En fake är en klass i testprojektet som implementerar repositoryts interface med en lista i minnet. Servicen får
-fejken och en `FakeTimeProvider` via konstruktorn, precis som den får det riktiga repositoryt och `TimeProvider` i
+faken och en `FakeTimeProvider` via konstruktorn, precis som den får det riktiga repositoryt och `TimeProvider` i
 API:t. Exemplet visar mönstret för AK-2.3.2, där ett Hög-problem i terminalen markeras efter 8 timmar. Namnen på
 servicen, repositoryt och metoderna bestäms i storyn.
 
