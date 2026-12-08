@@ -11,6 +11,7 @@ Uppdraget och leveranserna beskrivs i [README](README.md).
 - [GitHub Project](#github-project)
 - [Definition of Done](#definition-of-done)
 - [Konventioner](#konventioner)
+- [Backend](#backend)
 - [Sätta upp en ny dator](#sätta-upp-en-ny-dator)
 
 ## Från issue till main
@@ -169,6 +170,127 @@ Dessutom för kod, från byggfasen:
   [`.gitattributes`](.gitattributes) normaliserar radslut till LF.
 - Id-konventionerna (KF, E, US, AK, MB, UC, V, M) står i [README](README.md#spårbarhet).
 - Säkerhetstester körs bara mot den egna appen, aldrig mot Stena Lines system.
+
+## Backend
+
+Reglerna gäller all kod i `backend/`, så att varje story löser samma sak på samma sätt. De bygger på
+[arkitekturen i den tekniska planen](docs/06-teknisk-plan.md#arkitektur) och sattes i
+[#37](https://github.com/klasolsson81/stena-line-servicelogg/issues/37).
+
+### Köra API:t lokalt
+
+Kräver .NET 10 SDK. Kommandona körs i `backend/`.
+
+```bash
+dotnet run --project src/Servicelogg.Api   # http://localhost:5080 i miljön Development
+dotnet build
+dotnet format --verify-no-changes
+```
+
+- I Development finns OpenAPI-dokumentet på `http://localhost:5080/openapi/v1.json`, och CORS tillåter frontenden på
+  `http://localhost:5173` (`Frontend:Origin` i `appsettings.Development.json`). I andra miljöer finns inget
+  OpenAPI-dokument, och `Frontend:Origin` måste sättas, till exempel med miljövariabeln `Frontend__Origin`. Annars
+  startar inte API:t.
+- Ett paket läggs till med version, till exempel `dotnet add package <paket> --version 10.0.14`. Utan version hämtas
+  den senaste versionen, som kan kräva en nyare .NET och då ger NU1202.
+- `RestorePackagesWithLockFile` är påslaget för alla projekt i `backend/Directory.Build.props`. Varje projekt har en
+  `packages.lock.json`, som committas tillsammans med ändringen i `.csproj`. CI cachar NuGet utifrån lock-filerna.
+
+### Mappar och `Program.cs`
+
+| Mapp | Innehåll |
+|---|---|
+| `src/Servicelogg.Api/Controllers` | Controllers |
+| `src/Servicelogg.Api/Dtos` | Request- och response-DTO:er |
+| `src/Servicelogg.Api/Services` | Services med affärsreglerna, och deras interface |
+| `src/Servicelogg.Api/Domain` | Entiteter, enums och domänlogik utan beroenden |
+| `src/Servicelogg.Api/Repositories` | Repositories och deras interface |
+| `src/Servicelogg.Api/Setup` | Extension-metoder som registrerar en funktion i `Program.cs` |
+| `tests/` | Testprojekten ([#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40)) |
+
+En mapp skapas av den första story som behöver den. Var `DbContext` och migreringarna ligger bestäms i
+[#38](https://github.com/klasolsson81/stena-line-servicelogg/issues/38).
+
+`Program.cs` hålls kort, så att en ny funktion bara lägger till en rad. En funktion som kräver mer än ett anrop får en
+extension-metod i `Setup/`, till exempel `AddErrorHandling()` och `UseErrorHandling()`. Pipelinen har den här
+ordningen: felhanteringen, `UseCors()`, `UseAuthentication()` och `UseAuthorization()`
+([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41)) och sist endpoints (`MapHealthChecks`,
+`MapControllers`).
+
+### Lagren
+
+Ett anrop går controllers → services → repositories → EF Core.
+
+| Lager | Gör | Gör inte |
+|---|---|---|
+| Controller | Har `[ApiController]`. Tar emot request-DTO:n, läser den inloggade användaren ur token, anropar en service och gör om resultatet till statuskod och response-DTO | Använder `DbContext` eller innehåller affärslogik |
+| Service | Har affärsreglerna. Får sina beroenden via konstruktorn, som interface, och returnerar ett resultat eller en DTO. Går att testa utan databas | Returnerar `IActionResult`, statuskoder eller entiteter |
+| Repository | Döljer EF Core bakom ett interface. Filtrerar i databasfrågan, även på enheten i token | Hämtar hela tabeller till minnet och filtrerar där |
+
+- **Ingen ihopklistrad SQL.** Frågor skrivs med LINQ. Behövs SQL används `FromSql($"...")`, som gör om de
+  interpolerade värdena till parametrar, aldrig `FromSqlRaw` eller `ExecuteSqlRaw` med värden från anropet. Indata
+  blir då aldrig en del av SQL-texten.
+- **En ändring sparas på en gång.** En ändring som skriver flera rader sparas med ett enda `SaveChangesAsync`, eller i
+  en transaktion, så att den inte kan bli halvgjord.
+- **`CancellationToken`** tas emot i controllerns action och skickas vidare genom service och repository till EF Core,
+  så att ett avbrutet anrop också avbryter databasfrågan.
+
+### DTO:er och mass assignment
+
+- **DTO:er ut, aldrig entiteter.** En controller returnerar bara response-DTO:er, så att entiteternas övriga fält inte
+  når klienten.
+- **Request-DTO:er har bara fälten som klienten får sätta.** Det som servern bestämmer, som enheten och avgränsningen
+  enligt [behörighetsmatrisen](docs/06-teknisk-plan.md#behörighetsmatris), skaparen och tidpunkterna, finns inte i
+  request-DTO:n och sätts av servern från token och `TimeProvider`. Okända fält i JSON ignoreras, så ett extra fält
+  som `role` eller `shipId` i en body ändrar ingenting (mass assignment, MB-2.3).
+- **Fälten skickas i camelCase och enums som text**, till exempel `"High"`. Ett enumvärde som skickas som tal, eller
+  ett namn som inte finns, till exempel `"Huge"`, ger 400 redan när JSON läses. Ett enumfält i en request-DTO följer
+  dessutom regeln under [Validering](#validering).
+
+### Validering
+
+- **Servern validerar varje request**, oavsett vad frontenden redan har kontrollerat.
+- **Formen** prövas med attribut på request-DTO:n, till exempel `[Required]` och `[StringLength]`. `[ApiController]`
+  svarar då 400 med ProblemDetails och felen per fält, innan actionen körs. `[Required]` underkänner också en text med
+  bara blanksteg.
+- **Ett enumfält i en request-DTO** deklareras nullable med `[Required, EnumDataType(typeof(T))]`, till exempel
+  `[Required, EnumDataType(typeof(ProblemSeverity))] ProblemSeverity? Severity`. Utan `?` blir ett fält som saknas
+  tyst värdet 0 (`Low`), eftersom `[Required]` inte ser att ett värde saknas i en typ som inte kan vara null. Utan
+  `EnumDataType` går `"Medium, High"` igenom, eftersom det tolkas som flaggor och blir värdet 3, som inte finns i
+  enumen. Med regeln ger båda 400.
+- **Reglerna**, som beror på data, tid eller vem som anropar, prövas i servicen.
+
+### Statuskoder
+
+Samma utfall ger samma statuskod i alla endpoints, och felsvar skickas alltid som ProblemDetails.
+
+| Utfall | Statuskod | I controllern |
+|---|---|---|
+| En hämtning eller uppdatering returnerar data | 200 | `Ok(dto)` |
+| En POST skapar något | 201 med `Location`-header | `CreatedAtAction(...)`, som pekar på endpointen som hämtar det som skapades |
+| Lyckat, utan innehåll | 204 | `NoContent()` |
+| Ogiltig indata | 400 med felen per fält | Automatiskt från attributen, eller `ValidationProblem(...)` |
+| Posten finns inte, eller ligger utanför avgränsningen | 404 | `NotFound()` |
+| Krock med befintligt tillstånd | 409 | `Conflict()` |
+
+401 och 403 kommer från inloggningen och policyerna (#41), och 429 från rate limitern
+([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Resten sätts av ramverket:
+
+- 405 för en metod som sökvägen inte har.
+- 413 för en body över 1 MB (Kestrels `MaxRequestBodySize` i `Program.cs`).
+- 415 för en body som inte är JSON, till exempel `Content-Type: text/plain`.
+- 500 vid ett oväntat fel: ett kort ProblemDetails utan stacktrace, och hela felet i loggen. Utvecklarsidan med
+  stacktrace visas bara i Development.
+
+### Tid
+
+- **Aktuell tid läses från `TimeProvider`**, som tas emot via konstruktorn (`timeProvider.GetUtcNow()`), aldrig från
+  `DateTime.Now` eller `DateTime.UtcNow`. Då kan testerna styra tiden.
+- **Tidpunkter sparas i UTC** som `DateTimeOffset`.
+- **Regler som beror på datum eller klockslag**, till exempel vilken dag en avgång hör till, räknas i kundens tidszon:
+  `TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm")` och `TimeZoneInfo.ConvertTime(...)`. De räknas aldrig i
+  serverns tidszon, eftersom servern i drift och i en container oftast går i UTC.
+- **Datum utan klockslag** lagras som `DateOnly`.
 
 ## Sätta upp en ny dator
 
