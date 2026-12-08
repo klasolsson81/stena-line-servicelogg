@@ -1,0 +1,51 @@
+import { describe, expect, it, vi } from 'vitest';
+import { claimsFor, fakeAccessToken, tokenFor } from '../test/accounts';
+import { endSession, expireSession, getSession, startSession } from './session';
+
+describe('session', () => {
+  it('håller token i minnet och läser roll och enhet ur tokenens payload', () => {
+    const token = tokenFor('Personal');
+
+    startSession(token);
+
+    expect(getSession()).toEqual({
+      accessToken: token,
+      role: 'Personal',
+      unitType: 'Ship',
+      unitId: claimsFor.Personal.unit_id,
+    });
+  });
+
+  it('ger Ruttansvarig ingen enhet, eftersom tokenen saknar den', () => {
+    startSession(tokenFor('Ruttansvarig'));
+
+    expect(getSession()).toMatchObject({ role: 'Ruttansvarig', unitType: null, unitId: null });
+  });
+
+  it('lägger inte token i localStorage, sessionStorage eller en cookie', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+
+    startSession(tokenFor('Skiftledare'));
+
+    expect(setItem).not.toHaveBeenCalled();
+    expect(localStorage).toHaveLength(0);
+    expect(sessionStorage).toHaveLength(0);
+    expect(document.cookie).toBe('');
+  });
+
+  it('avvisar en token utan någon av appens roller', () => {
+    expect(() => startSession(fakeAccessToken({ role: 'Admin' }))).toThrow();
+    expect(getSession()).toBeNull();
+  });
+
+  it.each([
+    ['utloggningen', endSession],
+    ['ett 401-svar', expireSession],
+  ])('töms vid %s', (_reason, end) => {
+    startSession(tokenFor('Personal'));
+
+    end();
+
+    expect(getSession()).toBeNull();
+  });
+});
