@@ -162,6 +162,59 @@ public class AuthControllerTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.OK, afterFourMore.StatusCode);
     }
 
+    // All ten logins have read the user before any of them counts its failure, so a count kept on the user that was read
+    // would end at one.
+    [Fact]
+    public async Task Failed_attempts_at_the_same_time_all_count_and_lock_the_account()
+    {
+        const int attempts = 10;
+        using var allHaveReadTheUser = new Barrier(attempts);
+        var hasher = new PausingPasswordHasher(password =>
+        {
+            if (password == WrongPassword)
+            {
+                allHaveReadTheUser.SignalAndWait(TimeSpan.FromSeconds(30));
+            }
+        });
+        await using var api = WithHasher(hasher, await postgres.CreateDatabaseAsync());
+        var client = api.CreateClient();
+
+        var failures = await Task.WhenAll(Enumerable.Range(0, attempts)
+            .Select(_ => LoginAsync(client, SeedAccounts.MalinLind, WrongPassword)));
+        var rightPassword = await LoginAsync(client, SeedAccounts.MalinLind, SeedAccounts.Password);
+
+        Assert.All(failures, failure => Assert.Equal(HttpStatusCode.Unauthorized, failure.StatusCode));
+        Assert.Equal(HttpStatusCode.Unauthorized, rightPassword.StatusCode);
+    }
+
+    // After four failures, a login with the right password has read the user and is checking the password when a fifth
+    // failure locks the account. The right password must then get no token.
+    [Fact]
+    public async Task The_right_password_gets_no_token_when_a_failure_at_the_same_time_locks_the_account()
+    {
+        var rightPasswordIsChecked = new TaskCompletionSource();
+        using var accountIsLocked = new ManualResetEventSlim();
+        var hasher = new PausingPasswordHasher(password =>
+        {
+            if (password == SeedAccounts.Password)
+            {
+                rightPasswordIsChecked.TrySetResult();
+                accountIsLocked.Wait(TimeSpan.FromSeconds(30));
+            }
+        });
+        await using var api = WithHasher(hasher, await postgres.CreateDatabaseAsync());
+        var client = api.CreateClient();
+        await FailAsync(client, SeedAccounts.MalinLind, times: 4);
+
+        var rightPassword = LoginAsync(client, SeedAccounts.MalinLind, SeedAccounts.Password);
+        await rightPasswordIsChecked.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        var fifthFailure = await LoginAsync(client, SeedAccounts.MalinLind, WrongPassword);
+        accountIsLocked.Set();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, fifthFailure.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await rightPassword).StatusCode);
+    }
+
     // Identity reads the real clock for the lockout unless the app gives it TimeProvider.
     [Fact]
     public async Task The_lockout_ends_after_five_minutes_on_the_apps_clock()
@@ -257,7 +310,7 @@ public class AuthControllerTests(PostgresFixture postgres)
         Assert.Equal(before + 1, hasher.VerifyCalls);
     }
 
-    private static ApiFactory WithHasher(CountingPasswordHasher hasher, string database) => new(database)
+    private static ApiFactory WithHasher(IPasswordHasher<AppUser> hasher, string database) => new(database)
     {
         TestServices = services => services.Replace(ServiceDescriptor.Singleton<IPasswordHasher<AppUser>>(hasher)),
     };
