@@ -128,22 +128,25 @@ public class AuthSetupTests(PostgresFixture postgres)
         string? issuer, string? audience, bool accepted)
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
-        var jwt = api.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
         var now = api.Time.GetUtcNow().UtcDateTime;
-        var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
-        {
-            Issuer = issuer ?? jwt.Issuer,
-            Audience = audience ?? jwt.Audience,
-            Claims = new Dictionary<string, object> { ["sub"] = "ingen", ["role"] = Roles.RouteManager },
-            IssuedAt = now,
-            NotBefore = now,
-            Expires = now.AddMinutes(15),
-            SigningCredentials = new SigningCredentials(jwt.CreateSigningKey(), SecurityAlgorithms.HmacSha256),
-        });
+        var token = SignedToken(api, now, now.AddMinutes(15), issuer, audience);
 
         var result = await AuthenticateAsync(api, token);
 
         Assert.Equal(accepted, result.Succeeded);
+    }
+
+    // Both times are within the clock skew, but a token that becomes valid only after it has expired is never valid.
+    [Fact]
+    public async Task A_token_with_nbf_after_exp_is_rejected()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var now = api.Time.GetUtcNow().UtcDateTime;
+        var token = SignedToken(api, notBefore: now.AddSeconds(10), expires: now.AddSeconds(-10));
+
+        var result = await AuthenticateAsync(api, token);
+
+        Assert.False(result.Succeeded);
     }
 
     // Reads the database directly, because the API that would read it did not start.
@@ -153,6 +156,23 @@ public class AuthSetupTests(PostgresFixture postgres)
         await using var command = dataSource.CreateCommand(
             "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'");
         return (long)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+    }
+
+    // A token signed with the API's own key, so that only its issuer, audience and times decide if it is accepted.
+    private static string SignedToken(
+        ApiFactory api, DateTime notBefore, DateTime expires, string? issuer = null, string? audience = null)
+    {
+        var jwt = api.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = issuer ?? jwt.Issuer,
+            Audience = audience ?? jwt.Audience,
+            Claims = new Dictionary<string, object> { ["sub"] = "ingen", ["role"] = Roles.RouteManager },
+            IssuedAt = notBefore,
+            NotBefore = notBefore,
+            Expires = expires,
+            SigningCredentials = new SigningCredentials(jwt.CreateSigningKey(), SecurityAlgorithms.HmacSha256),
+        });
     }
 
     private static AppUser NewUser(string email, string? userName = null) =>
