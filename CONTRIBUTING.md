@@ -59,8 +59,10 @@ Korten flyttas när arbetet sker, inte i efterhand, så att boardens historik vi
 
 `main` är skyddad av ett ruleset: ändringar går bara via PR med merge commit, och force push och radering av
 branchen är blockerade. CI ([`ci.yml`](.github/workflows/ci.yml)) körs på varje PR mot `main` och vid varje push
-till `main`. Backend och frontend kontrolleras bara när ändringen rör `backend/` respektive `frontend/`, och jobbet
-`ci-status` samlar resultatet. Rulesetet kräver att `ci-status` är grön före merge.
+till `main`. På en PR kontrolleras backend och frontend när ändringen rör `backend/` respektive `frontend/`, sitt
+eget workflow eller en fil de delar (`ci.yml`, `.editorconfig` och `.gitattributes`). Vid push till `main`
+kontrolleras båda, så att den senaste körningen på `main` täcker hela trädet. Jobbet `ci-status` samlar resultatet,
+och rulesetet kräver att `ci-status` är grön före merge.
 
 Rulesetet kräver inget godkännande. Repot har en enda utvecklare och GitHub låter ingen godkänna sin egen PR, så
 kravet skulle stoppa varje merge. I stället granskas varje PR före merge mot
