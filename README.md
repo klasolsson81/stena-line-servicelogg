@@ -168,7 +168,7 @@ Byggfasen pågår. Varje del byggs i issuet som står i tabellen, och detaljerna
 | Databas | PostgreSQL 17 och EF Core med migreringar, fylld med påhittad testdata | [#38](https://github.com/klasolsson81/stena-line-servicelogg/issues/38) |
 | Frontend | React, Vite och TypeScript, med routing, en gemensam API-klient och laddnings- och feltillstånd | [#39](https://github.com/klasolsson81/stena-line-servicelogg/issues/39) |
 | Inloggning | ASP.NET Core Identity, kortlivad JWT och roller | [#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41), [#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42), [#43](https://github.com/klasolsson81/stena-line-servicelogg/issues/43) |
-| Tester | xUnit med enhetstester och integrationstester mot API:t i minnet (`WebApplicationFactory`). Vitest och Testing Library i frontend | [#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40), [#39](https://github.com/klasolsson81/stena-line-servicelogg/issues/39) |
+| Tester | xUnit v3 med enhetstester och integrationstester mot API:t i minnet (`WebApplicationFactory`). Vitest och Testing Library i frontend | [#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40), [#39](https://github.com/klasolsson81/stena-line-servicelogg/issues/39) |
 | CI | GitHub Actions på varje PR | [#13](https://github.com/klasolsson81/stena-line-servicelogg/issues/13) |
 | Drift | En publik adress med hemligheter utanför repot. Docker compose och driftsättning direkt från GitHub Actions | [#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47), [#14](https://github.com/klasolsson81/stena-line-servicelogg/issues/14), [#15](https://github.com/klasolsson81/stena-line-servicelogg/issues/15) |
 
@@ -182,7 +182,8 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
 - **Tester som spåras till krav** ([#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40)).
   Acceptanskriterier och missbruksberättelser blir tester, märkta `[Trait("Krav", "AK-…")]` och
   `[Trait("Abuse", "MB-…")]`, så att `dotnet test --filter "Krav=AK-1.2.1"` kör testerna för ett enskilt krav. Ett
-  test ska ha varit rött innan det blev grönt, och det syns i commit-historiken.
+  test ska ha varit rött innan det blev grönt, och det syns i commit-historiken, eller, för beteende som redan fanns,
+  i PR:ens Hur testat (se [Tester](CONTRIBUTING.md#tester)).
 - **Behörighet** ([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41),
   [#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)). Allt som inte uttryckligen är öppet
   kräver inloggning. Roll och dataavgränsning läses ur token, aldrig ur anropet. Saknad eller ogiltig token ger 401,
@@ -261,8 +262,8 @@ stena-line-servicelogg/
 
 ## Kom igång
 
-Databasen och frontenden startas lokalt som nedan, och API:t som i [CONTRIBUTING](CONTRIBUTING.md#köra-apit-lokalt). I
-Del B kommer här också:
+Databasen och frontenden startas lokalt som nedan, och API:t som i [CONTRIBUTING](CONTRIBUTING.md#köra-apit-lokalt).
+Hur testerna körs står i [Köra testerna](#köra-testerna). I Del B kommer här också:
 
 - hur man kör hela lösningen lokalt, med API:t och databasen,
 - testkonton per roll, med påhittade lösenord,
@@ -359,6 +360,32 @@ npm run dev
 | `npm run lint` | Kontrollerar koden med ESLint |
 | `npm run format:check` | Kontrollerar formateringen med Prettier. `npm run format` rättar den |
 | `npm run build` | Typkontrollerar och bygger produktionsversionen i `frontend/dist/` |
+
+### Köra testerna
+
+Backendens tester kräver .NET 10 SDK och Docker. Integrationstesterna startar en egen PostgreSQL-container med
+Testcontainers och tar bort den efteråt, så databasen i `compose.yaml` och user-secrets behövs inte. Kommandona körs i
+`backend/`.
+
+```bash
+dotnet test                                   # alla tester
+dotnet test tests/Servicelogg.UnitTests       # bara enhetstesterna, utan Docker
+dotnet test --filter "Krav=AK-x.y.z"          # testerna för ett acceptanskriterium, till exempel AK-2.3.2
+dotnet test --filter "Abuse=MB-n.k"           # testerna för en missbruksberättelse, till exempel MB-1.1
+```
+
+Filtret körs i båda testprojekten, och ett projekt utan träff skriver `No test matches the given testcase filter`,
+också när det andra projektet har träffar. Ett filter som inte träffar något test alls avslutas ändå med 0, som om
+allt var grönt. Kontrollera därför antalet, så att ett felstavat id inte ser ut som ett godkänt krav:
+
+- **I en terminal** står `Test summary: total: n; failed: 0; …` sist. Utan träff är n 0.
+- **När utdata går till en fil, och i CI,** skriver varje projekt med träffar en rad
+  `Passed!  - Failed: 0, Passed: n, … Total: n`. Utan träff finns ingen sådan rad.
+
+n ska stämma med antalet tester som är märkta med kravet.
+
+Frontendens tester körs med `npm test` i `frontend/`. Reglerna för testerna, och hur ett test skrivs, står i
+[CONTRIBUTING](CONTRIBUTING.md#tester).
 
 ## AI i arbetet
 
