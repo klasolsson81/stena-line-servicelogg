@@ -92,6 +92,9 @@ html:has(.dock) { scroll-padding-bottom: calc(56px + var(--space-3) * 2 + var(--
   color: inherit; text-decoration: none;
 }
 li + li .problem { border-top: var(--line-width) solid var(--color-line); }
+/* The group clips at its inner radius; matching it lets the focus ring follow the outer corners */
+li:first-child > .problem { border-top-left-radius: calc(var(--radius) - var(--line-width)); border-top-right-radius: calc(var(--radius) - var(--line-width)); }
+li:last-child > .problem { border-bottom-left-radius: calc(var(--radius) - var(--line-width)); border-bottom-right-radius: calc(var(--radius) - var(--line-width)); }
 .problem:hover { background: var(--color-bg); }
 .problem:focus-visible { outline-offset: calc(var(--focus-width) * -1); }
 .problem .row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
