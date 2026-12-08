@@ -37,7 +37,9 @@ flowchart LR
 3. **Små commits** i formatet `<prefix>: <vad, på svenska>`, till exempel `docs: lägg till intressenter`.
 4. **En PR per issue**, med `Closes #<nr>` i beskrivningen. [PR-mallen](.github/pull_request_template.md) har
    avsnitten Vad, Varför och Hur testat och en checklista. När PR:en är länkad till issuet flyttas kortet automatiskt
-   till In review.
+   till In review. En PR som bara gör en del av issuet har `Refs #<nr>` i stället. Kommer den från en branch som
+   skapats med `gh issue develop`, blir den ändå kopplad till issuet under Development och stänger det vid merge, så
+   kopplingen tas bort i PR:ens sidofält (Development) före merge.
 5. **Merge commit**, inte squash, så att varje commit finns kvar i historiken. Det är där det syns att ett test var
    rött innan det blev grönt. Issuet stängs och kortet flyttas automatiskt till Done.
 
@@ -146,7 +148,7 @@ Gäller varje issue:
 - Det som står under *Klart när* är uppfyllt och avbockat.
 - Status, Priority, Size, Typ och Iteration är ifyllda, Role där issuet gäller en användarroll, och milestone är
   satt.
-- Mergad via PR med `Closes #<nr>`, med gröna kontroller när CI finns.
+- Mergad via PR med `Closes #<nr>`, med grön `ci-status`.
 - Dokumentation som ändringen påverkar är uppdaterad, i `docs/` och README.
 - Inga hemligheter och inga riktiga personuppgifter. All data är påhittad.
 - AI-hjälp är loggad i [`docs/ai-logg.md`](docs/ai-logg.md).
