@@ -295,7 +295,9 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
    databasfrågan (404) och sist reglerna för en post som rollen får se. En token med ändrat claim har fel signatur och
    ger 401 (MB-4.2). Rollkraven är namngivna policyer, registrerade på ett ställe i `AuthorizationSetup` (#42):
    `UnitStaff` (Personal och Skiftledare med en enhet), `ShiftLeader` (Skiftledare med en enhet), `ShipShiftLeader`
-   (Skiftledare ombord, för avgångsmeddelandena) och `RouteManager` (Ruttansvarig).
+   (Skiftledare ombord, för avgångsmeddelandena) och `RouteManager` (Ruttansvarig). Policyerna och servicarna läser
+   användaren och enheten på samma ställe, `CurrentUser.Read`, så en token som en policy släpper in ger aldrig 500 i
+   servicen. En token som `Read` inte kan läsa ger 403.
 
 ### Ett anrop genom lagren
 
