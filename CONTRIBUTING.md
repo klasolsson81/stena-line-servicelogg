@@ -215,7 +215,8 @@ dotnet build
 dotnet format --verify-no-changes
 ```
 
-- I Development finns OpenAPI-dokumentet på `http://localhost:5080/openapi/v1.json`, och CORS tillåter frontenden på
+- I Development finns OpenAPI-dokumentet på `http://localhost:5080/openapi/v1.json`. Det ligger bakom
+  fallback-policyn som allt annat och hämtas med en access token från inloggningen. CORS tillåter frontenden på
   `http://localhost:5173` (`Frontend:Origin` i `appsettings.Development.json`). I andra miljöer finns inget
   OpenAPI-dokument, och `Frontend:Origin` måste sättas, till exempel med miljövariabeln `Frontend__Origin`. Annars
   startar inte API:t.
@@ -271,6 +272,20 @@ Ett anrop går controllers → services → repositories → EF Core.
 - **`CancellationToken`** tas emot i controllerns action och skickas vidare genom service och repository till EF Core,
   så att ett avbrutet anrop också avbryter databasfrågan.
 
+### Behörighet
+
+- **Allt kräver inloggning** genom fallback-policyn i `Setup/AuthorizationSetup.cs`. En ny endpoint är alltså stängd
+  tills någon öppnar den med `[AllowAnonymous]` eller `.AllowAnonymous()`. De öppna endpointerna står i
+  `OpenEndpoints` i `tests/Servicelogg.IntegrationTests/Setup/AuthorizationSetupTests.cs`, och testet där blir rött
+  för en endpoint som är öppen utan att stå i listan.
+- **Rollkrav anges med en namngiven policy**, `[Authorize(Policy = Policies.UnitStaff)]`, aldrig med roller direkt i
+  en controller. Policyerna motsvarar kolumnerna i [behörighetsmatrisen](docs/06-teknisk-plan.md#behörighetsmatris)
+  och registreras på ett ställe, i `AuthorizationSetup`. En endpoint som alla roller får anropa har ingen policy.
+- **Användaren läses ur token** med `CurrentUser.From(User)`: id från `sub`, roll från `role` och enhet från
+  `unit_type` och `unit_id`. Servicen tar emot `CurrentUser`, aldrig en enhet från anropet.
+- **Avgränsningen ligger i databasfrågan.** Repositoryt tar emot enheten och filtrerar på den i `Where`, och en post
+  utanför avgränsningen ger `null`, som controllern gör till 404. Ingen kontroll i en if-sats efter hämtningen.
+
 ### DTO:er och mass assignment
 
 - **DTO:er ut, aldrig entiteter.** En controller returnerar bara response-DTO:er, så att entiteternas övriga fält inte
@@ -279,9 +294,10 @@ Ett anrop går controllers → services → repositories → EF Core.
   enligt [behörighetsmatrisen](docs/06-teknisk-plan.md#behörighetsmatris), skaparen och tidpunkterna, finns inte i
   request-DTO:n och sätts av servern från token och `TimeProvider`. Okända fält i JSON ignoreras, så ett extra fält
   som `role` eller `shipId` i en body ändrar ingenting (mass assignment, MB-2.3).
-- **Fälten skickas i camelCase och enums som text**, till exempel `"High"`. Ett enumvärde som skickas som tal, eller
-  ett namn som inte finns, till exempel `"Huge"`, ger 400 redan när JSON läses. Ett enumfält i en request-DTO följer
-  dessutom regeln under [Validering](#validering).
+- **Fälten skickas i camelCase och enums som text**, till exempel `"High"`. Ett enumvärde som skickas som tal, ett
+  namn som inte finns, till exempel `"Huge"`, eller en lista, till exempel `"Medium, High"`, ger 400 redan när JSON
+  läses. Controllerna läser enums med `EnumNameConverter`, som bara godtar exakt ett av enumens namn. Ett enumfält i en
+  request-DTO följer dessutom regeln under [Validering](#validering).
 
 ### Validering
 
@@ -291,9 +307,11 @@ Ett anrop går controllers → services → repositories → EF Core.
   bara blanksteg.
 - **Ett enumfält i en request-DTO** deklareras nullable med `[Required, EnumDataType(typeof(T))]`, till exempel
   `[Required, EnumDataType(typeof(ProblemSeverity))] ProblemSeverity? Severity`. Utan `?` blir ett fält som saknas
-  tyst värdet 0 (`Low`), eftersom `[Required]` inte ser att ett värde saknas i en typ som inte kan vara null. Utan
-  `EnumDataType` går `"Medium, High"` igenom, eftersom det tolkas som flaggor och blir värdet 3, som inte finns i
-  enumen. Med regeln ger båda 400.
+  tyst värdet 0 (`Low`), eftersom `[Required]` inte ser att ett värde saknas i en typ som inte kan vara null.
+  `EnumDataType` underkänner ett värde som inte finns i enumen. Det behövs när enumen inte läses från JSON, till
+  exempel i en query, där ramverket läser `"Medium, High"` som flaggor och får värdet 3. Men en lista kan också bli ett
+  värde som finns: `Cabin` är 0, så `"Cabin, Other"` blir `Other`. Därför godtar `EnumNameConverter` bara ett namn
+  i JSON, och en query med en enum behöver samma kontroll när den byggs.
 - **Reglerna**, som beror på data, tid eller vem som anropar, prövas i servicen.
 
 ### Statuskoder
@@ -307,7 +325,7 @@ Samma utfall ger samma statuskod i alla endpoints, och felsvar skickas alltid so
 | Lyckat, utan innehåll | 204 | `NoContent()` |
 | Ogiltig indata | 400 med felen per fält | Automatiskt från attributen, eller `ValidationProblem(...)` |
 | Posten finns inte, eller ligger utanför avgränsningen | 404 | `NotFound()` |
-| Krock med befintligt tillstånd | 409 | `Conflict()` |
+| Krock med befintligt tillstånd | 409 | `Problem(title: "...", statusCode: StatusCodes.Status409Conflict)`, med en titel som säger vad som krockar |
 
 401 kommer från inloggningen (#41) och policyerna
 ([#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)), 403 från policyerna och 429 från rate

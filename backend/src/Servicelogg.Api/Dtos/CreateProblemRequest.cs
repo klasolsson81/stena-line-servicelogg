@@ -7,8 +7,9 @@ namespace Servicelogg.Api.Dtos;
 // server, so a field like role, shipId or status in the JSON is ignored (MB-2.3).
 public sealed record CreateProblemRequest
 {
-    // Nullable, so that a missing value fails [Required] instead of becoming the enum's first value. EnumDataType
-    // rejects a list like "Cabin, Other" that the JSON converter reads as flags (#37).
+    // Nullable, so that a missing value fails [Required] instead of becoming the enum's first value. A number, an
+    // unknown name and a list like "Cabin, Other" already fail when EnumNameConverter reads the JSON. EnumDataType is
+    // the rule for every enum in a request DTO (CONTRIBUTING, Validering).
     [Required, EnumDataType(typeof(ProblemCategory))]
     public ProblemCategory? Category { get; init; }
 
