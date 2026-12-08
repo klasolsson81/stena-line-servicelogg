@@ -37,7 +37,8 @@ public class AuthControllerTests(PostgresFixture postgres)
         var body = await ReadBodyAsync(response);
         Assert.Equal(["accessToken", "expiresAt"], body.Select(property => property.Key).Order());
         var token = new JsonWebToken(body["accessToken"]!.GetValue<string>());
-        var userId = await api.QueryDatabaseAsync(db => db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync());
+        var userId = await api.QueryDatabaseAsync(db =>
+            db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync(TestContext.Current.CancellationToken));
         Assert.Equal(userId, token.Subject);
         Assert.Equal(role, token.GetClaim("role").Value);
         Assert.Equal(unitType, ValueOrNull(token, "unit_type"));
@@ -104,7 +105,8 @@ public class AuthControllerTests(PostgresFixture postgres)
 
         await AssertOne401WithOneCheckAsync(client, hasher, UnknownEmail, SeedAccounts.Password);
 
-        var realHash = await api.QueryDatabaseAsync(db => db.Users.Select(u => u.PasswordHash!).FirstAsync());
+        var realHash = await api.QueryDatabaseAsync(db =>
+            db.Users.Select(u => u.PasswordHash!).FirstAsync(TestContext.Current.CancellationToken));
         Assert.Equal(HashHeader(realHash), HashHeader(hasher.LastVerifiedHash!));
     }
 
@@ -275,8 +277,14 @@ public class AuthControllerTests(PostgresFixture postgres)
 
     private static Task<string?> UnitIdAsync(ApiFactory api, string? unitType, string? unitName) => unitType switch
     {
-        "Ship" => api.QueryDatabaseAsync(db => db.Ships.Where(s => s.Name == unitName).Select(s => (string?)s.Id.ToString()).SingleAsync()),
-        "Terminal" => api.QueryDatabaseAsync(db => db.Terminals.Where(t => t.Name == unitName).Select(t => (string?)t.Id.ToString()).SingleAsync()),
+        "Ship" => api.QueryDatabaseAsync(db => db.Ships
+            .Where(s => s.Name == unitName)
+            .Select(s => (string?)s.Id.ToString())
+            .SingleAsync(TestContext.Current.CancellationToken)),
+        "Terminal" => api.QueryDatabaseAsync(db => db.Terminals
+            .Where(t => t.Name == unitName)
+            .Select(t => (string?)t.Id.ToString())
+            .SingleAsync(TestContext.Current.CancellationToken)),
         _ => Task.FromResult<string?>(null),
     };
 }

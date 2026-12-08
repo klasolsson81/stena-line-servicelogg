@@ -16,7 +16,12 @@ public class TokenServiceTests
 
     public TokenServiceTests()
     {
-        var options = new JwtOptions { Issuer = "servicelogg-test", Audience = "servicelogg-test", Key = new string('k', 32) };
+        var options = new JwtOptions
+        {
+            Issuer = "servicelogg-test",
+            Audience = "servicelogg-test",
+            Key = new string('k', 32),
+        };
         tokens = new TokenService(Options.Create(options), time);
     }
 

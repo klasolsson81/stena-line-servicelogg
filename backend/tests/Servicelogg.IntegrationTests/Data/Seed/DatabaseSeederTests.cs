@@ -75,7 +75,8 @@ public class DatabaseSeederTests(PostgresFixture postgres)
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
 
-        var hashes = await api.QueryDatabaseAsync(db => db.Users.Select(u => u.PasswordHash).ToListAsync());
+        var hashes = await api.QueryDatabaseAsync(db =>
+            db.Users.Select(u => u.PasswordHash).ToListAsync(TestContext.Current.CancellationToken));
 
         var hasher = new PasswordHasher<AppUser>();
         var anyUser = new AppUser { DisplayName = "" };
