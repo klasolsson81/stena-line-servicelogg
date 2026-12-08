@@ -342,6 +342,10 @@ dotnet test --filter "Krav=AK-x.y.z"          # testerna för ett acceptanskrite
 dotnet test --filter "Abuse=MB-n.k"           # testerna för en missbruksberättelse, till exempel MB-1.1
 ```
 
+Ett filter som inte träffar något test skriver `No test matches the given testcase filter` och avslutas ändå med 0,
+som om allt var grönt. Kontrollera därför antalet i sammanfattningen (`Total:`), så att ett felstavat id inte ser ut
+som ett godkänt krav.
+
 Frontendens tester körs med `npm test` i `frontend/`. Reglerna för testerna, och hur ett test skrivs, står i
 [CONTRIBUTING](CONTRIBUTING.md#tester).
 
