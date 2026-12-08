@@ -283,6 +283,10 @@ Ett anrop går controllers → services → repositories → EF Core.
   och registreras på ett ställe, i `AuthorizationSetup`. En endpoint som alla roller får anropa har ingen policy.
 - **Användaren läses ur token** med `CurrentUser.From(User)`: id från `sub`, roll från `role` och enhet från
   `unit_type` och `unit_id`. Servicen tar emot `CurrentUser`, aldrig en enhet från anropet.
+- **Tokenen tolkas på ett ställe**, i `CurrentUser.Read`. Den godtar bara claimen som `TokenService` skriver dem: ett
+  id, en känd roll och för en enhet en känd typ och ett positivt id, vart och ett exakt en gång. Fallback-policyn och
+  de namngivna policyerna kräver att `Read` kan läsa användaren, och enhetskravet använder `Read`s enhet. En token som
+  en policy släpper in kan alltså alltid läsas i servicen, och en token som inte kan läsas ger 403, aldrig 500.
 - **Avgränsningen ligger i databasfrågan.** Repositoryt tar emot enheten och filtrerar på den i `Where`, och en post
   utanför avgränsningen ger `null`, som controllern gör till 404. Ingen kontroll i en if-sats efter hämtningen.
 
@@ -447,8 +451,10 @@ Ett test prövar en regel, och namnet säger vad som ska gälla, till exempel
 
 En fake är en klass i testprojektet som implementerar repositoryts interface med en lista i minnet. Servicen får
 faken och en `FakeTimeProvider` via konstruktorn, precis som den får det riktiga repositoryt och `TimeProvider` i
-API:t. Exemplet visar mönstret för AK-2.3.2, där ett Hög-problem i terminalen markeras efter 8 timmar. Namnen på
-servicen, repositoryt och metoderna bestäms i storyn.
+API:t. Exemplet visar mönstret för AK-2.3.2, där ett Hög-problem i terminalen markeras efter 8 timmar, och bara de
+delar som regeln behöver. `GetOpenAsync` och `IsFlagged` finns inte än, utan kommer med US-2.3, där deras namn
+bestäms. De riktiga fakarna ligger i `backend/tests/Servicelogg.UnitTests/Repositories/`, och
+`Services/ProblemServiceTests.cs` där bredvid testar reglerna för att logga och läsa ett problem på samma sätt.
 
 ```csharp
 public class FakeProblemRepository : IProblemRepository
@@ -456,6 +462,8 @@ public class FakeProblemRepository : IProblemRepository
     private readonly List<Problem> problems = [];
 
     public void Add(Problem problem) => problems.Add(problem);
+
+    // … de övriga metoderna i IProblemRepository
 
     public Task<List<Problem>> GetOpenAsync(int terminalId, CancellationToken cancellationToken) =>
         Task.FromResult(problems.Where(p => p.TerminalId == terminalId && p.Status == ProblemStatus.Open).ToList());
@@ -466,6 +474,7 @@ public class ProblemServiceTests
     // 08:00 i Stockholm.
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 10, 7, 0, 0, TimeSpan.Zero));
     private readonly FakeProblemRepository problems = new();
+    private readonly FakeDepartureRepository departures = new();
 
     [Fact]
     [Trait("Krav", "AK-2.3.2")]
@@ -478,7 +487,7 @@ public class ProblemServiceTests
             CreatedAt = time.GetUtcNow(),
             // … de övriga fälten
         });
-        var service = new ProblemService(problems, time);
+        var service = new ProblemService(problems, departures, time);
 
         time.Advance(TimeSpan.FromHours(8) - TimeSpan.FromSeconds(1)); // 15:59:59
         Assert.False((await service.GetOpenAsync(terminalId: 1, TestContext.Current.CancellationToken)).Single().IsFlagged);
