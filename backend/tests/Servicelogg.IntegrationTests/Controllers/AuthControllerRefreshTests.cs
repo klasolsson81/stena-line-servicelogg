@@ -347,17 +347,18 @@ public class AuthControllerRefreshTests(PostgresFixture postgres)
             db.RefreshTokens.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
 
     private static ApiFactory WithInterceptor(
-        PausingCommandInterceptor interceptor, string database, AbortedRequestSignal? aborted = null) => new(database)
-    {
-        TestServices = services =>
+        PausingCommandInterceptor interceptor, string database, AbortedRequestSignal? aborted = null) =>
+        new(database)
         {
-            services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(interceptor));
-            if (aborted is not null)
+            TestServices = services =>
             {
-                services.AddSingleton<IStartupFilter>(aborted);
-            }
-        },
-    };
+                services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(interceptor));
+                if (aborted is not null)
+                {
+                    services.AddSingleton<IStartupFilter>(aborted);
+                }
+            },
+        };
 
     // Sends a refresh, cancels it as a client that hangs up while the server is held, lets the server go on and
     // waits until it has finished the request.
