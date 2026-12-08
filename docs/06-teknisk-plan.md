@@ -316,10 +316,12 @@ och lyckat blir 200 med en DTO.
 
 Byggd i #38. Koden ligger i `backend/src/Servicelogg.Api/Data/`.
 
-- **Motorn är PostgreSQL 17**, samma motor lokalt (tjänsten `db` i `compose.yaml`), i testerna (Testcontainers, #40),
-  i Docker compose för hela lösningen (#14) och i driften (Render Postgres, #47). Migreringarna skrivs för en viss
-  motor, och en annan motor i testerna kan dölja fel som bara syns i den riktiga, till exempel hur text jämförs, hur
-  tidpunkter med tidszon sparas och hur check constraints skrivs.
+- **Motorn är PostgreSQL 17.** Render, som valdes för driften (#47), har hanterad PostgreSQL i gratisnivån. Därför kan
+  samma motor köras lokalt (tjänsten `db` i `compose.yaml`), i testerna (Testcontainers, #40), i Docker compose för hela
+  lösningen (#14) och i driften. Migreringarna skrivs för en viss motor, och en annan motor i testerna kan dölja fel som
+  bara syns i den riktiga, till exempel hur text jämförs, hur tidpunkter med tidszon sparas och hur check constraints
+  skrivs. Major-versionen låses till 17 i `compose.yaml` och i Testcontainers-imagen (#40), och databasen hos Render
+  skapas med samma major-version (#47), så att alla miljöer kör samma version.
 - **`AppDbContext`** ärver `IdentityDbContext<AppUser>`, så Identitys tabeller (`AspNetUsers`, `AspNetRoles`,
   `AspNetUserRoles` med flera) ligger i samma databas och samma migrering som domänens tabeller. Den registreras med
   `AddDatabase` i `Setup/DatabaseSetup.cs` och får connection string från `ConnectionStrings:Default`.
@@ -327,8 +329,8 @@ Byggd i #38. Koden ligger i `backend/src/Servicelogg.Api/Data/`.
   kontrollerar värden det när appen byggs (`ValidateScopes` och `ValidateOnBuild`).
 - **Konfigurationen** ligger i en `IEntityTypeConfiguration<T>` per entitet i `Data/Configurations/`: längder,
   relationer, index och check constraints. Längderna är desamma som i [DTO:erna](#dtoer). Relationerna har
-  `Restrict` vid borttagning, eftersom inget raderas (KF-6). Bara en användares refresh tokens tas bort med
-  användaren.
+  `Restrict` vid borttagning, eftersom inget raderas (KF-6). Av domänens relationer tas bara en användares refresh
+  tokens bort med användaren. Identitys egna tabeller (`AspNetUserRoles` med flera) har `Cascade` som standard.
 - **Tid och enums.** `DateTimeOffset` blir `timestamp with time zone`, och Npgsql vägrar spara en tidpunkt som inte är
   i UTC. Enums sparas som text, till exempel `Cabin`, `High` och `Open`, så att databasen går att läsa utan koden och ett
   nytt värde i en enum inte ändrar betydelsen av de gamla. Texten sorteras i bokstavsordning (`High`, `Low`,
@@ -344,8 +346,15 @@ Byggd i #38. Koden ligger i `backend/src/Servicelogg.Api/Data/`.
   anrop: först `MigrateAsync`, sedan seeden. Render Hobby har inget gratis steg före driftsättningen där migreringen
   annars kunde köras. `MigrateAsync` låser historiktabellen medan den kör och gör ingenting när databasen redan har
   alla migreringar. Har modellen ändringar som saknas i en migrering kastar EF Core ett fel, och API:t startar inte.
+- **Underlag till containern och driften (#14 och #47).**
+  - Containerimagen måste ha tzdata, eftersom `TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm")` i seeden
+    annars kastar. `aspnet:10.0` (Ubuntu) har det, men chiseled och alpine har det bara i `-extra`-varianterna.
+  - `ConnectionStrings__Default` skrivs i nyckel-värde-format (`Host=…;Database=…;Username=…;Password=…;SSL Mode=…`),
+    eftersom Npgsql inte läser Renders `postgresql://`-URL.
 - **Seeden** (`Data/Seed/`) körs efter migreringen vid varje start, i en transaktion, och läser tiden från
-  `TimeProvider`:
+  `TimeProvider`. Transaktionen börjar med ett advisory lock (`pg_advisory_xact_lock`), så att två instanser som
+  startar samtidigt mot samma databas, till exempel flera testvärdar i #40, seedar en i taget. Utan låset hittar båda
+  att en rad saknas, båda lägger till den, och den andra kraschar på ett unikt index. Seeden gör så här:
   - Rutten Göteborg–Frederikshavn, fartygen M/S Nordvind och M/S Sydvind, terminalerna i Göteborg och Frederikshavn,
     rollerna och användarna läggs till om de saknas. De letas upp på namn och på normaliserad e-post.
   - Avgångarna är ett tidsschema för varje dygn från nu − 400 till nu + 90 dygn, räknat i `Europe/Stockholm`. Varje
