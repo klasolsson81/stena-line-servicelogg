@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
+using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -89,7 +89,7 @@ public class AuthControllerTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Unauthorized, wrongEmail.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
         var problem = await ProblemWithoutTraceIdAsync(wrongEmail);
-        Assert.False(string.IsNullOrWhiteSpace(JsonNode.Parse(problem)!["title"]?.GetValue<string>()));
+        Assert.False(string.IsNullOrWhiteSpace(JsonNode.Parse(problem.Body)!["title"]?.GetValue<string>()));
         Assert.Equal(problem, await ProblemWithoutTraceIdAsync(wrongPassword));
     }
 
@@ -160,6 +160,41 @@ public class AuthControllerTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.OK, unlocked.StatusCode);
     }
 
+    [Theory]
+    [InlineData("""{ "password": "Servicelogg-Demo-2026" }""", "email")]
+    [InlineData("""{ "email": "   ", "password": "Servicelogg-Demo-2026" }""", "email")]
+    [InlineData("""{ "email": "malin.lind@servicelogg.test" }""", "password")]
+    public async Task A_login_without_email_or_password_gives_400_with_the_field(string json, string field)
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+
+        var response = await PostJsonAsync(api.CreateClient(), json);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
+        var fields = problem!["errors"]!.AsObject().Select(error => error.Key);
+        Assert.Contains(field, fields, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task A_login_with_broken_json_gives_400_without_a_stack_trace()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+
+        var response = await PostJsonAsync(api.CreateClient(), """{ "email": "malin.lind@servicelogg.test", """);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(" at ", body);
+        Assert.DoesNotContain("Exception", body);
+    }
+
+    private static Task<HttpResponseMessage> PostJsonAsync(HttpClient client, string json) =>
+        client.PostAsync(
+            "/api/auth/login",
+            new StringContent(json, Encoding.UTF8, "application/json"),
+            TestContext.Current.CancellationToken);
+
     private static Task<HttpResponseMessage> LoginAsync(HttpClient client, string email, string password) =>
         client.PostAsJsonAsync("/api/auth/login", new { email, password }, TestContext.Current.CancellationToken);
 
@@ -176,11 +211,12 @@ public class AuthControllerTests(PostgresFixture postgres)
     }
 
     // The trace id differs between two calls. Everything else in the ProblemDetails must be the same.
-    private static async Task<string> ProblemWithoutTraceIdAsync(HttpResponseMessage response)
+    private static async Task<(string? ContentType, string Body)> ProblemWithoutTraceIdAsync(
+        HttpResponseMessage response)
     {
         var problem = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
         problem!.Remove("traceId");
-        return $"{response.Content.Headers.ContentType} {problem.ToJsonString()}";
+        return (response.Content.Headers.ContentType?.ToString(), problem.ToJsonString());
     }
 
     private static async Task FailFiveTimesAsync(HttpClient client, string email)
