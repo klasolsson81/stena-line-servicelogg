@@ -1,5 +1,7 @@
 # Visuella riktningar
 
+B Fält är vald, se [Vald visuell riktning](../README.md#vald-visuell-riktning).
+
 Tre riktningar för hur appen ska se ut, att välja mellan inför Del B (#96). Alla tre är ett lugnt operativt verktyg
 för jobbtelefonen och skiljer sig bara i utseende. Vyer, flöden och texter kommer från [prototypen](../prototyp/), som
 fortfarande bestämmer vad som finns på varje vy.
@@ -36,7 +38,7 @@ Före merge går det att öppna HTML-filerna direkt från repot i webbläsaren.
 | Textstorlekar | 13, 14, 16, 18 och 22 px | 14, 15, 17, 20 och 26 px | 13, 15, 16, 20 och 28 px |
 | Bakgrund | Vit, kall grå yta | Varm ljusgrå, vita grupper | Vit, grafitband `#23282c` överst |
 | Hörnradie | 4 px | 12 px | 2 px |
-| Klickyta | 44 px | 48 px | 44 px |
+| Klickyta (`--tap`) | 44 px | 48 px | 44 px |
 | Ikon för svårighetsgrad | Staplar: tre fyllda för Hög, två för Medel, en för Låg | Former: triangel med utropstecken, romb, cirkel | Vinklar: dubbel uppåt, lika med, nedåt |
 | Svårighetsgrad i listan | Ikon och text i en kolumn till vänster | Färgad kant till vänster på raden, ikon och text | Fylld skylt med vit ikon och text |
 | Öppen mer än ett skift | Raden tonas röd med röd kant, klockikon och text | Ett tonat rött fält överst i raden, klockikon och text | En grafitskylt med klockikon och text |
@@ -113,10 +115,12 @@ knappar, val som radioknappar och textfält.
 
 ## Gemensamt för alla tre
 
-- **Samma tokennamn.** Varje riktning har en `tokens.css` med CSS-variabler: `--color-*`, `--font-*`, `--text-*`,
-  `--weight-*`, `--leading-*`, `--space-1` till `--space-8` (4 och 8 px), `--tap`, `--radius`, `--line-width` och
-  `--focus-width`. Bara värdena skiljer, så den valda riktningens fil kan flyttas över som den är. `skarm.css` har
-  skärmarnas regler och läser bara tokens.
+- **Gemensamma grundnamn.** Varje riktning har en `tokens.css` med CSS-variabler: `--color-*`, `--font-*`,
+  `--text-*`, `--weight-*`, `--leading-*`, `--space-1` till `--space-8` (4 och 8 px), `--tap`, `--radius`,
+  `--line-width` och `--focus-width`. Grundnamnen är desamma i alla tre, med värden som skiljer. B lägger till
+  `--color-on-severity` för vit text på fylld svårighetsfärg. C lägger till `--color-band`, `--color-on-band`,
+  `--color-on-band-muted` och `--color-focus-on-band` för grafitbandet, `--color-on-severity` för skyltarna och
+  `--font-display` för rubriker, knappar och siffror. `skarm.css` har skärmarnas regler och läser bara tokens.
 - **Färg.** Neutrala grå, en accentfärg och tre färger för svårighetsgrad. Accenten används bara till primärknappen,
   länkar och valt läge. Hög är röd `#b3261e` och Medel bärnsten `#8a5300` i alla tre. Låg är grå med avsikt, så att
   den inte tävlar med Hög och Medel. Ingen riktning använder rött och marinblått ihop, och ingen har logotyp.
@@ -125,9 +129,10 @@ knappar, val som radioknappar och textfält.
 - **Öppen mer än ett skift** syns direkt på raden med klockikon och texten *Öppen mer än ett skift*, inte bara med färg.
 - **Siffror** står med tabulära siffror (`font-variant-numeric: tabular-nums`), så tider och antal står i linje.
 - **Linjer i stället för skuggor**, en hörnradie per riktning och inga övertoningar, glas eller glöd.
-- **Tillgänglighet (WCAG 2.2 AA).** Klickytor på minst 44 px, en synlig fokusring på 3 px och en etikett på varje fält.
-  Kategori och svårighetsgrad är grupper med `fieldset` och `legend`, och ikonerna är dolda för skärmläsare eftersom
-  texten står bredvid. Kontrasten är uppmätt (se [Kontrast](#kontrast)).
+- **Tillgänglighet (WCAG 2.2 AA).** B Fält har klickytor på minst 48 px i alla tre vyerna. A och C har mindre mål
+  vid Skriv ny i V-2 och i V-7, till exempel Logga ut och Visa detaljer, eftersom de inte byggs. Alla tre har en synlig
+  fokusring på 3 px och en etikett på varje fält. Kategori och svårighetsgrad är grupper med `fieldset` och `legend`,
+  och ikonerna är dolda för skärmläsare eftersom texten står bredvid. Kontrasten är uppmätt (se [Kontrast](#kontrast)).
 - **Mörkt läge är inte gjort.** Det är inte nästan gratis: svårighetsfärgerna och de tonade bakgrunderna behöver egna
   värden och en egen kontrastmätning.
 
@@ -178,8 +183,7 @@ Alla par klarar kraven i alla tre riktningar. Lägst ligger:
 
 ## Till frontendgrunden
 
-När en riktning är vald flyttas dess `tokens.css` till `frontend/`. Namnen för färg, typsnitt, textstorlek och
+Frontendgrunden (#39) flyttar B Fälts `tokens.css` till `frontend/`. Namnen för färg, typsnitt, textstorlek och
 radavstånd följer Tailwind 4:s namnrymder i `@theme`. Där heter `--weight-*` i stället `--font-weight-*`, avstånden
-bygger på `--spacing`, och `--font-numeric` är ingen typsnittsfamilj utan motsvarar klassen `tabular-nums`. Ikonerna
-har närmaste motsvarighet i lucide-react: `signal-high`, `signal-medium` och `signal-low` för A, `triangle-alert`,
-`diamond` och `circle` för B, och `chevrons-up`, `equal` och `chevron-down` för C.
+bygger på `--spacing`, och `--font-numeric` är ingen typsnittsfamilj utan motsvarar klassen `tabular-nums`. B:s
+ikoner för svårighetsgrad har närmaste motsvarighet i lucide-react: `triangle-alert`, `diamond` och `circle`.

@@ -1,4 +1,4 @@
-/* Direction A – Logg. Design tokens as CSS custom properties: same names in all three directions, different values. */
+/* Direction A – Logg. Design tokens as CSS custom properties. The base names are shared by all three directions. */
 
 @font-face {
   font-family: "IBM Plex Sans";

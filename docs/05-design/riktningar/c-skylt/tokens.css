@@ -1,4 +1,6 @@
-/* Direction C – Skylt. Design tokens as CSS custom properties: same names in all three directions, different values. */
+/* Direction C – Skylt. Design tokens as CSS custom properties. The base names are shared by all three directions;
+   C adds --color-band, --color-on-band, --color-on-band-muted, --color-focus-on-band, --color-on-severity and
+   --font-display. */
 
 @font-face {
   font-family: "Barlow";

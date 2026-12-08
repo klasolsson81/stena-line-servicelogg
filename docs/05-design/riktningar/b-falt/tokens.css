@@ -1,4 +1,5 @@
-/* Direction B – Fält. Design tokens as CSS custom properties: same names in all three directions, different values. */
+/* Direction B – Fält. Design tokens as CSS custom properties. The base names are shared by all three directions;
+   B adds --color-on-severity. */
 
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
