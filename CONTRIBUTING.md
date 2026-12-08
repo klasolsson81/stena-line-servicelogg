@@ -244,7 +244,8 @@ Ett anrop går controllers → services → repositories → EF Core.
   request-DTO:n och sätts av servern från token och `TimeProvider`. Okända fält i JSON ignoreras, så ett extra fält
   som `role` eller `shipId` i en body ändrar ingenting (mass assignment, MB-2.3).
 - **Fälten skickas i camelCase och enums som text**, till exempel `"High"`. Ett enumvärde som skickas som tal, eller
-  ett värde som inte finns i enumen, ger 400.
+  ett namn som inte finns, till exempel `"Huge"`, ger 400 redan när JSON läses. Ett enumfält i en request-DTO följer
+  dessutom regeln under [Validering](#validering).
 
 ### Validering
 
@@ -252,6 +253,11 @@ Ett anrop går controllers → services → repositories → EF Core.
 - **Formen** prövas med attribut på request-DTO:n, till exempel `[Required]` och `[StringLength]`. `[ApiController]`
   svarar då 400 med ProblemDetails och felen per fält, innan actionen körs. `[Required]` underkänner också en text med
   bara blanksteg.
+- **Ett enumfält i en request-DTO** deklareras nullable med `[Required, EnumDataType(typeof(T))]`, till exempel
+  `[Required, EnumDataType(typeof(ProblemSeverity))] ProblemSeverity? Severity`. Utan `?` blir ett fält som saknas
+  tyst värdet 0 (`Low`), eftersom `[Required]` inte ser att ett värde saknas i en typ som inte kan vara null. Utan
+  `EnumDataType` går `"Medium, High"` igenom, eftersom det tolkas som flaggor och blir värdet 3, som inte finns i
+  enumen. Med regeln ger båda 400.
 - **Reglerna**, som beror på data, tid eller vem som anropar, prövas i servicen.
 
 ### Statuskoder
