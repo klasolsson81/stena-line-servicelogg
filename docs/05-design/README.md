@@ -323,7 +323,7 @@ funktion.
 formuläret Logga problem (V-3) i de tre riktningarna.
 
 **Varför B Fält:**
-- Större knappar, 48 px, som är lättare att träffa med tummen.
+- Större klickytor, minst 48 px, och knappar på 56 px, som är lättare att träffa med tummen.
 - Helheten: rundare hörn, typsnittet Atkinson Hyperlegible Next, större text och varm bakgrund.
 - Priset är att översikten (V-2) och tabellen i V-7 blir mindre täta, och det accepterar jag.
 
