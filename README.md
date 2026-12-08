@@ -238,6 +238,29 @@ Det finns ingen kod att köra än. I Del B kommer här:
 README:n kompletteras i [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20). Hur man arbetar i
 repot, från issue till mergad PR, står i [CONTRIBUTING.md](CONTRIBUTING.md).
 
+### Starta frontenden lokalt
+
+Kräver Node.js 22, som i [`frontend/.nvmrc`](frontend/.nvmrc). Frontenden körs på `http://localhost:5173`, samma
+adress som `Frontend:Origin` i API:t, så att CORS släpper igenom anropen. `VITE_API_URL` i `frontend/.env` pekar ut
+API:t, som körs på `http://localhost:5080`.
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env
+npm run dev
+```
+
+Är port 5173 upptagen stoppar Vite i stället för att välja en annan port, som CORS skulle stoppa.
+
+| Kommando | Gör |
+|---|---|
+| `npm run dev` | Startar utvecklingsservern på `http://localhost:5173` |
+| `npm test` | Kör testerna med Vitest och Testing Library |
+| `npm run lint` | Kontrollerar koden med ESLint |
+| `npm run format:check` | Kontrollerar formateringen med Prettier. `npm run format` rättar den |
+| `npm run build` | Typkontrollerar och bygger produktionsversionen i `frontend/dist/` |
+
 ## AI i arbetet
 
 Repot, GitHub Project, backlogen, mallarna och dokumentationen av arbetssättet är framtagna med Claude Code, under

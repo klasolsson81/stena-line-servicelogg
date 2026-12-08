@@ -11,6 +11,7 @@ Uppdraget och leveranserna beskrivs i [README](README.md).
 - [GitHub Project](#github-project)
 - [Definition of Done](#definition-of-done)
 - [Konventioner](#konventioner)
+- [Frontend](#frontend)
 - [Sätta upp en ny dator](#sätta-upp-en-ny-dator)
 
 ## Från issue till main
@@ -158,6 +159,34 @@ Dessutom för kod, från byggfasen:
   [`.gitattributes`](.gitattributes) normaliserar radslut till LF.
 - Id-konventionerna (KF, E, US, AK, MB, UC, V, M) står i [README](README.md#spårbarhet).
 - Säkerhetstester körs bara mot den egna appen, aldrig mot Stena Lines system.
+
+## Frontend
+
+Reglerna gäller allt i [`frontend/`](frontend/). Hur frontenden startas står i
+[README](README.md#starta-frontenden-lokalt).
+
+- **Alla anrop till API:t går via `apiFetch`** i `src/lib/apiClient.ts`. Adressen kommer från `VITE_API_URL`.
+  Klienten avbryter ett anrop som inte svarar inom tidsgränsen, 15 sekunder om anropet inte anger en annan, och gör
+  om ett felsvar till ett `ApiError` med ett begripligt meddelande och valideringsfelen per fält. ESLint stoppar
+  `fetch` utanför klienten.
+- **Varje vy som hämtar data använder `QueryState`** i `src/components/QueryState.tsx`, ovanpå TanStack Query. Medan
+  data laddas visas vyns egen skeleton, inte en spinner över hela sidan. Ett fel visas med ett begripligt meddelande
+  och knappen Försök igen, och ett tomt resultat visas som tomt, inte som ett fel.
+- **Formulär validerar både i klienten och på servern.** Klienten har samma regler som request-DTO:n, så att
+  användaren får besked direkt. Servern validerar ändå allt, och varje valideringsfel från API:t
+  (`ApiError.fieldErrors`) visas vid sitt fält.
+- **Text från API:t visas som text i React.** `dangerouslySetInnerHTML` används inte, så att en sparad `<script>`
+  aldrig körs (MB-5.1, MB-5.2). ESLint stoppar det.
+- **Utseende.** Färger, typsnitt, hörnradie och rutnät kommer från tokens i `src/index.css`, inte från Tailwinds
+  standardpalett. Ikonerna kommer från lucide-react, aldrig emojis. Radix-primitiver läggs till först när en story
+  behöver en dialog, en meny eller ett val, och inget UI-kit används.
+- **Tillgänglighet enligt WCAG 2.2 AA.** Tryckytor på minst 44 px, synligt fokus, en etikett på varje fält och
+  `role="alert"` eller `aria-live` för fel och bekräftelser. Rörelser tar 150–200 ms och respekterar
+  `prefers-reduced-motion`.
+- **Tester** skrivs med Vitest och Testing Library mot mockade API-svar och ligger bredvid koden som
+  `*.test.ts` eller `*.test.tsx`. Ett test som bevisar ett acceptanskriterium eller en missbruksberättelse börjar
+  med id:t, till exempel `it('AK-1.1.4: sparar inte utan kategori', …)`, så att `npm test -- -t "AK-1.1.4"` kör
+  testerna för ett krav.
 
 ## Sätta upp en ny dator
 
