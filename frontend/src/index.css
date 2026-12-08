@@ -77,6 +77,8 @@
   /* Shape: one corner radius, lines instead of shadows */
   --radius-*: initial;
   --radius: 12px;
+  /* Outer corners of the first and last row inside a framed group: the radius minus the line */
+  --radius-inner: calc(var(--radius) - 1px);
   --shadow-*: initial;
 }
 
