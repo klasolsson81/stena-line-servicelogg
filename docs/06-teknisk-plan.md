@@ -277,7 +277,9 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
    andra kontroller (#41). Finns inte e-posten jämförs lösenordet mot en påhittad hash som hashern själv har skapat,
    och är kontot låst jämförs det ändå, så att svarstiden inte avslöjar om kontot finns (#41). Kontot låses i fem
    minuter efter fem misslyckade försök. Identity räknar spärren med `DateTimeOffset.UtcNow`, så `AppUserManager`
-   räknar den i stället med `TimeProvider`, samma klocka som tokenen (#41). Rate limitern begränsar antalet försök per
+   räknar den i stället med `TimeProvider`, samma klocka som tokenen (#41). `AppUserManager` räknar också varje fel med
+   en UPDATE i databasen och läser spärren därifrån efter lösenordskontrollen, så att försök som kommer samtidigt räknas
+   alla och rätt lösenord inte får en token när kontot just har låsts (#41). Rate limitern begränsar antalet försök per
    minut och svarar 429 över taket (#45, MB-4.1).
 2. `TokenService` utfärdar en JWT (HS256, 15 minuter) med `sub`, `role`, `unit_type` och `unit_id` från `AppUser`, och
    en refresh token (#44), som sparas som hash via `RefreshTokenRepository`. Tokenen innehåller inget namn och ingen
