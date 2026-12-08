@@ -285,6 +285,39 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
    databasfrågan (404) och sist reglerna för en post som rollen får se. En token med ändrat claim har fel signatur och
    ger 401 (MB-4.2).
 
+### Tokenlagringen
+
+Byggd i #43. React-appen håller access token **i minnet**, i sessionsmodulen `frontend/src/auth/session.ts`, och
+aldrig i `localStorage`, `sessionStorage` eller en cookie. Klienten använder inte refresh token i version 1.0 (#44).
+Inget av alternativen är helt säkert, så valet är en avvägning:
+
+| Var tokenen ligger | Skyddar mot | Skyddar inte mot | När sidan laddas om |
+|---|---|---|---|
+| **I minnet (valt)** | Ett skript eller tillägg som läser webbläsarens lagring, och någon som öppnar utvecklarverktygen på en delad enhet efteråt: tokenen finns inte sparad någonstans. CSRF, eftersom webbläsaren aldrig skickar tokenen av sig själv | XSS medan sidan är öppen: ett skript som körs i appen kan göra anrop i användarens namn | Tokenen är borta, och användaren loggar in igen |
+| `localStorage` | CSRF, av samma skäl | Varje skript på appens adress kan läsa tokenen, även långt senare, och skicka den vidare. Den ligger kvar på disken tills den går ut | Användaren är kvar inloggad |
+| `sessionStorage` | CSRF, av samma skäl | Som `localStorage`, men bara i fliken | Användaren är kvar inloggad i samma flik |
+| HttpOnly-cookie | Att ett skript läser tokenen, även vid XSS | CSRF: webbläsaren skickar cookien av sig själv, så API:t behöver `SameSite` och ett eget CSRF-skydd. XSS kan ändå göra anrop medan sidan är öppen | Användaren är kvar inloggad |
+
+**Varför minnet:**
+- Tokenen går inte att hitta i efterhand. Det passar en delad surfplatta ombord, där nästa person ska börja
+  utloggad.
+- En stulen access token gäller bara i 15 minuter (#41). En HttpOnly-cookie skyddar bättre mot XSS, men kräver att
+  API:t sätter och läser cookien och har CSRF-skydd, och #41 skickar tokenen som JSON. Var refresh token ska ligga
+  avgörs i #44.
+- XSS stoppas i stället av andra lager: React visar text som text, `dangerouslySetInnerHTML` används inte (#39) och
+  Content-Security-Policy tillåter bara appens egna skript (#47).
+
+**Vad det betyder för användaren:**
+- **Omladdning och ny flik:** sessionen är tom. `RequireSession` skickar till inloggningen, och efter inloggningen
+  kommer användaren till rollens startvy.
+- **Utgången token:** nästa anrop får 401. `apiFetch` tömmer sessionen, och inloggningen visar *Du har loggats ut.
+  Logga in igen.* Inloggningsanropet skickas utan token, så ett misslyckat försök tömmer ingenting.
+- **Utloggning och 401:** TanStack Querys cache töms, så att nästa användare på samma enhet inte ser den förras
+  data.
+- **Roll och enhet:** appen läser `role`, `unit_type` och `unit_id` ur tokenens payload utan att kontrollera
+  signaturen. De styr bara vad gränssnittet visar. Ändrar någon dem i webbläsaren ändras bara menyn, och API:t nekar
+  ändå (MB-4.2).
+
 ### Ett anrop genom lagren
 
 Exemplet är Personal som rättar ett problem (UC-2.H steg 4–5, US-1.3), `PUT /api/problems/{id}`.
