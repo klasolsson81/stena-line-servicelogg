@@ -242,9 +242,10 @@ repot, från issue till mergad PR, står i [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Starta frontenden lokalt
 
-Kräver Node.js 22, version 22.22.2 eller senare, som i [`frontend/.nvmrc`](frontend/.nvmrc). Frontenden körs på `http://localhost:5173`, samma
-adress som `Frontend:Origin` i API:t, så att CORS släpper igenom anropen. `VITE_API_URL` i `frontend/.env` pekar ut
-API:t, som körs på `http://localhost:5080`.
+Kräver Node.js 22, version 22.22.2 eller senare, som i [`frontend/.nvmrc`](frontend/.nvmrc). Frontenden körs på
+`http://localhost:5173`, samma adress som `Frontend:Origin` i API:t, så att CORS släpper igenom anropen.
+`VITE_API_URL` i `frontend/.env` pekar ut API:t, som körs på `http://localhost:5080`. Saknas variabeln står det i
+webbläsarens konsol.
 
 ```bash
 cd frontend

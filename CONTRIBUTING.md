@@ -178,11 +178,13 @@ Reglerna gäller allt i [`frontend/`](frontend/). Hur frontenden startas står i
 
 - **Alla anrop till API:t går via `apiFetch`** i `src/lib/apiClient.ts`. Adressen kommer från `VITE_API_URL`.
   Klienten avbryter ett anrop som inte svarar inom tidsgränsen, 15 sekunder om anropet inte anger en annan, och gör
-  om ett felsvar till ett `ApiError` med ett begripligt meddelande och valideringsfelen per fält. ESLint stoppar
-  `fetch` utanför klienten.
+  om ett felsvar till ett `ApiError` med ett begripligt meddelande och valideringsfelen per fält. Ett tomt svar, som
+  204, ger `null`, så ett anrop som kan få ett tomt svar typas som `T | null`. ESLint stoppar `fetch`,
+  `window.fetch` och `globalThis.fetch` utanför klienten.
 - **Varje vy som hämtar data använder `QueryState`** i `src/components/QueryState.tsx`, ovanpå TanStack Query. Medan
   data laddas visas vyns egen skeleton, inte en spinner över hela sidan. Ett fel visas med ett begripligt meddelande
-  och knappen Försök igen, och ett tomt resultat visas som tomt, inte som ett fel.
+  och knappen Försök igen, och ett tomt resultat eller `null` visas som tomt, inte som ett fel. Medan Försök igen
+  hämtar ligger felet kvar och fokus stannar på knappen.
 - **Formulär validerar både i klienten och på servern.** Klienten har samma regler som request-DTO:n, så att
   användaren får besked direkt. Servern validerar ändå allt, och varje valideringsfel från API:t
   (`ApiError.fieldErrors`) visas vid sitt fält.
