@@ -10,10 +10,17 @@ public class DatabaseSeeder(AppDbContext db, TimeProvider timeProvider)
 {
     private const string RouteName = "Göteborg–Frederikshavn";
 
+    // The app takes no other advisory lock, so any fixed number works.
+    private const long SeedLockKey = 1;
+
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNow();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // Two instances that start at the same time would both find a row missing and both insert it.
+        // The lock makes the second wait until the first has committed, and is released with the transaction.
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({SeedLockKey})", cancellationToken);
 
         var units = await SeedUnitsAsync(cancellationToken);
         var users = await SeedUsersAsync(units, cancellationToken);
