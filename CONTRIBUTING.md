@@ -55,9 +55,16 @@ Korten flyttas när arbetet sker, inte i efterhand, så att boardens historik vi
 
 ### `main` och rulesetet
 
-`main` är skyddad av ett ruleset: ändringar går bara via PR, och force push och radering av branchen är blockerade.
-När CI finns ([#13](https://github.com/klasolsson81/stena-line-servicelogg/issues/13)) krävs gröna kontroller före
-merge.
+`main` är skyddad av ett ruleset: ändringar går bara via PR med merge commit, och force push och radering av
+branchen är blockerade. CI ([`ci.yml`](.github/workflows/ci.yml)) körs på varje PR mot `main` och vid varje push
+till `main`. Backend och frontend kontrolleras bara när ändringen rör `backend/` respektive `frontend/`, och jobbet
+`ci-status` samlar resultatet. Rulesetet kräver att `ci-status` är grön före merge.
+
+Rulesetet kräver inget godkännande. Repot har en enda utvecklare och GitHub låter ingen godkänna sin egen PR, så
+kravet skulle stoppa varje merge. I stället granskas varje PR före merge mot
+[PR-mallen](.github/pull_request_template.md): Vad, Varför och Hur testat är ifyllda, varje punkt i checklistan är
+avbockad eller förklarad, och `ci-status` är grön. En PR som ändrar `.github/` säger dessutom varför behörigheter,
+triggers eller secrets ändras.
 
 ### Prefix
 
