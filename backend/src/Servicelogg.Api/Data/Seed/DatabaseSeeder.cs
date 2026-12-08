@@ -5,11 +5,15 @@ using Servicelogg.Api.Domain;
 
 namespace Servicelogg.Api.Data.Seed;
 
-// Runs on every start. Units, roles, users and departures are added when they are missing, so the departure
-// window follows the clock. Problems, handover notes and passenger messages are seeded once, when a table is empty,
-// and again from now when Seed:ResetDemoData is on.
+// Runs on every start. Units, roles, users, passwords and departures are added when they are missing, so the
+// departure window follows the clock. Problems, handover notes and passenger messages are seeded once, when a table
+// is empty, and again from now when Seed:ResetDemoData is on.
 public class DatabaseSeeder(
-    AppDbContext db, TimeProvider timeProvider, IOptions<SeedOptions> options, ILogger<DatabaseSeeder> logger)
+    AppDbContext db,
+    UserManager<AppUser> userManager,
+    TimeProvider timeProvider,
+    IOptions<SeedOptions> options,
+    ILogger<DatabaseSeeder> logger)
 {
     private const string RouteName = "Göteborg–Frederikshavn";
 
@@ -28,6 +32,7 @@ public class DatabaseSeeder(
 
         var units = await SeedUnitsAsync(cancellationToken);
         var users = await SeedUsersAsync(units, cancellationToken);
+        await SetPasswordsAsync(users.Values);
         await SeedDeparturesAsync(units, now, cancellationToken);
         if (resetDemoData)
         {
@@ -111,6 +116,22 @@ public class DatabaseSeeder(
 
         await db.SaveChangesAsync(cancellationToken);
         return users;
+    }
+
+    // UserManager checks the password rules and hashes the password, so only the hash is stored. It saves through the
+    // same AppDbContext, and so inside the seed's transaction. An account that already has a password keeps it.
+    private async Task SetPasswordsAsync(IEnumerable<AppUser> users)
+    {
+        foreach (var user in users.Where(u => u.PasswordHash is null))
+        {
+            var result = await userManager.AddPasswordAsync(user, SeedAccounts.Password);
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"The seed could not set the password of {user.Email}: " +
+                    string.Join(", ", result.Errors.Select(error => error.Code)));
+            }
+        }
     }
 
     private async Task SeedDeparturesAsync(SeededUnits units, DateTimeOffset now, CancellationToken cancellationToken)
