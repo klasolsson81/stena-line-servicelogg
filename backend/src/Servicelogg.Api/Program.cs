@@ -19,7 +19,7 @@ builder.Services.AddHealthChecks();
 builder.Services.AddDatabase(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 
-var app = builder.Build();
+  var app = builder.Build();
 
 await app.MigrateAndSeedDatabaseAsync();
 
