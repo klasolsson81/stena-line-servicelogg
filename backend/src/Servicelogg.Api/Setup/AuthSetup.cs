@@ -44,7 +44,8 @@ public static class AuthSetup
 
     private static void AddJwt(IServiceCollection services)
     {
-        // ValidateOnStart stops the API before it takes any request when the key is missing or too short.
+        // ValidateOnStart stops the API when the key is missing or too short. Program.cs runs the check before the
+        // migration.
         services.AddOptions<JwtOptions>()
             .BindConfiguration(JwtOptions.SectionName)
             .ValidateDataAnnotations()
