@@ -74,8 +74,8 @@ triggers eller secrets ändras.
 
 ### Prefix
 
-Branchnamn och commits använder prefixen i tabellen. Branchen får prefix efter issuets typ, och varje commit efter vad
-den ändrar, till exempel `test:` för ett rött test på en `feat/`-branch.
+Branchnamn och commits använder prefixen i tabellen. Branchen får prefix efter vad issuet levererar, och varje commit
+efter vad den ändrar, till exempel `test:` för ett rött test på en `feat/`-branch.
 
 | Prefix | Används till |
 |---|---|
