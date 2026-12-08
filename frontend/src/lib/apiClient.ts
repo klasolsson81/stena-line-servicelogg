@@ -28,16 +28,17 @@ export interface ApiFetchOptions {
   timeoutMs?: number;
 }
 
-export const DEFAULT_TIMEOUT_MS = 15_000;
+const DEFAULT_TIMEOUT_MS = 15_000;
 
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
   const { method = 'GET', body, signal, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
+  const url = apiUrl(path);
   const timeout = AbortSignal.timeout(timeoutMs);
 
   let response: Response;
   let text: string;
   try {
-    response = await fetch(apiUrl(path), {
+    response = await fetch(url, {
       method,
       headers: createHeaders(body !== undefined),
       body: body === undefined ? undefined : JSON.stringify(body),
