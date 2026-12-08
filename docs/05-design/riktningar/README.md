@@ -44,7 +44,7 @@ Före merge går det att öppna HTML-filerna direkt från repot i webbläsaren.
 | Öppen mer än ett skift | Raden tonas röd med röd kant, klockikon och text | Ett tonat rött fält överst i raden, klockikon och text | En grafitskylt med klockikon och text |
 | Primärknapp i V-2 och V-3 | I flödet, som i prototypen | Fast längst ner, vid tummen | I flödet, som i prototypen |
 | Gör bra | Flest problem på en skärm. Lugnast och mest neutral. V-7 får plats med tabellen och förklaringen bredvid varandra. | Lättast att läsa och träffa. Spara problem nås utan att svepa. Formerna går att skilja åt utan färg. | Svårighetsgraden syns först, även på avstånd. Tydligast skillnad mellan sammanhang (bandet) och innehåll. |
-| Gör sämre | Minst text och klickytor (44 px). Stapelikonerna är små. Plex är ett vanligt typsnitt. | Minst tät: färre rader per skärm och höga rader i V-7. Atkinsons nolla med snedstreck kan likna Ø. Olivgrönt kan uppfattas som trist eller militärt. Den fasta knappen tar cirka 80 px och flyttar knappen från där wireframen har den. | Tyngst: en fylld skylt på varje rad. Bandet tar cirka 140 px överst. Semi Condensed i rubrikerna är mest uttrycksfullt. Vinklarna liknar prioritetsikonerna i Jira. |
+| Gör sämre | Minst text, och klickytor på 44 px eller mindre. Stapelikonerna är små. Plex är ett vanligt typsnitt. | Minst tät: färre rader per skärm och höga rader i V-7. Atkinsons nolla med snedstreck kan likna Ø. Olivgrönt kan uppfattas som trist eller militärt. Den fasta knappen tar cirka 80 px och flyttar knappen från där wireframen har den. | Tyngst: en fylld skylt på varje rad. Bandet tar cirka 140 px överst. Semi Condensed i rubrikerna är mest uttrycksfullt. Vinklarna liknar prioritetsikonerna i Jira. |
 
 ## Skärmdumpar
 
