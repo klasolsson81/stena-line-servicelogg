@@ -38,7 +38,9 @@ flowchart LR
 3. **Små commits** i formatet `<prefix>: <vad, på svenska>`, till exempel `docs: lägg till intressenter`.
 4. **En PR per issue**, med `Closes #<nr>` i beskrivningen. [PR-mallen](.github/pull_request_template.md) har
    avsnitten Vad, Varför och Hur testat och en checklista. När PR:en är länkad till issuet flyttas kortet automatiskt
-   till In review.
+   till In review. En PR som bara gör en del av issuet har `Refs #<nr>` i stället. Kommer den från en branch som
+   skapats med `gh issue develop`, blir den ändå kopplad till issuet under Development och stänger det vid merge, så
+   kopplingen tas bort i PR:ens sidofält (Development) före merge.
 5. **Merge commit**, inte squash, så att varje commit finns kvar i historiken. Det är där det syns att ett test var
    rött innan det blev grönt. Issuet stängs och kortet flyttas automatiskt till Done.
 
@@ -56,9 +58,18 @@ Korten flyttas när arbetet sker, inte i efterhand, så att boardens historik vi
 
 ### `main` och rulesetet
 
-`main` är skyddad av ett ruleset: ändringar går bara via PR, och force push och radering av branchen är blockerade.
-När CI finns ([#13](https://github.com/klasolsson81/stena-line-servicelogg/issues/13)) krävs gröna kontroller före
-merge.
+`main` är skyddad av ett ruleset: ändringar går bara via PR med merge commit, och force push och radering av
+branchen är blockerade. CI ([`ci.yml`](.github/workflows/ci.yml)) körs på varje PR mot `main` och vid varje push
+till `main`. På en PR kontrolleras backend och frontend när ändringen rör `backend/` respektive `frontend/`, sitt
+eget workflow eller en fil de delar (`ci.yml`, `.editorconfig` och `.gitattributes`). Vid push till `main`
+kontrolleras båda, så att den senaste körningen på `main` täcker hela trädet. Jobbet `ci-status` samlar resultatet,
+och rulesetet kräver att `ci-status` är grön före merge.
+
+Rulesetet kräver inget godkännande. Repot har en enda utvecklare och GitHub låter ingen godkänna sin egen PR, så
+kravet skulle stoppa varje merge. I stället granskas varje PR före merge mot
+[PR-mallen](.github/pull_request_template.md): Vad, Varför och Hur testat är ifyllda, varje punkt i checklistan är
+avbockad eller förklarad, och `ci-status` är grön. En PR som ändrar `.github/` säger dessutom varför behörigheter,
+triggers eller secrets ändras.
 
 ### Prefix
 
@@ -140,7 +151,7 @@ Gäller varje issue:
 - Det som står under *Klart när* är uppfyllt och avbockat.
 - Status, Priority, Size, Typ och Iteration är ifyllda, Role där issuet gäller en användarroll, och milestone är
   satt.
-- Mergad via PR med `Closes #<nr>`, med gröna kontroller när CI finns.
+- Mergad via PR med `Closes #<nr>`, med grön `ci-status`.
 - Dokumentation som ändringen påverkar är uppdaterad, i `docs/` och README.
 - Inga hemligheter och inga riktiga personuppgifter. All data är påhittad.
 - AI-hjälp är loggad i [`docs/ai-logg.md`](docs/ai-logg.md).
