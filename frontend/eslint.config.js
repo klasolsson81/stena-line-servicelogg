@@ -5,6 +5,8 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+const useApiFetch = 'Anropa API:t med apiFetch i src/lib/apiClient.ts.';
+
 export default defineConfig([
   globalIgnores(['dist', 'coverage']),
   {
@@ -26,9 +28,11 @@ export default defineConfig([
           message: 'Visa text från API:t som text i React. dangerouslySetInnerHTML används inte.',
         },
       ],
-      'no-restricted-globals': [
+      'no-restricted-globals': ['error', { name: 'fetch', message: useApiFetch }],
+      'no-restricted-properties': [
         'error',
-        { name: 'fetch', message: 'Anropa API:t med apiFetch i src/lib/apiClient.ts.' },
+        { object: 'window', property: 'fetch', message: useApiFetch },
+        { object: 'globalThis', property: 'fetch', message: useApiFetch },
       ],
     },
   },

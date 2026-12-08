@@ -30,6 +30,10 @@ export interface ApiFetchOptions {
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
+export const MISSING_API_URL = 'VITE_API_URL saknas. Kopiera frontend/.env.example till .env.';
+
+// An empty body, for example 204, gives null: TanStack Query does not accept undefined as data.
+// A caller that can get an empty answer types it as T | null.
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
   const { method = 'GET', body, signal, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
   const url = apiUrl(path);
@@ -59,7 +63,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
 
 function apiUrl(path: string): string {
   const baseUrl = import.meta.env.VITE_API_URL;
-  if (!baseUrl) throw new Error('VITE_API_URL saknas. Kopiera frontend/.env.example till .env.');
+  if (!baseUrl) throw new Error(MISSING_API_URL);
   return `${baseUrl.replace(/\/$/, '')}${path}`;
 }
 
@@ -70,16 +74,16 @@ function createHeaders(hasBody: boolean): Record<string, string> {
 }
 
 function parseJson(text: string): unknown {
-  if (!text) return undefined;
+  if (!text) return null;
   try {
     return JSON.parse(text);
   } catch {
-    return undefined;
+    return null;
   }
 }
 
 function fieldErrorsFrom(body: unknown): FieldErrors {
-  const errors = (body as ProblemDetails | undefined)?.errors;
+  const errors = (body as ProblemDetails | null)?.errors;
   if (!errors) return {};
   return Object.fromEntries(
     Object.entries(errors).map(([key, messages]) => [toFieldName(key), messages]),
