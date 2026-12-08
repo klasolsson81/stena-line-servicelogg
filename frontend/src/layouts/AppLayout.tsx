@@ -1,13 +1,19 @@
 import { Link, NavLink, Outlet } from 'react-router';
+import { can, type Ability } from '../auth/access';
+import { endSession, useSignedInSession } from '../auth/session';
+import { sessionTexts } from '../auth/texts';
 import { paths } from '../paths';
 
-const navItems = [
+const navItems: { to: string; label: string; ability?: Ability }[] = [
   { to: paths.overview, label: 'Översikt' },
-  { to: paths.recurringProblems, label: 'Topp fem' },
-  { to: paths.archive, label: 'Arkiv' },
+  { to: paths.recurringProblems, label: 'Topp fem', ability: 'viewRecurringProblems' },
+  { to: paths.archive, label: 'Arkiv', ability: 'searchArchive' },
 ];
 
 export function AppLayout() {
+  const { role } = useSignedInSession();
+  const visibleItems = navItems.filter((item) => !item.ability || can(role, item.ability));
+
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -26,7 +32,7 @@ export function AppLayout() {
           </Link>
           <nav aria-label="Huvudmeny">
             <ul className="flex gap-1 md:gap-2">
-              {navItems.map((item) => (
+              {visibleItems.map((item) => (
                 <li key={item.to} className="flex">
                   <NavLink
                     to={item.to}
@@ -43,6 +49,13 @@ export function AppLayout() {
               ))}
             </ul>
           </nav>
+          <button
+            type="button"
+            onClick={endSession}
+            className="ml-auto inline-flex min-h-tap items-center rounded px-3 font-bold text-text hover:bg-bg md:px-4"
+          >
+            {sessionTexts.logOut}
+          </button>
         </div>
       </header>
       <main id="main" tabIndex={-1} className="flex-1 px-4 py-6 outline-none md:px-8">
