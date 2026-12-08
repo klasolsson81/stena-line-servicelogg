@@ -1,5 +1,5 @@
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '../lib/apiClient';
@@ -58,11 +58,13 @@ function LatestHandoverNote() {
 }
 
 function renderList(props: { timeoutMs?: number } = {}) {
+  const queryClient = createQueryClient();
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <ProblemList {...props} />
     </QueryClientProvider>,
   );
+  return queryClient;
 }
 
 function jsonResponse(status: number, body: unknown, contentType = 'application/json') {
@@ -153,6 +155,26 @@ describe('QueryState', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Servern svarade inte i tid.');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('låter data som redan visas ligga kvar när en hämtning i bakgrunden ger 500', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse(200, [{ id: '1', location: 'Hytt 7312' }]))
+        .mockResolvedValueOnce(jsonResponse(500, { title: 'Server Error', status: 500 })),
+    );
+    const queryClient = renderList();
+    expect(await screen.findByText('Hytt 7312')).toBeInTheDocument();
+
+    await act(() => queryClient.refetchQueries({ queryKey: ['problems'] }));
+    // TanStack Query tells the component after a setTimeout of 0, so the test waits one turn.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    expect(queryClient.getQueryState(['problems'])?.status).toBe('error');
+    expect(screen.getByText('Hytt 7312')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('låter fokus stanna på knappen medan Försök igen hämtar', async () => {

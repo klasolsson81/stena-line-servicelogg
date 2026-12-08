@@ -5,8 +5,10 @@ function jsonResponse(status: number, body: unknown, contentType = 'application/
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': contentType } });
 }
 
+// Like fetch: rejects with the signal's reason when it is aborted, also if it already was.
 function neverResponds(_url: string, init: RequestInit) {
   return new Promise<Response>((_resolve, reject) => {
+    if (init.signal?.aborted) reject(init.signal.reason);
     init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
   });
 }
@@ -80,6 +82,39 @@ describe('apiFetch', () => {
       description: ['Beskrivningen får vara högst 500 tecken.'],
     });
     expect(error.message).toBe('Kontrollera de markerade fälten.');
+  });
+
+  it('ger fältnamnet utan $. när ProblemDetails anger fältet som JSON-sökväg', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(
+            400,
+            { status: 400, errors: { '$.location': ['Fyll i plats.'] } },
+            'application/problem+json',
+          ),
+        ),
+    );
+
+    const error = await failureOf(apiFetch('/api/problems', { method: 'POST', body: {} }));
+
+    expect(error.fieldErrors).toEqual({ location: ['Fyll i plats.'] });
+  });
+
+  it('släpper igenom avbrottet utan ApiError när anroparen redan har avbrutit', async () => {
+    vi.stubGlobal('fetch', vi.fn(neverResponds));
+    const controller = new AbortController();
+    controller.abort();
+
+    const error = await apiFetch('/api/problems', { signal: controller.signal }).then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+
+    expect(error).not.toBeInstanceOf(ApiError);
+    expect(error).toHaveProperty('name', 'AbortError');
   });
 
   it('avbryter anropet och ger ett fel när API:t inte svarar inom tidsgränsen', async () => {
