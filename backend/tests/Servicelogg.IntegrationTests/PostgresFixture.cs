@@ -20,6 +20,8 @@ public sealed class PostgresFixture : IAsyncLifetime
         await using var command = dataSource.CreateCommand($"CREATE DATABASE {name}");
         await command.ExecuteNonQueryAsync();
 
-        return new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name }.ConnectionString;
+        // A pool would keep an idle connection open to every test database, and PostgreSQL allows about 100 in all.
+        return new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name, Pooling = false }
+            .ConnectionString;
     }
 }
