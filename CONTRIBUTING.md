@@ -192,17 +192,25 @@ Reglerna gäller allt i [`frontend/`](frontend/). Hur frontenden startas står i
   aldrig körs (MB-5.1, MB-5.2). ESLint stoppar det.
 - **Utseende enligt riktning B Fält** ([#96](https://github.com/klasolsson81/stena-line-servicelogg/issues/96)).
   Färger, typsnittet Atkinson Hyperlegible Next, textstorlekar, rutnätet på 4 och 8 px och hörnradien kommer från
-  tokens i `src/index.css`. Tailwinds standardvärden är borttagna, så bara tokens går att använda. Linjer används i stället för
-  skuggor, och accentfärgen bara till primärknappen, länkar och valt läge.
+  tokens i `src/index.css`. Tailwinds standardvärden är borttagna, så bara tokens går att använda. Linjer används i
+  stället för skuggor, och accentfärgen bara till primärknappen, länkar och valt läge.
 - **Svårighetsgraden** visas alltid med komponenten `Severity`: färg, form och texten Hög, Medel eller Låg, aldrig
   bara färg. Hög är en triangel, Medel en romb och Låg en cirkel.
 - **En primärknapp per vy.** I V-2 (Logga problem) och i formulärvyerna V-3, V-5 och V-6 ligger den i
-  `BottomActions`, fast längst ner vid tummen i mobilen. Från md och uppåt står den i flödet.
+  `BottomActions`, fast längst ner vid tummen i mobilen. Från md och uppåt står den i flödet. `BottomActions` ger
+  innehållet en tom yta längst ner med dockans höjd (`--spacing-dock`) plus `env(safe-area-inset-bottom)`, och
+  `scroll-padding-bottom` med samma höjd gör att ett fält med fokus aldrig hamnar bakom dockan.
 - **Ikonerna** kommer från lucide-react, aldrig emojis. Radix-primitiver läggs till först när en story behöver en
   dialog, en meny eller ett val, och inget UI-kit används.
-- **Tillgänglighet enligt WCAG 2.2 AA.** Tryckytor på minst 48 px, synligt fokus, en etikett på varje fält och
-  `role="alert"` eller `aria-live` för fel och bekräftelser. Rörelser tar 150–200 ms och respekterar
-  `prefers-reduced-motion`.
+- **Tillgänglighet enligt WCAG 2.2 AA.** Synligt fokus, en etikett på varje fält och `role="alert"` eller
+  `aria-live` för fel och bekräftelser. Rörelser tar 150–200 ms och respekterar `prefers-reduced-motion`.
+- **Varje klickbart mål är minst 48 px högt** (`min-h-tap`), även länkar i toppraden som Logga ut och länken för att
+  hoppa till innehållet. Undantaget är en länk mitt i en mening.
+- **Fokusringen klipps aldrig.** En grupp med `overflow-hidden` klipper ringen på raderna inuti, så en radlänk i en
+  sådan grupp, till exempel en problemrad, får klassen `outline-inset`, som lägger ringen innanför kanten.
+- **Text som står efter varandra har ett riktigt avgränsartecken**, till exempel kategori och anmälare:
+  `{category} <span aria-hidden="true">·</span> {reportedBy}`. Mellanslagen står utanför det dolda elementet,
+  eftersom skärmläsaren annars läser *HyttMalin Lind*.
 - **Tester** skrivs med Vitest och Testing Library mot mockade API-svar och ligger bredvid koden som
   `*.test.ts` eller `*.test.tsx`. Ett test som bevisar ett acceptanskriterium eller en missbruksberättelse börjar
   med id:t, till exempel `it('AK-1.1.4: sparar inte utan kategori', …)`, så att `npm test -- -t "AK-1.1.4"` kör
