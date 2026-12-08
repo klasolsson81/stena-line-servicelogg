@@ -17,11 +17,8 @@ public static class ErrorHandlingSetup
 
     public static WebApplication UseErrorHandling(this WebApplication app)
     {
-        if (app.Environment.IsDevelopment())
-        {
-            app.UseDeveloperExceptionPage();
-        }
-        else
+        // In Development, WebApplication adds the developer exception page itself.
+        if (!app.Environment.IsDevelopment())
         {
             app.UseExceptionHandler();
         }
