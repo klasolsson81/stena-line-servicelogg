@@ -1,5 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { ApiError } from '../lib/apiClient';
+import { buttonClassName } from './button';
 
 interface QueryStateProps<T> {
   query: UseQueryResult<T>;
@@ -9,7 +11,35 @@ interface QueryStateProps<T> {
   children: (data: T) => ReactNode;
 }
 
-export function QueryState<T>({ query, skeleton, children }: QueryStateProps<T>) {
-  if (query.data === undefined) return skeleton;
-  return children(query.data);
+// Data first, then the error, otherwise loading. Data that is already shown stays when a
+// background refetch fails.
+export function QueryState<T>({ query, skeleton, isEmpty, empty, children }: QueryStateProps<T>) {
+  if (query.data !== undefined) {
+    return isEmpty?.(query.data) ? empty : children(query.data);
+  }
+
+  if (query.isError && !query.isFetching) {
+    return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
+  }
+
+  return (
+    <div role="status">
+      <span className="sr-only">Laddar</span>
+      {skeleton}
+    </div>
+  );
+}
+
+function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-start gap-3 rounded-md border border-danger bg-danger-surface p-4"
+    >
+      <p>{error instanceof ApiError ? error.message : 'Något gick fel.'}</p>
+      <button type="button" className={buttonClassName('secondary')} onClick={onRetry}>
+        Försök igen
+      </button>
+    </div>
+  );
 }

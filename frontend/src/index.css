@@ -1,1 +1,38 @@
 @import 'tailwindcss';
+
+/* Neutral placeholder tokens until the visual direction is chosen in #96. */
+@theme {
+  --color-*: initial;
+  --color-page: #ffffff;
+  --color-surface: #f4f4f5;
+  --color-ink: #18181b;
+  --color-ink-muted: #52525b;
+  --color-line: #d4d4d8;
+  --color-accent: #27272a;
+  --color-on-accent: #ffffff;
+  --color-focus: #18181b;
+  --color-danger: #b42318;
+  --color-danger-surface: #fef3f2;
+  --color-skeleton: #e4e4e7;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
