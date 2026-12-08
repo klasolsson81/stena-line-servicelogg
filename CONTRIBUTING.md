@@ -13,6 +13,7 @@ Uppdraget och leveranserna beskrivs i [README](README.md).
 - [Konventioner](#konventioner)
 - [Backend](#backend)
 - [Frontend](#frontend)
+- [Tester](#tester)
 - [Sätta upp en ny dator](#sätta-upp-en-ny-dator)
 
 ## Från issue till main
@@ -38,10 +39,11 @@ flowchart LR
    arbetet börjar.
 3. **Små commits** i formatet `<prefix>: <vad, på svenska>`, till exempel `docs: lägg till intressenter`.
 4. **En PR per issue**, med `Closes #<nr>` i beskrivningen. [PR-mallen](.github/pull_request_template.md) har
-   avsnitten Vad, Varför och Hur testat och en checklista. När PR:en är länkad till issuet flyttas kortet automatiskt
-   till In review. En PR som bara gör en del av issuet har `Refs #<nr>` i stället. Kommer den från en branch som
-   skapats med `gh issue develop`, blir den ändå kopplad till issuet under Development och stänger det vid merge, så
-   kopplingen tas bort i PR:ens sidofält (Development) före merge.
+   avsnitten Vad, Varför och Hur testat, raden `Krav:` med de AK och MB som PR:en uppfyller och testerna som bevisar
+   dem, och en checklista. När PR:en är länkad till issuet flyttas kortet automatiskt till In review. En PR som
+   bara gör en del av issuet har `Refs #<nr>` i stället. Kommer den från en branch som skapats med
+   `gh issue develop`, blir den ändå kopplad till issuet under Development och stänger det vid merge, så kopplingen
+   tas bort i PR:ens sidofält (Development) före merge.
 5. **Merge commit**, inte squash, så att varje commit finns kvar i historiken. Det är där det syns att ett test var
    rött innan det blev grönt. Issuet stängs och kortet flyttas automatiskt till Done.
 
@@ -161,8 +163,9 @@ Gäller varje issue:
 Dessutom för kod, från byggfasen:
 
 - Varje acceptanskriterium och missbruksberättelse som issuet gäller har ett test, märkt med
-  `[Trait("Krav", "AK-x.y.z")]` eller `[Trait("Abuse", "MB-n.k")]`.
+  `[Trait("Krav", "AK-x.y.z")]` eller `[Trait("Abuse", "MB-n.k")]`, enligt reglerna under [Tester](#tester).
 - Testet var rött innan det blev grönt, och det syns i commit-historiken.
+- Testerna är gröna lokalt (`dotnet test`, `npm test`) och i CI.
 - `dotnet format --verify-no-changes` och Prettier hittar inget att ändra.
 
 ## Konventioner
@@ -209,7 +212,8 @@ dotnet format --verify-no-changes
 | `src/Servicelogg.Api/Repositories` | Repositories och deras interface |
 | `src/Servicelogg.Api/Data` | `AppDbContext`, en konfiguration per entitet i `Configurations/`, migreringarna i `Migrations/` och seeden i `Seed/` |
 | `src/Servicelogg.Api/Setup` | Extension-metoder som registrerar en funktion i `Program.cs` |
-| `tests/` | Testprojekten ([#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40)) |
+| `tests/Servicelogg.UnitTests` | Enhetstesterna, i samma mappar som koden de testar (se [Tester](#tester)) |
+| `tests/Servicelogg.IntegrationTests` | Integrationstesterna mot hela API:t i minnet, med `ApiFactory` (se [Tester](#tester)) |
 
 En mapp skapas av den första story som behöver den. Databasen beskrivs i
 [den tekniska planen](docs/06-teknisk-plan.md#databasen).
@@ -352,6 +356,127 @@ Reglerna gäller allt i [`frontend/`](frontend/). Hur frontenden startas står i
   `*.test.ts` eller `*.test.tsx`. Ett test som bevisar ett acceptanskriterium eller en missbruksberättelse börjar
   med id:t, till exempel `it('AK-1.1.4: sparar inte utan kategori', …)`, så att `npm test -- -t "AK-1.1.4"` kör
   testerna för ett krav.
+
+## Tester
+
+Reglerna gäller backend och frontend och sattes i
+[#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40). Hur testerna körs står i
+[README](README.md#köra-testerna).
+
+- **Varje acceptanskriterium och varje missbruksberättelse har minst ett test**, även det som ska nekas. I backend
+  märks testet med `[Trait("Krav", "AK-x.y.z")]` eller `[Trait("Abuse", "MB-n.k")]`, så att
+  `dotnet test --filter "Krav=AK-x.y.z"` kör testerna för ett krav. I frontend börjar testets namn med id:t (se
+  [Frontend](#frontend)).
+- **Testet committas rött innan koden gör det grönt.** Ett test som aldrig har varit rött visar inte att det kan fånga
+  felet. Commiten med det röda testet får prefixet `test:` och kommer före commiten som gör testet grönt, så att det
+  syns i historiken. Prövar testet något som redan fungerar, bryts koden tillfälligt tills testet blir rött.
+  Brytningen committas inte, men beskrivs i PR:ens *Hur testat*.
+- **Felvägarna är krav.** 400, 404 och 409 testas lika noga som de lyckade anropen, och nekade anrop lika noga som
+  tillåtna. Ett endpoint som tar emot en request-body har tester för ogiltiga värden (400 med valideringsfelen per
+  fält) och för trasig JSON (400 utan stacktrace).
+- **Regler i services testas med enhetstester**, utan databas och utan riktig klocka: med fakes för repositories och
+  `FakeTimeProvider` för tiden. **Flöden i API:t som beror på tid** testas med integrationstester som flyttar tiden
+  med `FakeTimeProvider` från `ApiFactory`.
+
+### Testprojekten
+
+Projekten ligger i `backend/tests/` och ingår i `Servicelogg.slnx`, så `dotnet test` i `backend/` kör båda.
+
+| Projekt | Innehåll | Kräver |
+|---|---|---|
+| `tests/Servicelogg.UnitTests` | Enhetstester av regler, utan databas och utan riktig klocka | .NET 10 SDK |
+| `tests/Servicelogg.IntegrationTests` | Integrationstester mot hela API:t i minnet, med `WebApplicationFactory<Program>` | .NET 10 SDK och Docker |
+
+Testerna skrivs med xUnit. Ett test prövar en regel, och namnet säger vad som ska gälla, till exempel
+`Build_lets_every_crossing_take_195_minutes`. Testfilen ligger i samma mappar som koden den testar, till exempel
+`Data/Seed/DepartureScheduleTests.cs` för `Data/Seed/DepartureSchedule.cs`.
+
+### En regel i en service
+
+En fake är en klass i testprojektet som implementerar repositoryts interface med en lista i minnet. Servicen får
+fejken och en `FakeTimeProvider` via konstruktorn, precis som den får det riktiga repositoryt och `TimeProvider` i
+API:t. Exemplet visar mönstret för AK-2.3.2, där ett Hög-problem i terminalen markeras efter 8 timmar. Namnen på
+servicen, repositoryt och metoderna bestäms i storyn.
+
+```csharp
+public class FakeProblemRepository : IProblemRepository
+{
+    private readonly List<Problem> problems = [];
+
+    public void Add(Problem problem) => problems.Add(problem);
+
+    public Task<List<Problem>> GetOpenAsync(int terminalId, CancellationToken cancellationToken) =>
+        Task.FromResult(problems.Where(p => p.TerminalId == terminalId && p.Status == ProblemStatus.Open).ToList());
+}
+
+public class ProblemServiceTests
+{
+    // 08:00 i Stockholm.
+    private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 10, 7, 0, 0, TimeSpan.Zero));
+    private readonly FakeProblemRepository problems = new();
+
+    [Fact]
+    [Trait("Krav", "AK-2.3.2")]
+    public async Task A_high_problem_in_a_terminal_is_flagged_after_eight_hours()
+    {
+        problems.Add(new Problem
+        {
+            TerminalId = 1,
+            Severity = ProblemSeverity.High,
+            CreatedAt = time.GetUtcNow(),
+            // … de övriga fälten
+        });
+        var service = new ProblemService(problems, time);
+
+        time.Advance(TimeSpan.FromHours(8) - TimeSpan.FromSeconds(1)); // 15:59:59
+        Assert.False((await service.GetOpenAsync(terminalId: 1)).Single().IsFlagged);
+
+        time.Advance(TimeSpan.FromSeconds(1)); // 16:00:00
+        Assert.True((await service.GetOpenAsync(terminalId: 1)).Single().IsFlagged);
+    }
+}
+```
+
+### Ett integrationstest
+
+`ApiFactory` kör hela API:t i minnet, med samma `Program.cs` som i drift:
+
+- **Miljön `Testing`.** User-secrets och `appsettings.Development.json` läses inte, så testerna går likadant lokalt
+  och i CI.
+- **En egen databas.** `PostgresFixture` startar en container med PostgreSQL 17 (Testcontainers) en gång per
+  körning, och varje test skapar en tom databas i den med `CreateDatabaseAsync()`. Testklasserna har
+  `[Collection(DatabaseCollection.Name)]`, som ger dem fixturen via konstruktorn och kör dem en i taget. Containern
+  tas bort när körningen är klar.
+- **Inställningarna med `UseSetting`.** `Program.cs` läser `ConnectionStrings:Default` och `Frontend:Origin` medan
+  tjänsterna registreras. `UseSetting` når dit i tid, men `ConfigureAppConfiguration` gör det inte. Ett enskilt test
+  sätter fler inställningar med `Settings`, till exempel `Seed:ResetDemoData`.
+- **En falsk klocka.** `ConfigureTestServices` byter `TimeProvider` mot en `FakeTimeProvider`, som testet når som
+  `api.Time`. Den står på `ApiFactory.StartTime`, 16 november 2026 kl. 09:00 i Stockholm, tills testet flyttar den,
+  så seeden blir likadan i varje körning.
+
+API:t migrerar och seedar databasen när det startar, vid första `CreateClient()`, `Services` eller `StartServer()`.
+Testdatan är alltså seeden ([#38](https://github.com/klasolsson81/stena-line-servicelogg/issues/38)), och
+`QueryDatabaseAsync` läser databasen efteråt. Seeden läser klockan när API:t startar, så ett test som behöver en
+annan tid i seeden flyttar `api.Time` före första anropet. Efter starten flyttar testet tiden mellan anropen, till
+exempel för en utgången token:
+
+```csharp
+[Collection(DatabaseCollection.Name)]
+public class TokenTests(PostgresFixture postgres)
+{
+    [Fact]
+    public async Task An_expired_access_token_gives_401()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var client = await api.LoggedInAs(SeedAccounts.MalinLind); // läggs till i #41
+
+        api.Time.Advance(TimeSpan.FromMinutes(16)); // en access token gäller i 15 minuter
+
+        var response = await client.GetAsync("/api/problems");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+}
+```
 
 ## Sätta upp en ny dator
 
