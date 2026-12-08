@@ -8,27 +8,33 @@ namespace Servicelogg.Api.Services;
 // A route manager has no unit.
 public sealed record CurrentUser(string Id, string Role, Unit? Unit)
 {
-    public static CurrentUser From(ClaimsPrincipal principal) => new(
-        Required(principal, TokenClaims.Subject),
-        Required(principal, TokenClaims.Role),
-        UnitOf(principal));
+    // Only the claims as TokenService writes them count: one id, one known role, and for a unit one type and one id.
+    // The policies read the user here too, so a token that gets through a policy can always be read in a service.
+    public static CurrentUser? Read(ClaimsPrincipal principal) =>
+        Single(principal, TokenClaims.Subject) is { Length: > 0 } id
+        && Single(principal, TokenClaims.Role) is { } role && Roles.All.Contains(role)
+            ? new CurrentUser(id, role, UnitOf(principal))
+            : null;
 
-    private static string Required(ClaimsPrincipal principal, string claim) =>
-        principal.FindFirstValue(claim)
-        ?? throw new InvalidOperationException($"The verified token has no {claim} claim.");
+    public static CurrentUser From(ClaimsPrincipal principal) =>
+        Read(principal) ?? throw new InvalidOperationException("The policies let in only a user that Read can read.");
 
-    // Only the exact values that TokenService writes count. Anything else gives no unit, and no unit's data.
+    // Anything else than one known type and one positive id gives no unit, and no unit's data.
     private static Unit? UnitOf(ClaimsPrincipal principal)
     {
-        UnitType? type = principal.FindFirstValue(TokenClaims.UnitType) switch
+        UnitType? type = Single(principal, TokenClaims.UnitType) switch
         {
             TokenClaims.Ship => UnitType.Ship,
             TokenClaims.Terminal => UnitType.Terminal,
             _ => null,
         };
         var hasId = int.TryParse(
-            principal.FindFirstValue(TokenClaims.UnitId), NumberStyles.None, CultureInfo.InvariantCulture, out var id);
+            Single(principal, TokenClaims.UnitId), NumberStyles.None, CultureInfo.InvariantCulture, out var id);
 
-        return type is { } unitType && hasId ? new Unit(unitType, id) : null;
+        return type is { } unitType && hasId && id > 0 ? new Unit(unitType, id) : null;
     }
+
+    // The claim's value when the token has the claim exactly once, since two values do not say which one is meant.
+    private static string? Single(ClaimsPrincipal principal, string claim) =>
+        principal.FindAll(claim).ToArray() is [var only] ? only.Value : null;
 }
