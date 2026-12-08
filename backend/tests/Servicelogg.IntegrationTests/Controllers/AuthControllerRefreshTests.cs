@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -219,36 +220,66 @@ public class AuthControllerRefreshTests(PostgresFixture postgres)
     public async Task A_revocation_sent_during_a_rotation_revokes_the_token_that_the_rotation_gives(
         string revocation, HttpStatusCode expected)
     {
-        var holdRotation = 0;
-        var rotationIsHeld = new TaskCompletionSource();
-        var releaseRotation = new TaskCompletionSource();
-        var interceptor = new PausingCommandInterceptor(async sql =>
-        {
-            if (MarksATokenAsUsed(sql) && Interlocked.Exchange(ref holdRotation, 0) == 1)
-            {
-                rotationIsHeld.SetResult();
-                await releaseRotation.Task.WaitAsync(HoldAtMost);
-            }
-        });
+        var rotation = new HeldCommand(MarksATokenAsUsed);
         var database = await postgres.CreateDatabaseAsync();
-        await using var api = WithInterceptor(interceptor, database);
+        await using var api = WithInterceptor(rotation.Interceptor, database);
         var client = api.CreateClient();
         var first = (await LoginAsync(client)).RefreshToken;
         var latest = (await ReadTokensAsync(await RefreshAsync(client, first))).RefreshToken;
-        Volatile.Write(ref holdRotation, 1);
+        rotation.Arm();
 
-        var rotation = RefreshAsync(client, latest);
-        await rotationIsHeld.Task.WaitAsync(HoldAtMost, TestContext.Current.CancellationToken);
+        var rotating = RefreshAsync(client, latest);
+        await rotation.IsHeld.WaitAsync(HoldAtMost, TestContext.Current.CancellationToken);
         var revoking = revocation == "logout" ? LogoutAsync(client, latest) : RefreshAsync(client, first);
         await WaitUntilACallWaitsForALockAsync(database);
-        releaseRotation.SetResult();
+        rotation.Release();
 
-        var rotated = await ReadTokensAsync(await rotation);
+        var rotated = await ReadTokensAsync(await rotating);
         Assert.Equal(expected, (await revoking).StatusCode);
         var chain = await ChainAsync(api);
         Assert.Equal(3, chain.Count);
         Assert.All(chain, stored => Assert.NotNull(stored.RevokedAt));
         Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(client, rotated.RefreshToken)).StatusCode);
+    }
+
+    // The client hangs up while its refresh is held after the token has been read. The rotation gets the cancellation
+    // and stops before it changes anything, as if the call had never been sent, so the client can try again.
+    [Fact]
+    public async Task A_refresh_that_the_client_cancels_before_the_rotation_leaves_the_token_unused()
+    {
+        var read = new HeldCommand(ReadsATokenByItsHash);
+        var aborted = new AbortedRequestSignal();
+        await using var api = WithInterceptor(read.Interceptor, await postgres.CreateDatabaseAsync(), aborted);
+        var client = api.CreateClient();
+        var token = (await LoginAsync(client)).RefreshToken;
+        read.Arm();
+
+        await RefreshAndHangUpAsync(client, token, read, aborted);
+
+        Assert.Null(Assert.Single(await ChainAsync(api)).UsedAt);
+        Assert.Equal(HttpStatusCode.OK, (await RefreshAsync(client, token)).StatusCode);
+    }
+
+    // The client hangs up while its refresh with a used token is held after the rotation has found the token used.
+    // The server then knows that two have the chain, and the revocation goes on although the call is cancelled.
+    // Otherwise the one who sends a used token could stop the revocation by hanging up.
+    [Fact]
+    public async Task A_reused_refresh_token_revokes_the_chain_also_when_the_client_hangs_up()
+    {
+        var rotation = new HeldCommand(MarksATokenAsUsed);
+        var aborted = new AbortedRequestSignal();
+        await using var api = WithInterceptor(rotation.Interceptor, await postgres.CreateDatabaseAsync(), aborted);
+        var client = api.CreateClient();
+        var first = (await LoginAsync(client)).RefreshToken;
+        var latest = (await ReadTokensAsync(await RefreshAsync(client, first))).RefreshToken;
+        rotation.Arm();
+
+        await RefreshAndHangUpAsync(client, first, rotation, aborted);
+
+        var chain = await ChainAsync(api);
+        Assert.Equal(2, chain.Count);
+        Assert.All(chain, stored => Assert.NotNull(stored.RevokedAt));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(client, latest)).StatusCode);
     }
 
     [Theory]
@@ -314,11 +345,33 @@ public class AuthControllerRefreshTests(PostgresFixture postgres)
     private static Task<List<RefreshToken>> ChainAsync(ApiFactory api) =>
         api.QueryDatabaseAsync(db => db.RefreshTokens.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
 
-    private static ApiFactory WithInterceptor(PausingCommandInterceptor interceptor, string database) => new(database)
+    private static ApiFactory WithInterceptor(
+        PausingCommandInterceptor interceptor, string database, AbortedRequestSignal? aborted = null) => new(database)
     {
         TestServices = services =>
-            services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(interceptor)),
+        {
+            services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(interceptor));
+            if (aborted is not null)
+            {
+                services.AddSingleton<IStartupFilter>(aborted);
+            }
+        },
     };
+
+    // Sends a refresh, cancels it as a client that hangs up while the server is held, lets the server go on and
+    // waits until it has finished the request.
+    private static async Task RefreshAndHangUpAsync(
+        HttpClient client, string refreshToken, HeldCommand held, AbortedRequestSignal aborted)
+    {
+        using var hangUp = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var refresh = client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken }, hangUp.Token);
+        await held.IsHeld.WaitAsync(HoldAtMost, TestContext.Current.CancellationToken);
+        await hangUp.CancelAsync();
+        held.Release();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => refresh);
+        await aborted.Finished.WaitAsync(HoldAtMost, TestContext.Current.CancellationToken);
+    }
 
     private static bool ReadsATokenByItsHash(string sql) =>
         sql.StartsWith("SELECT", StringComparison.Ordinal)
@@ -354,4 +407,30 @@ public class AuthControllerRefreshTests(PostgresFixture postgres)
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     private static string UnknownToken() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
+
+    // Holds a call after the first command that matches, once armed, until the test releases it.
+    private sealed class HeldCommand
+    {
+        private readonly TaskCompletionSource held = new();
+        private readonly TaskCompletionSource released = new();
+        private int armed;
+
+        public HeldCommand(Func<string, bool> matches) =>
+            Interceptor = new PausingCommandInterceptor(async sql =>
+            {
+                if (matches(sql) && Interlocked.Exchange(ref armed, 0) == 1)
+                {
+                    held.SetResult();
+                    await released.Task.WaitAsync(HoldAtMost);
+                }
+            });
+
+        public PausingCommandInterceptor Interceptor { get; }
+
+        public Task IsHeld => held.Task;
+
+        public void Arm() => Volatile.Write(ref armed, 1);
+
+        public void Release() => released.SetResult();
+    }
 }
