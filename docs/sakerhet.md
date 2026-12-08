@@ -34,6 +34,9 @@ Basadressen är `http://localhost:5080`. Mot en annan adress:
   `https://127.0.0.1`.
 - **Skriptet ändrar databasen.** Det loggar in med de påhittade testkontona och loggar sex problem. Kör det mot en
   databas som får ändras.
+- **Id:na läses från API:t**: M/S Sydvinds id ur Anders Viks token och M/S Nordvinds och Terminal Göteborgs id ur
+  problemen som skriptet loggar. Raderna där ett fartyg och en terminal har samma id prövar bara något när id:na är
+  lika, som i seeden, så skriptet stoppar före dem om de inte är det.
 - **Utgången token** prövas bara när skriptet får en token från en inloggning för mer än 15 minuter och 30 sekunder
   sedan: `-ExpiredToken <token>`. Annars hoppas raden över.
 - Skriptet skriver förväntad och faktisk statuskod för varje anrop och avslutar med kod 1 om någon rad inte stämmer.
@@ -42,9 +45,10 @@ Basadressen är `http://localhost:5080`. Mot en annan adress:
 
 ### Resultat
 
-Körd i Windows PowerShell 5.1 mot API:t lokalt (`http://localhost:5080`, miljön Development) den 8 december 2026,
-med API:t på commit 1e3cf43, med `-ExpiredToken`. Databasen var en egen PostgreSQL 17 i Docker, och signeringsnyckeln låg i
-user-secrets. Alla 26 anrop gav förväntad status.
+Körd i Windows PowerShell 5.1 mot API:t lokalt (`http://localhost:5080`, miljön Development) den 9 december 2026,
+med API:t på commit 7031313 och `-ExpiredToken`. Databasen var en egen PostgreSQL 17 i Docker, och signeringsnyckeln
+låg i user-secrets. Skriptet läste id:na från API:t: M/S Nordvind och Terminal Göteborg hade båda id 1 och M/S
+Sydvind id 2. Alla 27 anrop gav förväntad status.
 
 | Nr | Anrop | Fall | Förväntad | Faktisk | Krav |
 |---|---|---|---|---|---|
@@ -52,30 +56,34 @@ user-secrets. Alla 26 anrop gav förväntad status.
 | 2 | `POST /api/problems` | Utan token | 401 | 401 | MB-3.1 |
 | 3 | `GET /api/problems/{id}` | Utan token | 401 | 401 | MB-3.1 |
 | 4 | `GET /api/finns-inte` | Okänd sökväg utan token | 401 | 401 | #42, fallback-policyn |
-| 5 | `POST /api/problems` | `Bearer abc.def.ghi`, ingen giltig JWT | 401 | 401 | #42 |
-| 6 | `POST /api/problems` | `alg` ändrad till `none`, utan signatur | 401 | 401 | MB-4.2 |
-| 7 | `GET /api/problems/{id}` | `role` ändrad till Ruttansvarig utan nyckeln | 401 | 401 | MB-4.2 |
-| 8 | `POST /api/problems` | `unit_id` ändrat till M/S Sydvind utan nyckeln | 401 | 401 | MB-4.2 |
-| 9 | `POST /api/problems` | Utgången token | 401 | 401 | #42 |
-| 10 | `POST /api/problems` | Personal, M/S Nordvind | 201 | 201 | AK-1.1.1 |
-| 11 | `POST /api/problems` | Skiftledare, M/S Nordvind | 201 | 201 | AK-1.1.1 |
-| 12 | `POST /api/problems` | Personal, Terminal Göteborg | 201 | 201 | AK-1.1.2 |
-| 13 | `POST /api/problems` | Skiftledare, Terminal Göteborg | 201 | 201 | AK-1.1.2 |
-| 14 | `POST /api/problems` | Ruttansvarig | 403 | 403 | AK-1.1.6 |
-| 15 | `GET /api/problems/{id}` | Personal på samma fartyg | 200 | 200 | #33 |
-| 16 | `GET /api/problems/{id}` | Ruttansvarig, hela rutten | 200 | 200 | #33 |
-| 17 | `GET /api/problems/{id}` | Personal på M/S Sydvind läser M/S Nordvinds problem | 404 | 404 | MB-1.1 |
-| 18 | `GET /api/problems/{id}` | Personal i Terminal Göteborg (id 1) läser M/S Nordvinds problem (id 1) | 404 | 404 | MB-1.1 |
-| 19 | `GET /api/problems/{id}` | Personal på M/S Nordvind (id 1) läser Terminal Göteborgs problem (id 1) | 404 | 404 | MB-1.1 |
-| 20 | `GET /api/problems/{id}` | Okänt id | 404 | 404 | MB-1.1 |
-| 21 | `GET /api/problems/{id}?shipId=1` | Personal på M/S Sydvind läser M/S Nordvinds problem med M/S Nordvind i query och i headern `X-Ship-Id` | 404 | 404 | #42 |
-| 22 | `POST /api/problems` | Extra fält i bodyn: `role`, `status`, `shipId`, `unitType`, `unitId`, `createdById`, `createdAt`. Problemet hamnar ändå på M/S Nordvind som öppet | 201 | 201 | MB-2.3 |
-| 23 | `POST /api/problems?shipId=2&unit_id=2` | M/S Sydvind i query och i headern `X-Ship-Id`. Problemet hamnar ändå på M/S Nordvind | 201 | 201 | #42 |
-| 24 | `POST /api/problems` | Tom body, `{}` | 400 | 400 | AK-1.1.4 |
-| 25 | `POST /api/problems` | En lista i ett enumfält, `"Medium, High"` | 400 | 400 | #74 |
-| 26 | `POST /api/problems` | `Content-Type: text/plain` | 415 | 415 | #37 |
+| 5 | `GET /openapi/v1.json` | OpenAPI-dokumentet utan token. Dokumentet finns bara i Development | 401 | 401 | #42, fallback-policyn |
+| 6 | `POST /api/problems` | `Bearer abc.def.ghi`, ingen giltig JWT | 401 | 401 | #42 |
+| 7 | `POST /api/problems` | `alg` ändrad till `none`, utan signatur | 401 | 401 | #42 |
+| 8 | `GET /api/problems/{id}` | `role` ändrad till Ruttansvarig utan nyckeln | 401 | 401 | MB-4.2 |
+| 9 | `POST /api/problems` | `unit_id` ändrat till M/S Sydvind utan nyckeln | 401 | 401 | MB-4.2 |
+| 10 | `POST /api/problems` | Utgången token | 401 | 401 | #42 |
+| 11 | `POST /api/problems` | Personal, M/S Nordvind | 201 | 201 | AK-1.1.1 |
+| 12 | `POST /api/problems` | Skiftledare, M/S Nordvind | 201 | 201 | AK-1.1.1 |
+| 13 | `POST /api/problems` | Personal, Terminal Göteborg | 201 | 201 | AK-1.1.2 |
+| 14 | `POST /api/problems` | Skiftledare, Terminal Göteborg | 201 | 201 | AK-1.1.2 |
+| 15 | `POST /api/problems` | Ruttansvarig | 403 | 403 | AK-1.1.6 |
+| 16 | `GET /api/problems/{id}` | Personal på samma fartyg | 200 | 200 | #33 |
+| 17 | `GET /api/problems/{id}` | Ruttansvarig, hela rutten | 200 | 200 | #33 |
+| 18 | `GET /api/problems/{id}` | Personal på M/S Sydvind läser M/S Nordvinds problem | 404 | 404 | MB-1.1 |
+| 19 | `GET /api/problems/{id}` | Personal i Terminal Göteborg läser M/S Nordvinds problem, med samma id som terminalen | 404 | 404 | MB-1.1 |
+| 20 | `GET /api/problems/{id}` | Personal på M/S Nordvind läser Terminal Göteborgs problem, med samma id som fartyget | 404 | 404 | MB-1.1 |
+| 21 | `GET /api/problems/{id}` | Okänt id | 404 | 404 | MB-1.1 |
+| 22 | `GET /api/problems/{id}?shipId={Nordvinds id}` | Personal på M/S Sydvind läser M/S Nordvinds problem med M/S Nordvind i query och i headern `X-Ship-Id` | 404 | 404 | #42 |
+| 23 | `POST /api/problems` | Extra fält i bodyn: `role`, `status`, `shipId`, `unitType`, `unitId`, `createdById`, `createdAt`. Problemet hamnar ändå på M/S Nordvind som öppet | 201 | 201 | MB-2.3 |
+| 24 | `POST /api/problems?shipId={Sydvinds id}&unit_id={Sydvinds id}` | M/S Sydvind i query och i headern `X-Ship-Id`. Problemet hamnar ändå på M/S Nordvind | 201 | 201 | #42 |
+| 25 | `POST /api/problems` | Tom body, `{}` | 400 | 400 | AK-1.1.4 |
+| 26 | `POST /api/problems` | En lista i ett enumfält, `"Medium, High"` | 400 | 400 | #74 |
+| 27 | `POST /api/problems` | `Content-Type: text/plain` | 415 | 415 | #37 |
 
-Integrationstesterna prövar samma fall och fler, till exempel varje roll och enhet, 413 för en body över 1 MB, 409
-när fartyget saknar en pågående avgång och ett stängt problem på den egna enheten. De ligger i
+Integrationstesterna prövar samma fall utom OpenAPI-dokumentet, rad 5. Dokumentet finns bara i miljön Development,
+och integrationstesterna kör API:t i miljön Testing, så det prövas bara med skriptet. I drift finns dokumentet inte,
+och sökvägen ger 401 som andra sökvägar utan endpoint. Integrationstesterna prövar också fler fall, till exempel varje
+roll och enhet, 413 för en body över 1 MB, 409 när fartyget saknar en pågående avgång, ett stängt problem på den egna
+enheten och en token som är signerad med API:ts nyckel men har claim som `TokenService` aldrig skriver. De ligger i
 `backend/tests/Servicelogg.IntegrationTests/Controllers/ProblemsControllerTests.cs` och
 `backend/tests/Servicelogg.IntegrationTests/Setup/AuthorizationSetupTests.cs`.

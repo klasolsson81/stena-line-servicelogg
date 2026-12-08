@@ -36,7 +36,8 @@ function Invoke-Api {
     )
 
     # curl.exe, not curl, which is an alias for Invoke-WebRequest in Windows PowerShell 5.1.
-    $arguments = @('-s', '--max-time', '30', '-o', $ResponseFile, '-w', '%{http_code}', '-X', $Method) + $CertificateCheck
+    $arguments = @('-s', '--max-time', '30', '-o', $ResponseFile, '-w', '%{http_code}', '-X', $Method)
+    $arguments += $CertificateCheck
     if ($Token) { $arguments += @('-H', "Authorization: Bearer $Token") }
     foreach ($header in $Headers) { $arguments += @('-H', $header) }
     # The JSON is sent from a file, so that the shell does not change its quotes.
@@ -68,10 +69,14 @@ function ConvertTo-Base64Url([string] $Text) {
     [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Text)).TrimEnd('=').Replace('+', '-').Replace('/', '_')
 }
 
+function Get-Claims([string] $Token) {
+    ConvertFrom-Base64Url $Token.Split('.')[1] | ConvertFrom-Json
+}
+
 # Changes a claim but keeps the signature, as an attacker without the signing key would (MB-4.2).
 function Set-Claim([string] $Token, [string] $Claim, $Value) {
     $header, $payload, $signature = $Token.Split('.')
-    $claims = ConvertFrom-Base64Url $payload | ConvertFrom-Json
+    $claims = Get-Claims $Token
     $claims.$Claim = $Value
     "$header.$(ConvertTo-Base64Url ($claims | ConvertTo-Json -Compress)).$signature"
 }
@@ -110,14 +115,16 @@ function Test-Call {
     $response
 }
 
-$malin = Get-Token 'malin.lind@servicelogg.test'      # Personal, M/S Nordvind (ship 1)
+$malin = Get-Token 'malin.lind@servicelogg.test'      # Personal, M/S Nordvind
 $sara = Get-Token 'sara.ek@servicelogg.test'          # Personal, M/S Nordvind
 $henrik = Get-Token 'henrik.berg@servicelogg.test'    # Skiftledare, M/S Nordvind
-$anders = Get-Token 'anders.vik@servicelogg.test'     # Personal, M/S Sydvind (ship 2)
-$patrik = Get-Token 'patrik.holm@servicelogg.test'    # Personal, Terminal Göteborg (terminal 1)
+$anders = Get-Token 'anders.vik@servicelogg.test'     # Personal, M/S Sydvind
+$patrik = Get-Token 'patrik.holm@servicelogg.test'    # Personal, Terminal Göteborg
 $karin = Get-Token 'karin.sjo@servicelogg.test'       # Skiftledare, Terminal Göteborg
 $eva = Get-Token 'eva.nyman@servicelogg.test'         # Ruttansvarig, no unit
 $unknownId = [guid]::NewGuid()
+# The ids come from the API, so that the script tests the same thing against another database than the seed's.
+$sydvindId = (Get-Claims $anders).unit_id
 
 # Open without a token
 Test-Call 'Hälsokontroll utan token' 200 GET '/health' | Out-Null
@@ -126,36 +133,42 @@ Test-Call 'Hälsokontroll utan token' 200 GET '/health' | Out-Null
 Test-Call 'Utan token' 401 POST '/api/problems' -Body 'problem.json' | Out-Null
 Test-Call 'Utan token' 401 GET "/api/problems/$unknownId" | Out-Null
 Test-Call 'Okänd sökväg utan token' 401 GET '/api/finns-inte' | Out-Null
+Test-Call 'OpenAPI-dokumentet utan token' 401 GET '/openapi/v1.json' | Out-Null
 Test-Call 'Ingen giltig JWT (abc.def.ghi)' 401 POST '/api/problems' -Token 'abc.def.ghi' -Body 'problem.json' |
     Out-Null
 Test-Call 'alg none utan signatur' 401 POST '/api/problems' -Token (Remove-Signature $malin) -Body 'problem.json' |
     Out-Null
 Test-Call 'role ändrad till Ruttansvarig' 401 GET "/api/problems/$unknownId" `
     -Token (Set-Claim $malin 'role' 'Ruttansvarig') | Out-Null
-Test-Call 'unit_id ändrat till M/S Sydvind' 401 POST '/api/problems' -Token (Set-Claim $malin 'unit_id' 2) `
+Test-Call 'unit_id ändrat till M/S Sydvind' 401 POST '/api/problems' -Token (Set-Claim $malin 'unit_id' $sydvindId) `
     -Body 'problem.json' | Out-Null
 if ($ExpiredToken) {
     Test-Call 'Utgången token' 401 POST '/api/problems' -Token $ExpiredToken -Body 'problem.json' | Out-Null
 }
 
 # 201 for each role that may log a problem, and 403 for the route manager (AK-1.1.1, AK-1.1.2, AK-1.1.6)
-$created = Test-Call 'Personal på fartyg' 201 POST '/api/problems' -Token $malin -Body 'problem.json'
-$nordvindProblem = ($created.Body | ConvertFrom-Json).id
+$nordvind = (Test-Call 'Personal på fartyg' 201 POST '/api/problems' -Token $malin -Body 'problem.json').Body |
+    ConvertFrom-Json
 Test-Call 'Skiftledare på fartyg' 201 POST '/api/problems' -Token $henrik -Body 'problem.json' | Out-Null
-$terminal = Test-Call 'Personal i terminal' 201 POST '/api/problems' -Token $patrik -Body 'problem.json'
-$gothenburgProblem = ($terminal.Body | ConvertFrom-Json).id
+$gothenburg = (Test-Call 'Personal i terminal' 201 POST '/api/problems' -Token $patrik -Body 'problem.json').Body |
+    ConvertFrom-Json
 Test-Call 'Skiftledare i terminal' 201 POST '/api/problems' -Token $karin -Body 'problem.json' | Out-Null
 Test-Call 'Ruttansvarig' 403 POST '/api/problems' -Token $eva -Body 'problem.json' | Out-Null
 
 # 200 for the own unit and the route manager, 404 for another unit's problem and an unknown id (MB-1.1)
-Test-Call 'Personal, samma fartyg' 200 GET "/api/problems/$nordvindProblem" -Token $sara | Out-Null
-Test-Call 'Ruttansvarig, hela rutten' 200 GET "/api/problems/$nordvindProblem" -Token $eva | Out-Null
-Test-Call 'Personal på annat fartyg' 404 GET "/api/problems/$nordvindProblem" -Token $anders | Out-Null
-Test-Call 'Terminal med samma id som fartyget' 404 GET "/api/problems/$nordvindProblem" -Token $patrik | Out-Null
-Test-Call 'Fartyg med samma id som terminalen' 404 GET "/api/problems/$gothenburgProblem" -Token $malin | Out-Null
+Test-Call 'Personal, samma fartyg' 200 GET "/api/problems/$($nordvind.id)" -Token $sara | Out-Null
+Test-Call 'Ruttansvarig, hela rutten' 200 GET "/api/problems/$($nordvind.id)" -Token $eva | Out-Null
+Test-Call 'Personal på annat fartyg' 404 GET "/api/problems/$($nordvind.id)" -Token $anders | Out-Null
+# The next two calls test that a ship and a terminal with the same id do not see each other's problems, which they
+# only do when the ids are the same.
+if ($nordvind.unitId -ne $gothenburg.unitId) {
+    throw "M/S Nordvind har id $($nordvind.unitId) och Terminal Göteborg $($gothenburg.unitId), inte samma id."
+}
+Test-Call 'Terminal med samma id som fartyget' 404 GET "/api/problems/$($nordvind.id)" -Token $patrik | Out-Null
+Test-Call 'Fartyg med samma id som terminalen' 404 GET "/api/problems/$($gothenburg.id)" -Token $malin | Out-Null
 Test-Call 'Okänt id' 404 GET "/api/problems/$unknownId" -Token $malin | Out-Null
-Test-Call 'Problemets fartyg i query och header' 404 GET "/api/problems/$($nordvindProblem)?shipId=1" -Token $anders `
-    -Headers @('X-Ship-Id: 1') | Out-Null
+Test-Call 'Problemets fartyg i query och header' 404 GET "/api/problems/$($nordvind.id)?shipId=$($nordvind.unitId)" `
+    -Token $anders -Headers @("X-Ship-Id: $($nordvind.unitId)") | Out-Null
 
 # The server sets the unit, the departure, the creator and the status (MB-2.3)
 $extra = Test-Call 'Extra fält i body (role, status, shipId ...)' 201 POST '/api/problems' -Token $malin `
@@ -164,8 +177,8 @@ $extraProblem = $extra.Body | ConvertFrom-Json
 if ($extraProblem.unitName -ne 'M/S Nordvind' -or $extraProblem.status -ne 'Open') {
     throw "Problemet med extra fält hamnade på $($extraProblem.unitName) med status $($extraProblem.status)."
 }
-$query = Test-Call 'Annan enhet i query och header' 201 POST '/api/problems?shipId=2&unit_id=2' -Token $malin `
-    -Body 'problem.json' -Headers @('X-Ship-Id: 2')
+$query = Test-Call 'Annan enhet i query och header' 201 POST "/api/problems?shipId=$sydvindId&unit_id=$sydvindId" `
+    -Token $malin -Body 'problem.json' -Headers @("X-Ship-Id: $sydvindId")
 if (($query.Body | ConvertFrom-Json).unitName -ne 'M/S Nordvind') { throw 'Problemet hamnade på en annan enhet.' }
 
 # 400 and 415 as ProblemDetails (AK-1.1.4)
