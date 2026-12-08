@@ -153,8 +153,8 @@ erDiagram
     [behörighetsmatrisen](#behörighetsmatris)).
 - **Dataavgränsningen enligt behörighetsmatrisen** bygger på fälten nedan. Inget av dem kan sättas av klienten.
   - `AppUser.ShipId` eller `AppUser.TerminalId` blir `unit_type` och `unit_id` i token vid inloggningen. Namnen
-    `unit_type` och `unit_id` är förslag som bestäms i #41. Ruttansvarig har ingen av dem och läser hela rutten, som
-    är den enda i version 1 (KF-5).
+    bestämdes i #41 (se [Vilken data varje roll ser](#vilken-data-varje-roll-ser)). Ruttansvarig har ingen av dem och
+    läser hela rutten, som är den enda i version 1 (KF-5).
   - Ett fartygs- eller terminal-id i anropet är bara ett filter för Ruttansvarig. För Personal och Skiftledare
     ignoreras det, och svaret gäller den egna enheten i token (MB-1.3, AK-1.2.3).
   - `unit_type` avgör vilken kolumn som jämförs med `unit_id`: `Problem.ShipId` och `HandoverNote.ShipId` när
@@ -272,10 +272,13 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
 
 ### Inloggning och roller
 
-1. Användaren loggar in med e-post och lösenord (`POST /api/auth/login`). `AuthService` låter Identitys `UserManager`
-   jämföra lösenordet med hashen, och kontot låses efter fem misslyckade försök (#41). Finns inte e-posten, eller är
-   kontot låst, jämförs lösenordet ändå mot en hash, så att svarstiden inte avslöjar om kontot finns (#41). Rate
-   limitern begränsar antalet försök per minut och svarar 429 över taket (#45, MB-4.1).
+1. Användaren loggar in med e-post och lösenord (`POST /api/auth/login`). `AuthService` hämtar användaren med
+   Identitys `UserManager` och jämför lösenordet med hashen med Identitys hasher, en gång per försök och före alla
+   andra kontroller (#41). Finns inte e-posten jämförs lösenordet mot en påhittad hash som hashern själv har skapat,
+   och är kontot låst jämförs det ändå, så att svarstiden inte avslöjar om kontot finns (#41). Kontot låses i fem
+   minuter efter fem misslyckade försök. Identity räknar spärren med `DateTimeOffset.UtcNow`, så `AppUserManager`
+   räknar den i stället med `TimeProvider`, samma klocka som tokenen (#41). Rate limitern begränsar antalet försök per
+   minut och svarar 429 över taket (#45, MB-4.1).
 2. `TokenService` utfärdar en JWT (HS256, 15 minuter) med `sub`, `role`, `unit_type` och `unit_id` från `AppUser`, och
    en refresh token (#44), som sparas som hash via `RefreshTokenRepository`. Tokenen innehåller inget namn och ingen
    e-post.
@@ -378,8 +381,10 @@ Byggd i #38. Koden ligger i `backend/src/Servicelogg.Api/Data/`.
     API:t loggar en varning med tiden varje gång flaggan används. Den slås på i Render före inspelningen av demon och
     stängs av efteråt, eftersom varje start med flaggan på också tar bort de problem, anteckningar och meddelanden som
     användarna har skapat.
-  - Användarna får inget lösenord. Lösenorden sätts i #41 med `UserManager`, och `LockoutEnabled` är satt så att
-    spärren efter fem misslyckade försök gäller dem.
+  - Alla användare får samma påhittade lösenord, `SeedAccounts.Password`, som redovisas i README (#20). Seeden sätter
+    det med `UserManager.AddPasswordAsync` i samma transaktion och bara för konton som saknar lösenord, så Identity
+    kontrollerar lösenordsreglerna och databasen har bara hashen (#41). `LockoutEnabled` är satt så att spärren efter
+    fem misslyckade försök gäller dem.
 
 Seeden har en användare per roll och enhet, så att det finns data som en roll inte ska se
 ([behörighetsmatrisen](#behörighetsmatris)). Alla namn och e-postadresser är påhittade.
@@ -639,7 +644,10 @@ stämmer inte signaturen och anropet avvisas med 401 (MB-4.2). En utgången toke
 | `unit_type` | `Ship` eller `Terminal`. Saknas för Ruttansvarig | Ombord eller i hamn: hur skiftet räknas, som en avgång ombord eller 8 timmar i terminalen (KF-11; i terminalen antagande), och om skiftledaren får skriva avgångsmeddelanden (KF-7, KF-13) |
 | `unit_id` | Fartygets eller terminalens id. Saknas för Ruttansvarig | Vilken data användaren ser. En enskild post på en annan enhet ger 404, och listor hämtas bara för den här enheten |
 
-Namnen `unit_type` och `unit_id` är förslag. De slutliga namnen bestäms med inloggningen (#41).
+Namnen `unit_type` och `unit_id` bestämdes i #41. De skrivs i snake_case som de registrerade claimen (`sub`, `iat`)
+och krockar inte med något av dem. `unit_type` är texten `Ship` eller `Terminal` och `unit_id` ett heltal i JSON.
+Utöver de fyra claimen i tabellen har tokenen bara `iss`, `aud`, `exp`, `nbf` och `iat`, och ingen e-post, inget namn
+och inga hemligheter, eftersom den bara är signerad och inte krypterad.
 
 | Roll | Ser | Får ändra | Avgörs av |
 |---|---|---|---|

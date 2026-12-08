@@ -206,7 +206,8 @@ Reglerna gäller all kod i `backend/`, så att varje story löser samma sak på 
 
 ### Köra API:t lokalt
 
-Kräver .NET 10 SDK och databasen, som startas enligt [README](README.md#databasen). Kommandona körs i `backend/`.
+Kräver .NET 10 SDK, databasen och en signeringsnyckel för JWT i user-secrets, som båda sätts upp enligt
+[README](README.md#databasen). Utan nyckeln startar inte API:t. Kommandona körs i `backend/`.
 
 ```bash
 dotnet run --project src/Servicelogg.Api   # http://localhost:5080 i miljön Development
@@ -482,9 +483,15 @@ public class ProblemServiceTests
 - **Inställningarna med `UseSetting`.** `Program.cs` läser `ConnectionStrings:Default` och `Frontend:Origin` medan
   tjänsterna registreras. `UseSetting` når dit i tid, men `ConfigureAppConfiguration` gör det inte. Ett enskilt test
   sätter fler inställningar med `Settings`, till exempel `Seed:ResetDemoData`.
+- **En egen signeringsnyckel.** `ApiFactory` sätter `Jwt:Key` till en nyckel som slumpas för varje körning, så
+  testerna behöver inga user-secrets, och ingen nyckel finns i repot, inte ens för testerna.
 - **En falsk klocka.** `ConfigureTestServices` byter `TimeProvider` mot en `FakeTimeProvider`, som testet når som
   `api.Time`. Den står på `ApiFactory.StartTime`, 16 november 2026 kl. 09:00 i Stockholm, tills testet flyttar den,
-  så seeden blir likadan i varje körning.
+  så seeden blir likadan i varje körning. Tokenen utfärdas och valideras, och kontospärren räknas, med samma klocka.
+- **Inloggad.** `await api.LoggedInAs(SeedAccounts.MalinLind)` loggar in via `POST /api/auth/login` med seedens
+  lösenord och ger en `HttpClient` som skickar access token i `Authorization`.
+- **En egen tjänst i ett test.** `TestServices` byter en av API:ts tjänster i ett enskilt test, till exempel
+  `CountingPasswordHasher`, en spion runt lösenordshashern.
 
 API:t migrerar och seedar databasen när det startar, vid första `CreateClient()`, `Services` eller `StartServer()`.
 Testdatan är alltså seeden ([#38](https://github.com/klasolsson81/stena-line-servicelogg/issues/38)), och
@@ -500,7 +507,7 @@ public class TokenTests(PostgresFixture postgres)
     public async Task An_expired_access_token_gives_401()
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
-        var client = await api.LoggedInAs(SeedAccounts.MalinLind); // läggs till i #41
+        var client = await api.LoggedInAs(SeedAccounts.MalinLind);
 
         api.Time.Advance(TimeSpan.FromMinutes(16)); // en access token gäller i 15 minuter
 
