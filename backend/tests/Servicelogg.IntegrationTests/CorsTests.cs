@@ -10,8 +10,8 @@ public class CorsTests(PostgresFixture postgres)
     {
         var response = await GetHealthFromAsync(ApiFactory.FrontendOrigin);
 
-        var allowedOrigin = Assert.Single(response.Headers.GetValues(HeaderNames.AccessControlAllowOrigin));
-        Assert.Equal(ApiFactory.FrontendOrigin, allowedOrigin);
+        response.Headers.TryGetValues(HeaderNames.AccessControlAllowOrigin, out var allowedOrigins);
+        Assert.Equal([ApiFactory.FrontendOrigin], allowedOrigins);
     }
 
     [Fact]
