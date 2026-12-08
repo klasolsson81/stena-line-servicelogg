@@ -1,0 +1,229 @@
+using System.Buffers.Binary;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+using Servicelogg.Api.Data.Seed;
+using Servicelogg.Api.Domain;
+
+namespace Servicelogg.IntegrationTests.Controllers;
+
+[Collection(DatabaseCollection.Name)]
+public class AuthControllerTests(PostgresFixture postgres)
+{
+    private const string UnknownEmail = "ingen.alls@servicelogg.test";
+    private const string WrongPassword = "Fel-losenord-123";
+
+    // One account for each column in the authorization matrix: the role and where the user works.
+    [Theory]
+    [InlineData(SeedAccounts.MalinLind, Roles.Staff, "Ship", "M/S Nordvind")]
+    [InlineData(SeedAccounts.PatrikHolm, Roles.Staff, "Terminal", "Terminal Göteborg")]
+    [InlineData(SeedAccounts.HenrikBerg, Roles.ShiftLeader, "Ship", "M/S Nordvind")]
+    [InlineData(SeedAccounts.KarinSjo, Roles.ShiftLeader, "Terminal", "Terminal Göteborg")]
+    [InlineData(SeedAccounts.EvaNyman, Roles.RouteManager, null, null)]
+    public async Task A_seeded_account_logs_in_and_gets_its_role_and_unit_in_the_token(
+        string email, string role, string? unitType, string? unitName)
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+
+        var response = await LoginAsync(api.CreateClient(), email, SeedAccounts.Password);
+
+        var body = await ReadBodyAsync(response);
+        Assert.Equal(["accessToken", "expiresAt"], body.Select(property => property.Key).Order());
+        var token = new JsonWebToken(body["accessToken"]!.GetValue<string>());
+        var userId = await api.QueryDatabaseAsync(db => db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync());
+        Assert.Equal(userId, token.Subject);
+        Assert.Equal(role, token.GetClaim("role").Value);
+        Assert.Equal(unitType, ValueOrNull(token, "unit_type"));
+        Assert.Equal(await UnitIdAsync(api, unitType, unitName), ValueOrNull(token, "unit_id"));
+    }
+
+    [Fact]
+    public async Task The_token_has_no_email_no_name_and_no_other_claims()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+
+        var token = await LoginAndReadTokenAsync(api.CreateClient(), SeedAccounts.MalinLind);
+
+        Assert.Equal(
+            ["aud", "exp", "iat", "iss", "nbf", "role", "sub", "unit_id", "unit_type"],
+            token.Claims.Select(claim => claim.Type).Order());
+        var payload = Base64UrlEncoder.Decode(token.EncodedPayload);
+        Assert.DoesNotContain(SeedAccounts.MalinLind, payload, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Malin Lind", payload, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ExpiresAt_and_exp_are_15_minutes_after_the_login()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var client = api.CreateClient();
+        api.Time.Advance(TimeSpan.FromMinutes(42));
+        var loginTime = api.Time.GetUtcNow();
+
+        var response = await LoginAsync(client, SeedAccounts.MalinLind, SeedAccounts.Password);
+
+        var body = await ReadBodyAsync(response);
+        var token = new JsonWebToken(body["accessToken"]!.GetValue<string>());
+        Assert.Equal(loginTime.AddMinutes(15), body["expiresAt"]!.GetValue<DateTimeOffset>());
+        Assert.Equal(loginTime.AddMinutes(15).UtcDateTime, token.ValidTo);
+        Assert.Equal(loginTime.UtcDateTime, token.IssuedAt);
+        Assert.Equal(loginTime.UtcDateTime, token.ValidFrom);
+    }
+
+    [Fact]
+    public async Task A_wrong_email_and_a_wrong_password_give_the_same_401()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var client = api.CreateClient();
+
+        var wrongEmail = await LoginAsync(client, UnknownEmail, SeedAccounts.Password);
+        var wrongPassword = await LoginAsync(client, SeedAccounts.MalinLind, WrongPassword);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongEmail.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
+        var problem = await ProblemWithoutTraceIdAsync(wrongEmail);
+        Assert.False(string.IsNullOrWhiteSpace(JsonNode.Parse(problem)!["title"]?.GetValue<string>()));
+        Assert.Equal(problem, await ProblemWithoutTraceIdAsync(wrongPassword));
+    }
+
+    // A hash in the wrong format is rejected at once. The made-up hash must make the hasher do the same work as the
+    // hash of a real account, so it has the same format version, algorithm, iteration count and salt length.
+    [Fact]
+    public async Task An_unknown_email_checks_the_password_once_against_a_hash_like_a_real_one()
+    {
+        var hasher = new CountingPasswordHasher();
+        await using var api = WithHasher(hasher, await postgres.CreateDatabaseAsync());
+        var client = api.CreateClient();
+
+        await AssertOne401WithOneCheckAsync(client, hasher, UnknownEmail, SeedAccounts.Password);
+
+        var realHash = await api.QueryDatabaseAsync(db => db.Users.Select(u => u.PasswordHash!).FirstAsync());
+        Assert.Equal(HashHeader(realHash), HashHeader(hasher.LastVerifiedHash!));
+    }
+
+    [Fact]
+    public async Task A_wrong_password_checks_the_password_once()
+    {
+        var hasher = new CountingPasswordHasher();
+        await using var api = WithHasher(hasher, await postgres.CreateDatabaseAsync());
+
+        await AssertOne401WithOneCheckAsync(api.CreateClient(), hasher, SeedAccounts.MalinLind, WrongPassword);
+    }
+
+    [Fact]
+    public async Task A_locked_account_checks_the_password_once()
+    {
+        var hasher = new CountingPasswordHasher();
+        await using var api = WithHasher(hasher, await postgres.CreateDatabaseAsync());
+        var client = api.CreateClient();
+        await FailFiveTimesAsync(client, SeedAccounts.MalinLind);
+
+        await AssertOne401WithOneCheckAsync(client, hasher, SeedAccounts.MalinLind, SeedAccounts.Password);
+        await AssertOne401WithOneCheckAsync(client, hasher, SeedAccounts.MalinLind, WrongPassword);
+    }
+
+    [Fact]
+    public async Task After_five_failed_attempts_even_the_right_password_gives_the_same_401()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var client = api.CreateClient();
+        var wrongEmail = await ProblemWithoutTraceIdAsync(await LoginAsync(client, UnknownEmail, WrongPassword));
+
+        await FailFiveTimesAsync(client, SeedAccounts.MalinLind);
+        var response = await LoginAsync(client, SeedAccounts.MalinLind, SeedAccounts.Password);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(wrongEmail, await ProblemWithoutTraceIdAsync(response));
+    }
+
+    // Identity reads the real clock for the lockout unless the app gives it TimeProvider.
+    [Fact]
+    public async Task The_lockout_ends_after_five_minutes_on_the_apps_clock()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var client = api.CreateClient();
+        await FailFiveTimesAsync(client, SeedAccounts.MalinLind);
+
+        api.Time.Advance(new TimeSpan(0, 4, 59));
+        var stillLocked = await LoginAsync(client, SeedAccounts.MalinLind, SeedAccounts.Password);
+        api.Time.Advance(TimeSpan.FromSeconds(2));
+        var unlocked = await LoginAsync(client, SeedAccounts.MalinLind, SeedAccounts.Password);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, stillLocked.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, unlocked.StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> LoginAsync(HttpClient client, string email, string password) =>
+        client.PostAsJsonAsync("/api/auth/login", new { email, password }, TestContext.Current.CancellationToken);
+
+    private static async Task<JsonWebToken> LoginAndReadTokenAsync(HttpClient client, string email)
+    {
+        var body = await ReadBodyAsync(await LoginAsync(client, email, SeedAccounts.Password));
+        return new JsonWebToken(body["accessToken"]!.GetValue<string>());
+    }
+
+    private static async Task<JsonObject> ReadBodyAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))!;
+    }
+
+    // The trace id differs between two calls. Everything else in the ProblemDetails must be the same.
+    private static async Task<string> ProblemWithoutTraceIdAsync(HttpResponseMessage response)
+    {
+        var problem = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
+        problem!.Remove("traceId");
+        return $"{response.Content.Headers.ContentType} {problem.ToJsonString()}";
+    }
+
+    private static async Task FailFiveTimesAsync(HttpClient client, string email)
+    {
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(client, email, WrongPassword)).StatusCode);
+        }
+    }
+
+    private static async Task AssertOne401WithOneCheckAsync(
+        HttpClient client, CountingPasswordHasher hasher, string email, string password)
+    {
+        var before = hasher.VerifyCalls;
+
+        var response = await LoginAsync(client, email, password);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(before + 1, hasher.VerifyCalls);
+    }
+
+    private static ApiFactory WithHasher(CountingPasswordHasher hasher, string database) => new(database)
+    {
+        TestServices = services => services.Replace(ServiceDescriptor.Singleton<IPasswordHasher<AppUser>>(hasher)),
+    };
+
+    // Identity's hash format v3: a format byte, the algorithm, the iteration count and the salt length, then the salt.
+    private static (byte Format, uint Algorithm, uint Iterations, uint SaltLength) HashHeader(string hash)
+    {
+        var bytes = Convert.FromBase64String(hash);
+        return (bytes[0],
+            BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(1)),
+            BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(5)),
+            BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(9)));
+    }
+
+    private static string? ValueOrNull(JsonWebToken token, string claimType) =>
+        token.TryGetClaim(claimType, out var claim) ? claim.Value : null;
+
+    private static Task<string?> UnitIdAsync(ApiFactory api, string? unitType, string? unitName) => unitType switch
+    {
+        "Ship" => api.QueryDatabaseAsync(db => db.Ships.Where(s => s.Name == unitName).Select(s => (string?)s.Id.ToString()).SingleAsync()),
+        "Terminal" => api.QueryDatabaseAsync(db => db.Terminals.Where(t => t.Name == unitName).Select(t => (string?)t.Id.ToString()).SingleAsync()),
+        _ => Task.FromResult<string?>(null),
+    };
+}
