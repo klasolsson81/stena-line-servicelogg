@@ -11,6 +11,6 @@ public static class FrontendCorsSetup
         }
 
         return services.AddCors(options => options.AddDefaultPolicy(policy =>
-            policy.WithOrigins(origin).AllowAnyHeader().AllowAnyMethod()));
+            policy.WithOrigins(origin).AllowAnyMethod()));
     }
 }
