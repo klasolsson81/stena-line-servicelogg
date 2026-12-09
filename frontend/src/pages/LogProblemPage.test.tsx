@@ -91,6 +91,16 @@ function sentBody(fetchMock: ReturnType<typeof vi.fn>): unknown {
 }
 
 describe('Logga problem (V-3)', () => {
+  it('flyttar fokus till rubriken när V-3 öppnas från översikten', async () => {
+    signInAs('Personal');
+    const user = userEvent.setup();
+    renderAt('/');
+
+    await user.click(await screen.findByRole('link', { name: 'Logga problem' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Logga problem' })).toHaveFocus();
+  });
+
   it('AK-1.1.5: har kundens sex kategorier som knappar utan förval och ingen för säkerhetsärenden', async () => {
     signInAs('Personal');
     await openForm();
@@ -148,7 +158,7 @@ describe('Logga problem (V-3)', () => {
 
     await save(user);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Fyll i de markerade fälten.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Kontrollera de markerade fälten.');
     const category = screen.getByRole('radiogroup', { name: 'Kategori' });
     expect(category).toHaveAttribute('aria-invalid', 'true');
     expect(category).toHaveAccessibleDescription(/Välj kategori\.$/);
@@ -207,7 +217,7 @@ describe('Logga problem (V-3)', () => {
     await fillIn(user);
     await save(user);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Fyll i de markerade fälten.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kontrollera de markerade fälten.');
     expect(screen.getByRole('textbox', { name: 'Plats' })).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('textbox', { name: 'Plats' })).toHaveAccessibleDescription(
       /Fyll i plats\.$/,
@@ -223,6 +233,30 @@ describe('Logga problem (V-3)', () => {
       'aria-invalid',
     );
     expect(screen.queryByText(/The Location field/)).not.toBeInTheDocument();
+  });
+
+  it('AK-1.1.4: tar bort API:ts markeringar när klientens kontroll stoppar nästa försök', async () => {
+    const fetchMock = respondWith(
+      problemDetails(400, { errors: { Location: ['The Location field is required.'] } }),
+    );
+    signInAs('Personal');
+    const user = userEvent.setup();
+    await openForm();
+    await fillIn(user);
+    await save(user);
+    await screen.findByRole('alert');
+    expect(screen.getByRole('textbox', { name: 'Plats' })).toHaveAttribute('aria-invalid', 'true');
+
+    await user.clear(screen.getByRole('textbox', { name: 'Beskrivning' }));
+    await save(user);
+
+    expect(screen.getByRole('textbox', { name: 'Plats' })).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByRole('textbox', { name: 'Beskrivning' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(screen.getByRole('textbox', { name: 'Beskrivning' })).toHaveFocus();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('AK-1.1.6: säger att problemet inte sparades när API:t svarar 403, och behåller det ifyllda', async () => {
@@ -282,6 +316,18 @@ describe('Logga problem (V-3)', () => {
     expect(receipt).toHaveTextContent(
       'Loggat 9 dec. 14:32 på M/S Nordvind, avgången 9 dec. 14:00 från Göteborg till Frederikshavn.',
     );
+  });
+
+  it('flyttar fokus till kvittensen, så att en skärmläsare läser den', async () => {
+    respondWith(jsonResponse(201, savedOnShip));
+    signInAs('Personal');
+    const user = userEvent.setup();
+    await openForm();
+
+    await fillIn(user);
+    await save(user);
+
+    expect(await screen.findByRole('status')).toHaveFocus();
   });
 
   it('AK-1.1.2: kvittensen för en terminal har ingen avgång', async () => {
@@ -366,6 +412,7 @@ describe('Logga problem (V-3)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Logga in' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Du har loggats ut. Logga in igen.');
+    expect(screen.getByRole('status')).toHaveFocus();
     expect(getSession()).toBeNull();
   });
 
