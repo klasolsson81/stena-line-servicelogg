@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router';
 import { can, type Ability } from '../auth/access';
-import { endSession, useSignedInSession } from '../auth/session';
+import { logOut } from '../auth/login';
+import { useSignedInSession } from '../auth/session';
 import { sessionTexts } from '../auth/texts';
 import { paths } from '../paths';
 
@@ -30,10 +31,11 @@ export function AppLayout() {
           >
             Servicelogg
           </Link>
-          {/* The menu and Logga ut wrap together, so Logga ut stays on the menu's row on a narrow screen. */}
-          <div className="flex flex-1 flex-wrap items-center gap-x-2 md:gap-x-8">
+          {/* The menu and Logga ut move together below Servicelogg when they do not fit beside it. From 360 px
+              they share a row. At 320 px Ruttansvarig's three links fill it, and Logga ut wraps to the right. */}
+          <div className="flex flex-auto flex-wrap items-center gap-x-1 md:gap-x-8">
             <nav aria-label="Huvudmeny">
-              <ul className="flex gap-1 md:gap-2">
+              <ul className="flex md:gap-2">
                 {visibleItems.map((item) => (
                   <li key={item.to} className="flex">
                     <NavLink
@@ -53,8 +55,8 @@ export function AppLayout() {
             </nav>
             <button
               type="button"
-              onClick={endSession}
-              className="ml-auto inline-flex min-h-tap items-center rounded px-2 font-bold whitespace-nowrap text-text hover:bg-bg md:px-4"
+              onClick={logOut}
+              className="ml-auto inline-flex min-h-tap items-center rounded px-1 font-bold whitespace-nowrap text-text hover:bg-bg md:px-4"
             >
               {sessionTexts.logOut}
             </button>

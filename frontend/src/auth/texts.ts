@@ -1,4 +1,5 @@
 import type { Message } from '../components/MessageText';
+import { apiErrorTitles } from '../lib/apiClient';
 
 export const loginTexts = {
   appName: 'Servicelogg',
@@ -19,18 +20,20 @@ export const loginTexts = {
     password: 'Fyll i lösenord.',
   },
   errors: {
+    // The same text for every 401, also for a locked account, so it says nothing about the account.
     invalidCredentials: {
       title: 'Fel e-post eller lösenord.',
-      detail: 'Kontrollera uppgifterna och försök igen.',
+      detail:
+        'Kontrollera uppgifterna. Efter flera fel försök spärras inloggningen i några minuter.',
     },
     tooManyAttempts: {
       title: 'För många inloggningsförsök.',
       detail: 'Vänta en stund och försök sedan igen.',
     },
-    invalidFields: { title: 'Kontrollera de markerade fälten.' },
-    timeout: { title: 'Servern svarade inte i tid.', detail: 'Försök igen om en stund.' },
+    invalidFields: { title: apiErrorTitles.invalidFields },
+    timeout: { title: apiErrorTitles.timeout, detail: 'Försök igen om en stund.' },
     network: {
-      title: 'Det gick inte att nå servern.',
+      title: apiErrorTitles.network,
       detail: 'Kontrollera anslutningen och försök igen.',
     },
     other: { title: 'Det gick inte att logga in.', detail: 'Försök igen om en stund.' },

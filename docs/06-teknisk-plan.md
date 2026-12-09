@@ -292,8 +292,9 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
    som hash via `RefreshTokenRepository`, se [Refresh token och utloggning](#refresh-token-och-utloggning). Båda
    utfärdas efter commit, så att låset bara hålls medan lösenordet prövas och felet räknas. Tokenerna varken läser
    eller ändrar räkningen.
-3. React-appen skickar access token i `Authorization`-headern. Appen läser `role` och `unit_type` ur tokenen för att
-   välja vyer, men det är bara för visningen.
+3. React-appen håller båda tokenerna i minnet och skickar access token i `Authorization`-headern. Appen läser `role`,
+   `unit_type` och `unit_id` ur tokenen för att välja vyer, men det är bara för visningen. Refresh token skickas bara
+   när användaren loggar ut, se [Tokenlagringen](#tokenlagringen).
 4. API:t kontrollerar varje anrop i den ordning som behörighetsmatrisen anger: token (401), roll (403), avgränsning i
    databasfrågan (404) och sist reglerna för en post som rollen får se. En token med ändrat claim har fel signatur och
    ger 401 (MB-4.2). Rollkraven är namngivna policyer, registrerade på ett ställe i `AuthorizationSetup` (#42):
@@ -305,8 +306,9 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
 ### Refresh token och utloggning
 
 En access token går inte att återkalla innan den går ut, och därför gäller den bara 15 minuter. En refresh token låter
-användaren få ett nytt par utan att logga in igen, och den går att återkalla (#44). Klienten använder den inte i
-version 1 (#43): en utgången access token leder till inloggningssidan.
+användaren få ett nytt par utan att logga in igen, och den går att återkalla (#44). Klienten förnyar inte med den i
+version 1 (#43): en utgången access token leder till inloggningssidan. Klienten skickar den bara till logout, så att
+kedjan återkallas när användaren loggar ut.
 
 - **Tokenen** är 32 slumpade byte (`RandomNumberGenerator`) i Base64Url. Bara SHA-256-hashen sparas, som hex med 64
   tecken. SHA-256 räcker utan salt och långsam hashning, eftersom 32 slumpade byte inte går att gissa som ett
@@ -314,7 +316,7 @@ version 1 (#43): en utgången access token leder till inloggningssidan.
 - **I bodyn, inte i en cookie.** Login svarar `{ accessToken, expiresAt, refreshToken }`, och refresh och logout tar
   emot `{ refreshToken }`. Webbläsaren skickar aldrig en body av sig själv, så en annan webbplats kan inte få den att
   anropa refresh eller logout (CSRF), och API:t behöver inget skydd mot CSRF. En cookie med `HttpOnly` hade hållit
-  tokenen borta från skript på sidan, men klienten sparar den inte alls i version 1, och en cookie hade krävt
+  tokenen borta från skript på sidan, men klienten håller den bara i minnet, som access token, och en cookie hade krävt
   `SameSite`, CSRF-skydd och CORS med inloggningsuppgifter.
 - **Kedjan.** Inloggningen startar en kedja (`FamilyId`) som gäller i `RefreshToken:Lifetime`, 7 dagar. Varje
   `POST /api/auth/refresh` markerar tokenen som använd och ger ett nytt par, där den nya refresh token får samma
@@ -348,13 +350,13 @@ version 1 (#43): en utgången access token leder till inloggningssidan.
 
 ### Tokenlagringen
 
-Byggd i #43. React-appen håller access token **i minnet**, i sessionsmodulen `frontend/src/auth/session.ts`, och
-aldrig i `localStorage`, `sessionStorage` eller en cookie. Klienten använder inte refresh token i version 1.0 (#44).
-Inget av alternativen är helt säkert, så valet är en avvägning:
+Byggd i #43. React-appen håller access token och refresh token **i minnet**, i sessionsmodulen
+`frontend/src/auth/session.ts`, och aldrig i `localStorage`, `sessionStorage` eller en cookie. Refresh token används
+bara när användaren loggar ut (#44). Inget av alternativen är helt säkert, så valet är en avvägning:
 
 | Var tokenen ligger | Skyddar mot | Skyddar inte mot | När sidan laddas om |
 |---|---|---|---|
-| **I minnet (valt)** | Ett skript eller tillägg som läser webbläsarens lagring, och någon som öppnar utvecklarverktygen på en delad enhet efteråt: tokenen finns inte sparad någonstans. CSRF, eftersom webbläsaren aldrig skickar tokenen av sig själv | XSS medan sidan är öppen: ett skript som körs i appen kan göra anrop i användarens namn | Tokenen är borta, och användaren loggar in igen |
+| **I minnet (valt)** | Ett skript eller tillägg som läser webbläsarens lagring, och någon som öppnar utvecklarverktygen på en delad enhet efteråt: tokenen finns inte sparad någonstans. CSRF, eftersom webbläsaren aldrig skickar tokenen av sig själv | XSS medan sidan är öppen: ett skript som körs i appen kan göra anrop i användarens namn och läsa tokenerna, till exempel genom att lägga sig runt `fetch` | Tokenen är borta, och användaren loggar in igen |
 | `localStorage` | CSRF, av samma skäl | Varje skript på appens adress kan läsa tokenen, även långt senare, och skicka den vidare. Den ligger kvar på disken tills den går ut | Användaren är kvar inloggad |
 | `sessionStorage` | CSRF, av samma skäl | Som `localStorage`, men bara i fliken | Användaren är kvar inloggad i samma flik |
 | HttpOnly-cookie | Att ett skript läser tokenen, även vid XSS | CSRF: webbläsaren skickar cookien av sig själv, så API:t behöver `SameSite` och ett eget CSRF-skydd. XSS kan ändå göra anrop medan sidan är öppen | Användaren är kvar inloggad |
@@ -364,16 +366,25 @@ Inget av alternativen är helt säkert, så valet är en avvägning:
   utloggad.
 - En stulen access token gäller bara i 15 minuter (#41). En HttpOnly-cookie skyddar bättre mot XSS, men kräver att
   API:t sätter och läser cookien och har CSRF-skydd, och #41 skickar tokenen som JSON. Refresh token kommer i
-  bodyn (#44), och klienten sparar den inte alls i version 1.0, se
+  bodyn (#44), och klienten håller den bara i minnet och skickar den bara till logout, se
   [Refresh token och utloggning](#refresh-token-och-utloggning).
-- XSS stoppas i stället av andra lager: React visar text som text, `dangerouslySetInnerHTML` används inte (#39) och
-  Content-Security-Policy tillåter bara appens egna skript (#47).
+
+**Vad minnet inte skyddar mot:** ett skript som körs på sidan. Det kan lägga sig runt `fetch` och läsa båda tokenerna
+när appen skickar dem, eller själv göra anrop i användarens namn. Minnet skyddar bara mot att tokenen hittas i
+efterhand. XSS måste därför stoppas av andra lager, se [G-3](hotmodell.md#g-3-react-app--webbläsarna) och
+[luckorna](hotmodell.md#luckor-i-planen) i hotmodellen:
+- React visar text som text, och `dangerouslySetInnerHTML` används inte (#39).
+- En Content-Security-Policy som bara tillåter appens egna skript är planerad i #47. Den finns inte ännu.
 
 **Vad det betyder för användaren:**
 - **Omladdning och ny flik:** sessionen är tom. `RequireSession` skickar till inloggningen, och efter inloggningen
   kommer användaren till rollens startvy.
 - **Utgången token:** nästa anrop får 401. `apiFetch` tömmer sessionen, och inloggningen visar *Du har loggats ut.
   Logga in igen.* Inloggningsanropet skickas utan token, så ett misslyckat försök tömmer ingenting.
+- **Logga ut:** sessionen töms direkt, också när anropet misslyckas, så att nästa person på enheten börjar
+  utloggad. Sedan skickar klienten refresh token till `POST /api/auth/logout`, utan access token, och API:t
+  återkallar hela kedjan. Access token går inte att återkalla: har den lämnat enheten gäller den högst 15 minuter
+  till.
 - **Utloggning och 401:** TanStack Querys cache töms, så att nästa användare på samma enhet inte ser den förras
   data.
 - **Roll och enhet:** appen läser `role`, `unit_type` och `unit_id` ur tokenens payload utan att kontrollera

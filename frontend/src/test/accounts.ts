@@ -19,6 +19,8 @@ export const claimsFor: Record<Role, Record<string, string | number>> = {
   Ruttansvarig: { sub: 'e4d3c2b1-a0f9-4e8d-9c7b-6a5f4e3d2c1b', role: 'Ruttansvarig' },
 };
 
+export const testRefreshToken = 'pahittad-refresh-token';
+
 export function fakeAccessToken(claims: object): string {
   return [{ alg: 'HS256', typ: 'JWT' }, claims].map(base64Url).join('.') + '.c2lnbmF0dXI';
 }
@@ -28,7 +30,7 @@ export function tokenFor(role: Role): string {
 }
 
 export function signInAs(role: Role) {
-  startSession(tokenFor(role));
+  startSession({ accessToken: tokenFor(role), refreshToken: testRefreshToken });
 }
 
 function base64Url(value: object): string {
