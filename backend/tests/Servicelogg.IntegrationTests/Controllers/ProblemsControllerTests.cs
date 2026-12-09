@@ -566,14 +566,7 @@ public class ProblemsControllerTests(PostgresFixture postgres)
     {
         var unknown = await GetAsync(client, Guid.NewGuid());
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal(await WithoutTraceIdAsync(unknown), await WithoutTraceIdAsync(response));
-    }
-
-    private static async Task<string> WithoutTraceIdAsync(HttpResponseMessage response)
-    {
-        var body = await ReadBodyAsync(response);
-        body.Remove("traceId");
-        return $"{response.Content.Headers.ContentType?.MediaType} {body.ToJsonString()}";
+        Assert.Equal(await Problems.WithoutTraceIdAsync(unknown), await Problems.WithoutTraceIdAsync(response));
     }
 
     private static async Task AssertBadRequestForAsync(HttpResponseMessage response, params string[] fields)
