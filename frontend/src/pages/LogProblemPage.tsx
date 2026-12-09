@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Info } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
@@ -14,6 +14,7 @@ import { severities, type ProblemSeverity } from '../components/severityStyles';
 import { TextArea } from '../components/TextArea';
 import { TextField } from '../components/TextField';
 import { ApiError } from '../lib/apiClient';
+import { focusInView } from '../lib/focus';
 import { rejectedFields } from '../lib/rejectedFields';
 import { paths } from '../paths';
 import { createProblem } from '../problems/createProblem';
@@ -22,10 +23,11 @@ import {
   problemCategories,
   severitiesInForm,
   type NewProblem,
+  problemKey,
   type ProblemCategory,
 } from '../problems/problem';
-import type { SavedProblemState } from '../problems/SavedProblemNotice';
 import { categoryLabels, logProblemTexts as texts } from '../problems/texts';
+import type { SavedProblemState } from '../problems/useSavedProblem';
 
 type Answers = { [Field in keyof NewProblem]: NewProblem[Field] | '' };
 type FieldErrors = Partial<Record<keyof NewProblem, string>>;
@@ -53,14 +55,8 @@ const severityChoices: Choice<ProblemSeverity>[] = severitiesInForm.map((severit
 export function LogProblemPage() {
   const { unitType } = useSignedInSession();
   const navigate = useNavigate();
-  const create = useMutation({
-    mutationFn: createProblem,
-    onSuccess: (savedProblem) =>
-      navigate(paths.overview, {
-        replace: true,
-        state: { savedProblem } satisfies SavedProblemState,
-      }),
-  });
+  const queryClient = useQueryClient();
+  const create = useMutation({ mutationFn: createProblem });
   const [answers, setAnswers] = useState<Answers>({
     category: '',
     location: '',
@@ -69,6 +65,7 @@ export function LogProblemPage() {
   });
   const [missing, setMissing] = useState<FieldErrors>({});
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
   const categoryRef = useRef<HTMLInputElement>(null);
   const locationRef = useRef<HTMLInputElement>(null);
   const severityRef = useRef<HTMLInputElement>(null);
@@ -76,6 +73,12 @@ export function LogProblemPage() {
 
   // Focus moves to the heading when the view opens, so a screen reader says where the user is.
   useEffect(() => headingRef.current?.focus(), []);
+
+  // The error box is at the top, far above the button in a phone, so an error from the API moves the
+  // focus there. Otherwise the user would not see that the problem was not saved, or might have been.
+  useEffect(() => {
+    if (create.error) focusInView(alertRef.current);
+  }, [create.error]);
 
   const fieldErrors: FieldErrors = { ...rejectedFields(create.error, texts.required), ...missing };
   const message =
@@ -105,8 +108,20 @@ export function LogProblemPage() {
         severity: severityRef,
         description: descriptionRef,
       };
-      refs[firstMissing].current?.focus();
-    } else if (isComplete(trimmed)) create.mutate(trimmed);
+      focusInView(refs[firstMissing].current);
+    } else if (isComplete(trimmed)) {
+      // mutate's own callbacks do not run if V-3 is gone when the answer comes, so a late answer neither
+      // moves the user nor shows a receipt, also not to the next user after Logga ut.
+      create.mutate(trimmed, {
+        onSuccess: (saved) => {
+          queryClient.setQueryData(problemKey(saved.id), saved);
+          void navigate(paths.overview, {
+            replace: true,
+            state: { savedProblemId: saved.id } satisfies SavedProblemState,
+          });
+        },
+      });
+    }
   }
 
   // A form across a whole computer screen is hard to read, so V-3 keeps the width of a column.
@@ -115,7 +130,7 @@ export function LogProblemPage() {
       <Page title={texts.title} headingRef={headingRef}>
         {unitType && <p className="text-text-muted">{texts.loggedOn[unitType]}</p>}
         {message && (
-          <Alert>
+          <Alert ref={alertRef}>
             <MessageText message={message} />
           </Alert>
         )}

@@ -65,6 +65,14 @@ export const logProblemTexts = {
 
 export const savedProblemTexts = {
   title: 'Problemet är sparat.',
-  loggedAt: (time: string, unitName: string) => `Loggat ${time} på ${unitName}`,
-  departure: (time: string, from: string, to: string) => `avgången ${time} från ${from} till ${to}`,
+  // After the severity: "Hytt, Hytt 412."
+  what: (category: string, location: string) => `${category}, ${location}.`,
+  where: (
+    time: string,
+    unitName: string,
+    departure?: { time: string; from: string; to: string },
+  ) =>
+    departure
+      ? `Loggat ${time} på ${unitName}, avgången ${departure.time} från ${departure.from} till ${departure.to}.`
+      : `Loggat ${time} på ${unitName}.`,
 };
