@@ -1,15 +1,18 @@
 import { Hourglass, Info } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
 import { startPath } from '../auth/access';
 import { logIn, type Credentials } from '../auth/login';
 import { useSession, useSessionExpired } from '../auth/session';
-import { loginTexts as texts, type Message } from '../auth/texts';
+import { loginTexts as texts } from '../auth/texts';
 import { Alert } from '../components/Alert';
 import { buttonClassName } from '../components/button';
+import { MessageText, type Message } from '../components/MessageText';
+import { Notice } from '../components/Notice';
 import { Page } from '../components/Page';
 import { TextField } from '../components/TextField';
 import { ApiError } from '../lib/apiClient';
+import { rejectedFields } from '../lib/rejectedFields';
 
 // How long the login may take before the page says that the server is starting.
 const SLOW_RESPONSE_MS = 3_000;
@@ -36,7 +39,7 @@ export function LoginPage() {
 
   if (session) return <Navigate to={startPath(session.role)} replace />;
 
-  const fieldErrors: FieldErrors = { ...serverFieldErrors(login.error), ...missing };
+  const fieldErrors: FieldErrors = { ...rejectedFields(login.error, texts.required), ...missing };
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -174,45 +177,4 @@ function errorMessage(error: Error): Message {
     default:
       return texts.errors.other;
   }
-}
-
-// The API only requires both fields, and its messages are in English, so the page shows its own.
-function serverFieldErrors(error: Error | null): FieldErrors {
-  if (!(error instanceof ApiError)) return {};
-  return {
-    email: error.fieldErrors.email && texts.required.email,
-    password: error.fieldErrors.password && texts.required.password,
-  };
-}
-
-function MessageText({ message }: { message: Message }) {
-  return (
-    <p>
-      <strong className="block">{message.title}</strong> {message.detail}
-    </p>
-  );
-}
-
-function Notice({
-  icon,
-  role,
-  ref,
-  children,
-}: {
-  icon: ReactNode;
-  role?: 'status';
-  ref?: Ref<HTMLDivElement>;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      ref={ref}
-      role={role}
-      tabIndex={ref ? -1 : undefined}
-      className="flex items-start gap-3 rounded border border-line bg-surface p-4 outline-none"
-    >
-      <span className="shrink-0 text-text-muted">{icon}</span>
-      <div>{children}</div>
-    </div>
-  );
 }
