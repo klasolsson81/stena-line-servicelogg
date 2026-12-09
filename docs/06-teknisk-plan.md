@@ -199,7 +199,7 @@ fälten ovan.
 
 ### Avvikelser i koden
 
-Koden följer modellen ovan, med de här skillnaderna från #38:
+Koden följer modellen ovan, med de här skillnaderna från #38 och #74:
 
 - **Rutten heter `FerryRoute` i koden.** Web SDK:ns implicita `using Microsoft.AspNetCore.Routing` tar med klassen
   `Route`, så en entitet med samma namn ger tvetydiga typnamn i varje fil som använder båda. Tabellen heter `Routes`,
@@ -212,6 +212,8 @@ Koden följer modellen ovan, med de här skillnaderna från #38:
   koderna i acceptanskriterierna, till exempel `AVG-101`.
 - **Rollerna** heter `Personal`, `Skiftledare` och `Ruttansvarig` i Identitys rolltabell och i claimet `role`. I koden
   nås de som `Roles.Staff`, `Roles.ShiftLeader` och `Roles.RouteManager`.
+- **`ProblemDto` saknar än så länge `isFlagged` och `canEdit`** (#74). Fälten kommer med reglerna de bygger på:
+  flaggan för Hög som varit öppet mer än ett skift med US-2.3, och regeln för vem som får rätta med US-1.3.
 
 ## Arkitektur
 
@@ -294,7 +296,11 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
    välja vyer, men det är bara för visningen.
 4. API:t kontrollerar varje anrop i den ordning som behörighetsmatrisen anger: token (401), roll (403), avgränsning i
    databasfrågan (404) och sist reglerna för en post som rollen får se. En token med ändrat claim har fel signatur och
-   ger 401 (MB-4.2).
+   ger 401 (MB-4.2). Rollkraven är namngivna policyer, registrerade på ett ställe i `AuthorizationSetup` (#42):
+   `UnitStaff` (Personal och Skiftledare med en enhet), `ShiftLeader` (Skiftledare med en enhet), `ShipShiftLeader`
+   (Skiftledare ombord, för avgångsmeddelandena) och `RouteManager` (Ruttansvarig). Policyerna och servicarna läser
+   användaren och enheten på samma ställe, `CurrentUser.Read`, så en token som en policy släpper in ger aldrig 500 i
+   servicen. En token som `Read` inte kan läsa ger 403.
 
 ### Refresh token och utloggning
 

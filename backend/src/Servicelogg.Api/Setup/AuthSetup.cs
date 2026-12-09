@@ -18,7 +18,6 @@ public static class AuthSetup
         AddIdentity(services);
         AddJwt(services);
         AddRefreshTokens(services);
-        services.AddAuthorization();
         services.AddSingleton<ITokenService, TokenService>();
         services.AddScoped<ILoginLock, LoginLock>();
         services.AddScoped<IAuthService, AuthService>();
