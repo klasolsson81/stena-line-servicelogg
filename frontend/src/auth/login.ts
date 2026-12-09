@@ -10,8 +10,9 @@ export interface Credentials {
   password: string;
 }
 
-// The response also has expiresAt. The client does not use it: an expired token gives 401, and
-// apiFetch then ends the session.
+// The response also has expiresAt and refreshToken. Version 1.0 uses neither and does not keep the
+// refresh token: an expired access token gives 401, apiFetch ends the session, and the user logs in
+// again (docs/06-teknisk-plan.md, Refresh token och utloggning).
 interface TokenResponse {
   accessToken: string;
 }

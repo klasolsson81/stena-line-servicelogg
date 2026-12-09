@@ -363,8 +363,9 @@ Inget av alternativen är helt säkert, så valet är en avvägning:
 - Tokenen går inte att hitta i efterhand. Det passar en delad surfplatta ombord, där nästa person ska börja
   utloggad.
 - En stulen access token gäller bara i 15 minuter (#41). En HttpOnly-cookie skyddar bättre mot XSS, men kräver att
-  API:t sätter och läser cookien och har CSRF-skydd, och #41 skickar tokenen som JSON. Var refresh token ska ligga
-  avgörs i #44.
+  API:t sätter och läser cookien och har CSRF-skydd, och #41 skickar tokenen som JSON. Refresh token kommer i
+  bodyn (#44), och klienten sparar den inte alls i version 1.0, se
+  [Refresh token och utloggning](#refresh-token-och-utloggning).
 - XSS stoppas i stället av andra lager: React visar text som text, `dangerouslySetInnerHTML` används inte (#39) och
   Content-Security-Policy tillåter bara appens egna skript (#47).
 
