@@ -122,6 +122,44 @@ describe('inloggningen i routerna', () => {
     expect(document.cookie).toBe('');
   });
 
+  it('visar inte Du har loggats ut när logout svarar 401, eftersom anropet saknar access token', async () => {
+    signInAs('Personal');
+    const fetchMock = vi.fn().mockResolvedValue(unauthorized());
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderAt('/');
+
+    await user.click(await screen.findByRole('button', { name: 'Logga ut' }));
+    await settle();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Logga in' })).toHaveFocus();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(getSession()).toBeNull();
+  });
+
+  it('låter ett sent 401 från logout vara när nästa användare redan har loggat in', async () => {
+    signInAs('Personal');
+    let respond: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (respond = resolve))),
+    );
+    const user = userEvent.setup();
+    renderAt('/');
+
+    await user.click(await screen.findByRole('button', { name: 'Logga ut' }));
+    await screen.findByRole('heading', { level: 1, name: 'Logga in' });
+    act(() => signInAs('Skiftledare'));
+    await act(async () => respond(unauthorized()));
+    await settle();
+
+    expect(getSession()).toMatchObject({ role: 'Skiftledare' });
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Översikt för enheten' }),
+    ).toBeInTheDocument();
+  });
+
   it('loggar ut också när logout-anropet misslyckas', async () => {
     signInAs('Personal');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
@@ -207,3 +245,12 @@ describe('det varje roll får se (#33)', () => {
     },
   );
 });
+
+function unauthorized() {
+  return jsonResponse(401, { status: 401 }, 'application/problem+json');
+}
+
+// Lets a call that the test does not wait for, such as logout, get its answer and finish.
+async function settle() {
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+}
