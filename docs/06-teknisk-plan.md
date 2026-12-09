@@ -409,10 +409,11 @@ bara de tre endpointerna. `/health` och resten av API:t har inget tak.
 - **Gemensamt för de tre.** En klient får fem anrop totalt mot login, refresh och logout, inte fem mot var och en.
   Alla anrop räknas, också de som lyckas och de som får 400, eftersom taket prövas innan anropet läses.
 - **Över taket** svarar API:t 429 med `Retry-After` i sekunder och en ProblemDetails med titeln "För många försök.
-  Vänta en stund och försök igen.", samma text som API-klienten i frontenden visar för 429. Inloggningssidan läser
-  bara statuskoden och visar en egen text, "För många inloggningsförsök." (#43). `Retry-After` anger alltid hela
-  fönstret, 60 sekunder, också när fönstret slår om tidigare. Anropet når aldrig `AuthService`, så det prövar inget
-  lösenord, utfärdar ingen token, räknas inte mot kontots spärr och håller ingen anslutning till databasen.
+  Vänta en stund och försök igen.", samma text som `apiClient.ts` i frontenden har för 429. Inloggningssidan läser
+  bara statuskoden och visar en egen text, "För många inloggningsförsök. Vänta en stund och försök sedan igen."
+  (`texts.ts`, #43). `Retry-After` anger alltid hela fönstret, 60 sekunder, också när fönstret slår om tidigare.
+  Anropet når aldrig `AuthService`, så det prövar inget lösenord, utfärdar ingen token, räknas inte mot kontots spärr
+  och håller ingen anslutning till databasen.
 - **Skillnaden mot lockout.** Spärren i Identity skyddar ett konto: fem fel lösenord låser kontot i fem minuter, hur
   många klienter som än försöker (#41). Taket skyddar endpointerna: en klient som prövar ett vanligt lösenord mot
   många konton, eller bara skickar många anrop, stoppas efter fem anrop, också när varje konto bara får ett försök.
