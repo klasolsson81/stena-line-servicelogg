@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation } from 'react-router';
 import { problemKey, type Problem } from './problem';
 
 // What V-3 passes to the overview after a save: only the id. The problem is in the query cache, which
@@ -9,11 +9,10 @@ export interface SavedProblemState {
   savedProblemId: string;
 }
 
-// The problem that V-3 has just saved, for the receipt in the overview. The receipt is shown once:
-// the id is removed from the history entry at once, so Back never shows it again.
+// The problem that V-3 has just saved, for the receipt in the overview. The receipt is shown once: the
+// problem is taken out of the cache when it is shown, so the id in the history entry then finds nothing.
 export function useSavedProblem(): Problem | undefined {
   const location = useLocation();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const id = (location.state as Partial<SavedProblemState> | null)?.savedProblemId;
   const [problem] = useState(() =>
@@ -21,8 +20,8 @@ export function useSavedProblem(): Problem | undefined {
   );
 
   useEffect(() => {
-    if (id) void navigate(location.pathname, { replace: true, state: null });
-  }, [id, location.pathname, navigate]);
+    if (id) queryClient.removeQueries({ queryKey: problemKey(id), exact: true });
+  }, [id, queryClient]);
 
   return problem;
 }
