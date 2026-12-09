@@ -17,7 +17,7 @@ public static class AuthSetup
     {
         AddIdentity(services);
         AddJwt(services);
-        services.AddAuthorization();
+        AddRefreshTokens(services);
         services.AddSingleton<ITokenService, TokenService>();
         services.AddScoped<ILoginLock, LoginLock>();
         services.AddScoped<IAuthService, AuthService>();
@@ -82,6 +82,20 @@ public static class AuthSetup
                     RoleClaimType = TokenClaims.Role,
                 };
             });
+    }
+
+    private static void AddRefreshTokens(IServiceCollection services)
+    {
+        // Like the key: a lifetime of zero would stop every refresh, so the API stops before it migrates the database.
+        services.AddOptions<RefreshTokenOptions>()
+            .BindConfiguration(RefreshTokenOptions.SectionName)
+            .Validate(
+                refreshTokens => refreshTokens.Lifetime > TimeSpan.Zero,
+                "RefreshToken:Lifetime must be more than zero, for example 7.00:00:00 for 7 days.")
+            .ValidateOnStart();
+
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
     }
 
     // The built-in check reads the system clock. This one has the same rules but reads TimeProvider, the clock that

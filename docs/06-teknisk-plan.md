@@ -175,7 +175,8 @@ erDiagram
   avgång. Koden seedas och är unik.
 - **Refresh tokens** (#44) sparas bara som SHA-256-hash. `FamilyId` är kedjan som återkallas när en redan använd token
   dyker upp igen. En refresh token från rotation får samma utgångstid som den den ersätter, så kedjan lever högst 7
-  dagar från inloggningen.
+  dagar från inloggningen (`RefreshToken:Lifetime` i `appsettings.json`). `UsedAt` sätts när tokenen byts ut och
+  `RevokedAt` när kedjan återkallas.
 - **Tid** sparas i UTC som `DateTimeOffset` och visas i `Europe/Stockholm` (#37).
 - **Rutt, fartyg, terminaler, avgångar och användare seedas** (KF-5, #38). Det finns ingen admin-roll och inga
   endpoints för att ändra dem.
@@ -198,7 +199,7 @@ fälten ovan.
 
 ### Avvikelser i koden
 
-Koden följer modellen ovan, med de här skillnaderna från #38:
+Koden följer modellen ovan, med de här skillnaderna från #38 och #74:
 
 - **Rutten heter `FerryRoute` i koden.** Web SDK:ns implicita `using Microsoft.AspNetCore.Routing` tar med klassen
   `Route`, så en entitet med samma namn ger tvetydiga typnamn i varje fil som använder båda. Tabellen heter `Routes`,
@@ -211,6 +212,8 @@ Koden följer modellen ovan, med de här skillnaderna från #38:
   koderna i acceptanskriterierna, till exempel `AVG-101`.
 - **Rollerna** heter `Personal`, `Skiftledare` och `Ruttansvarig` i Identitys rolltabell och i claimet `role`. I koden
   nås de som `Roles.Staff`, `Roles.ShiftLeader` och `Roles.RouteManager`.
+- **`ProblemDto` saknar än så länge `isFlagged` och `canEdit`** (#74). Fälten kommer med reglerna de bygger på:
+  flaggan för Hög som varit öppet mer än ett skift med US-2.3, och regeln för vem som får rätta med US-1.3.
 
 ## Arkitektur
 
@@ -264,7 +267,7 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
 | React-app | Vyer per roll, mobil först. Formulär med samma valideringsregler som servern för snabb återkoppling. En gemensam API-klient som skickar access token. Döljer knappar som rollen saknar | Behörighetsbeslut. Det är API:t som nekar |
 | Middleware, JwtBearer och policyer | HTTPS, CORS för den egna frontenden (`Frontend:Origin`), rate limiting, `UseExceptionHandler` som ger ProblemDetails, JWT-validering (401), fallback-policyn och namngivna rollpolicyer (403) | Avgränsning per post |
 | Controllers | Tar emot request-DTO:n, som `[ApiController]` validerar (400). Läser `CurrentUser` (`sub`, `role`, `unit_type`, `unit_id`) ur claims, anropar en service och översätter resultatet till statuskod och response-DTO. `AuthController` anropar `AuthService` på samma sätt | `DbContext` och affärsregler |
-| Services | Affärsreglerna: avgränsningen ur token, vem som får ändra, stängning, markering, pågående avgång och topp fem. Vid inloggningen kontrollerar `AuthService` lösenordet och `TokenService` utfärdar tokens. Får sina beroenden via konstruktorn och returnerar resultat och DTO:er, aldrig HTTP-typer eller entiteter | HTTP och SQL |
+| Services | Affärsreglerna: avgränsningen ur token, vem som får ändra, stängning, markering, pågående avgång och topp fem. Vid inloggningen kontrollerar `AuthService` lösenordet, `TokenService` utfärdar access token och `RefreshTokenService` sköter kedjan av refresh tokens. Får sina beroenden via konstruktorn och returnerar resultat och DTO:er, aldrig HTTP-typer eller entiteter | HTTP och SQL |
 | Domänlogik | Rena regler utan beroenden: skiftregeln, markeringen, normaliseringen av plats och livscykeln, till exempel `Problem.Close(...)` som kräver notering. Testas med enhetstester | Databas och HTTP |
 | Repositories | Interface med EF Core bakom. Filtrerar i databasfrågan, även på enheten, med LINQ och parametrar. Vid inloggningen fungerar Identitys `UserManager` och ett `RefreshTokenRepository` som repositories, och `ILoginLock` låter inloggningarna för en e-post gå en i taget | Affärsregler |
 | EF Core och Identity | `IdentityDbContext`, relationer, migreringar och seed (#38). Identity hashar lösenorden | |
@@ -284,14 +287,64 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
    Kontot låses i fem minuter efter fem misslyckade försök. Identity räknar spärren med `DateTimeOffset.UtcNow`, så
    `AppUserManager` räknar den i stället med `TimeProvider`, samma klocka som tokenen (#41). Rate limitern begränsar
    antalet försök per minut och svarar 429 över taket (#45, MB-4.1).
-2. `TokenService` utfärdar en JWT (HS256, 15 minuter) med `sub`, `role`, `unit_type` och `unit_id` från `AppUser`, och
-   en refresh token (#44), som sparas som hash via `RefreshTokenRepository`. Tokenen innehåller inget namn och ingen
-   e-post.
+2. `TokenService` utfärdar en JWT (HS256, 15 minuter) med `sub`, `role`, `unit_type` och `unit_id` från `AppUser`.
+   Tokenen innehåller inget namn och ingen e-post. `RefreshTokenService` utfärdar en refresh token (#44), som sparas
+   som hash via `RefreshTokenRepository`, se [Refresh token och utloggning](#refresh-token-och-utloggning). Båda
+   utfärdas efter commit, så att låset bara hålls medan lösenordet prövas och felet räknas. Tokenerna varken läser
+   eller ändrar räkningen.
 3. React-appen skickar access token i `Authorization`-headern. Appen läser `role` och `unit_type` ur tokenen för att
    välja vyer, men det är bara för visningen.
 4. API:t kontrollerar varje anrop i den ordning som behörighetsmatrisen anger: token (401), roll (403), avgränsning i
    databasfrågan (404) och sist reglerna för en post som rollen får se. En token med ändrat claim har fel signatur och
-   ger 401 (MB-4.2).
+   ger 401 (MB-4.2). Rollkraven är namngivna policyer, registrerade på ett ställe i `AuthorizationSetup` (#42):
+   `UnitStaff` (Personal och Skiftledare med en enhet), `ShiftLeader` (Skiftledare med en enhet), `ShipShiftLeader`
+   (Skiftledare ombord, för avgångsmeddelandena) och `RouteManager` (Ruttansvarig). Policyerna och servicarna läser
+   användaren och enheten på samma ställe, `CurrentUser.Read`, så en token som en policy släpper in ger aldrig 500 i
+   servicen. En token som `Read` inte kan läsa ger 403.
+
+### Refresh token och utloggning
+
+En access token går inte att återkalla innan den går ut, och därför gäller den bara 15 minuter. En refresh token låter
+användaren få ett nytt par utan att logga in igen, och den går att återkalla (#44). Klienten använder den inte i
+version 1 (#43): en utgången access token leder till inloggningssidan.
+
+- **Tokenen** är 32 slumpade byte (`RandomNumberGenerator`) i Base64Url. Bara SHA-256-hashen sparas, som hex med 64
+  tecken. SHA-256 räcker utan salt och långsam hashning, eftersom 32 slumpade byte inte går att gissa som ett
+  lösenord.
+- **I bodyn, inte i en cookie.** Login svarar `{ accessToken, expiresAt, refreshToken }`, och refresh och logout tar
+  emot `{ refreshToken }`. Webbläsaren skickar aldrig en body av sig själv, så en annan webbplats kan inte få den att
+  anropa refresh eller logout (CSRF), och API:t behöver inget skydd mot CSRF. En cookie med `HttpOnly` hade hållit
+  tokenen borta från skript på sidan, men klienten sparar den inte alls i version 1, och en cookie hade krävt
+  `SameSite`, CSRF-skydd och CORS med inloggningsuppgifter.
+- **Kedjan.** Inloggningen startar en kedja (`FamilyId`) som gäller i `RefreshToken:Lifetime`, 7 dagar. Varje
+  `POST /api/auth/refresh` markerar tokenen som använd och ger ett nytt par, där den nya refresh token får samma
+  utgångstid som den gamla. Kedjan lever därför högst 7 dagar från inloggningen, hur ofta den än förnyas. Rollen och
+  enheten läses om från `AppUser`, så en ändring syns i den nya access token.
+- **Återanvändning.** Dyker en redan använd token upp igen har två parter samma kedja, och servern kan inte avgöra
+  vem som är användaren. Hela kedjan återkallas då, också den senast utfärdade tokenen, och båda måste logga in igen.
+- **Samma 401.** En okänd, utgången, använd eller återkallad token ger samma 401, så svaret avslöjar inte vilket det
+  var.
+- **Utloggningen** (`POST /api/auth/logout`) återkallar hela kedjan som tokenen hör till och svarar 204, även när
+  tokenen är okänd eller redan återkallad. Efteråt fungerar tokenen inte i något av fallen, och svaret avslöjar inte
+  om den fanns.
+- **Svarstiden** avslöjar däremot att en token finns. Uppmätt lokalt med en pool av anslutningar, i median jämfört
+  med en okänd token, tar en använd eller återkallad token ungefär 3,7 ms längre vid refresh, eftersom rotationen
+  prövar den och kedjan återkallas, och en lagrad token ungefär 1,8 ms längre vid logout. Accepterad risk (#44):
+  32 slumpade byte går inte att räkna upp, och den som prövar en lagrad token återkallar dess kedja, om den inte
+  redan är återkallad.
+- **Avbrutna anrop.** Läsningen av tokenen och rotationen, också väntan på kedjans lås, får anropets
+  `CancellationToken`. När rotationen har sett att tokenen redan är använd avbryts återkallelsen inte. Kopplar
+  klienten ner innan dess ändras inget, och den som kopplade ner får varken svar eller token. Logout återkallar
+  kedjan på samma sätt när tokenen väl är läst.
+- **Samtidiga anrop.** Rotationen markerar tokenen med en villkorad `UPDATE` (`UsedAt IS NULL`, `RevokedAt IS NULL`
+  och inte utgången) och lägger till efterföljaren i samma transaktion. Ändrades ingen rad var tokenen redan använd
+  eller återkallad, och kedjan återkallas. Rotationen och återkallelsen tar dessutom ett advisory lock för kedjan
+  (`pg_advisory_xact_lock(2, hashtext(FamilyId))`) och väntar på det. Utan låset kan en återkallelse som börjar
+  under en rotation missa efterföljaren: dess `UPDATE` väntar på raden som rotationen har markerat, men ser bara de
+  rader som fanns när den började. Med låset börjar den efter rotationens commit. Låset bestämmer ordningen och
+  villkoret utfallet: av två samtidiga refresh med samma token får den första ett nytt par, och den andra hittar
+  tokenen använd och återkallar kedjan, om dess klient fortfarande är ansluten.
+- **Bearer.** En refresh token är ingen JWT, så den som skickas som Bearer-token ger 401.
 
 ### Tokenlagringen
 
@@ -505,9 +558,10 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
 ### Kommentarer till endpointerna
 
 - **Inloggningen** ger samma 401 för fel e-post och fel lösenord (#41). Refresh och logout tar emot refresh token i
-  body. Väljer #44 en cookie i stället, flyttas den dit och `RefreshRequest` försvinner. Logout svarar 204 även när
-  refresh token är okänd eller redan återkallad, så att svaret inte avslöjar något. Taket `auth` gäller login, refresh
-  och logout och räknas per klient (#45).
+  bodyn, inte i en cookie, så de behöver inget CSRF-skydd (#44, se
+  [Refresh token och utloggning](#refresh-token-och-utloggning)). Refresh ger samma 401 för en okänd, utgången, använd
+  och återkallad token. Logout svarar 204 även när refresh token är okänd eller redan återkallad, så att svaret inte
+  avslöjar något. Taket `auth` gäller login, refresh och logout och räknas per klient (#45).
 - **`GET /api/problems`** returnerar de öppna problemen på en enhet, med Hög först, sedan Medel och Låg, och äldst
   först inom samma nivå (KF-8, UC-1.A1, AK-1.2.1). Personal och Skiftledare får alltid enheten i token, även om
   anropet har `shipId` eller `terminalId`, och svaret är då 200 med den egna enhetens problem (AK-1.2.3, MB-1.3).
@@ -573,8 +627,8 @@ anteckning eller ett meddelande visas med visningsnamnet (`AppUser.DisplayName`)
 | DTO | Fält | Regler och kommentar |
 |---|---|---|
 | `LoginRequest` | `email`, `password` | Båda krävs |
-| `TokenResponse` | `accessToken`, `expiresAt` (#41), `refreshToken` (#44) | Access token gäller 15 minuter (#41). `refreshToken` läggs till i #44 och gäller högst 7 dagar från inloggningen |
-| `RefreshRequest` | `refreshToken` | Krävs |
+| `TokenResponse` | `accessToken`, `expiresAt` (#41), `refreshToken` (#44) | Access token gäller 15 minuter (#41). `refreshToken` är 32 slumpade byte i Base64Url och gäller högst 7 dagar från inloggningen (#44) |
+| `RefreshRequest` | `refreshToken` | Krävs. I bodyn, inte i en cookie |
 | `CreateProblemRequest` | `category`, `location`, `severity`, `description` | Alla krävs (KF-3, UC-1.F1, AK-1.1.4). `category` är ett av värdena i `ProblemCategory`. `location` 1–100 tecken efter `Trim`. `description` 1–500 tecken efter `Trim`. Inga fält för enhet, avgång, skapare eller tid |
 | `UpdateProblemRequest` | `category`, `location`, `severity`, `description` | Samma regler som `CreateProblemRequest` |
 | `CloseProblemRequest` | `status`, `closingNote` | `status` är `Fixed` eller `CannotBeFixedOnboard`. `closingNote` 1–500 tecken efter `Trim` (30 nov 5, UC-3.F1, AK-2.1.3) |

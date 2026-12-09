@@ -189,7 +189,10 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
   kräver inloggning. Roll och dataavgränsning läses ur token, aldrig ur anropet. Saknad eller ogiltig token ger 401,
   fel roll ger 403 och annans data ger 404, så att svaret inte avslöjar att datan finns. Vad varje roll får göra och
   se står i [behörighetsmatrisen](docs/06-teknisk-plan.md#behörighetsmatris)
-  ([#33](https://github.com/klasolsson81/stena-line-servicelogg/issues/33)).
+  ([#33](https://github.com/klasolsson81/stena-line-servicelogg/issues/33)). Integrationstesterna prövar 401, 403,
+  404 och de lyckade fallen per roll, och [`scripts/sakerhetstest.ps1`](scripts/sakerhetstest.ps1) kör samma anrop
+  med curl mot API:t. Skriptet är skrivet för PowerShell, och förväntad och faktisk statuskod per anrop står i
+  [docs/sakerhet.md](docs/sakerhet.md).
 - **Tokens och inloggningsförsök** ([#44](https://github.com/klasolsson81/stena-line-servicelogg/issues/44),
   [#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Refresh tokens roteras, och en
   återanvänd token återkallar hela kedjan. Inloggningen har ett tak för antal försök.
@@ -253,8 +256,10 @@ stena-line-servicelogg/
 │   ├── 06-teknisk-plan.md
 │   ├── ai-logg.md
 │   ├── hotmodell.md
+│   ├── sakerhet.md              # säkerhetstesterna och deras resultat
 │   └── board/                   # skärmdumpar av GitHub Project
 ├── frontend/                    # React, Vite och TypeScript
+├── scripts/                     # säkerhetstestet med curl, för PowerShell
 ├── CLAUDE.md                    # regler för AI-assistenten i repot
 ├── CONTRIBUTING.md              # arbetsflöde från issue till main
 └── README.md
@@ -359,7 +364,8 @@ kontrollerar det. Med `--include-generated` formateras även de genererade filer
 ### Inloggningen
 
 Varje användare loggar in med e-post och lösenord, och API:t svarar med en signerad access token som gäller i 15
-minuter ([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41)).
+minuter ([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41)) och en refresh token
+([#44](https://github.com/klasolsson81/stena-line-servicelogg/issues/44)).
 
 ```bash
 curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/json" \
@@ -367,7 +373,7 @@ curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/
 ```
 
 ```json
-{ "accessToken": "eyJhbGciOiJIUzI1NiIs…", "expiresAt": "2026-12-10T08:15:00+00:00" }
+{ "accessToken": "eyJhbGciOiJIUzI1NiIs…", "expiresAt": "2026-12-10T08:15:00+00:00", "refreshToken": "…" }
 ```
 
 - **Testkontona** är de påhittade användarna i [den tekniska planen](docs/06-teknisk-plan.md#databasen), minst en
@@ -381,6 +387,11 @@ curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/
 - **Fel e-post och fel lösenord** ger samma 401 med samma meddelande. Efter fem misslyckade försök är kontot låst i
   fem minuter, och då ger även rätt lösenord samma 401. Inloggningarna för en e-post prövas en i taget, så en
   inloggning som kommer medan en annan för samma e-post pågår får också 401 och kan försöka igen.
+- **Refresh token.** `POST /api/auth/refresh` med `{ "refreshToken": "…" }` ger ett nytt par, och anropet behöver
+  ingen access token. `POST /api/auth/logout` med samma body avslutar inloggningen och svarar 204. Varje refresh
+  token fungerar en gång. Används den igen återkallas hela kedjan från inloggningen, och kedjan gäller högst 7 dagar
+  från inloggningen (`RefreshToken:Lifetime` i `appsettings.json`). Frontenden använder inte refresh token än. Mer i
+  [den tekniska planen](docs/06-teknisk-plan.md#refresh-token-och-utloggning).
 - **Signeringsnyckeln** (`Jwt:Key`) ligger i user-secrets lokalt (steg 4 under [Databasen](#databasen)) och i
   miljövariabeln `Jwt__Key` i driften. Utan en nyckel på minst 32 byte stoppar API:t innan det rör databasen. Byts
   nyckeln slutar alla tokens som är signerade med den gamla att gälla. `Jwt:Issuer` och `Jwt:Audience` är inga

@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -46,6 +48,20 @@ public class AuthSetupTests(PostgresFixture postgres)
         var response = await api.CreateClient().GetAsync("/health", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_api_stops_before_the_database_without_a_refresh_token_lifetime_above_zero()
+    {
+        var database = await postgres.CreateDatabaseAsync();
+        await using var api = new ApiFactory(database)
+        {
+            Settings = { ["RefreshToken:Lifetime"] = "00:00:00" },
+        };
+
+        var exception = Assert.Throws<OptionsValidationException>(api.StartServer);
+        Assert.Contains("RefreshToken:Lifetime", exception.Message);
+        Assert.Equal(0, await CountTablesAsync(database));
     }
 
     [Fact]
@@ -149,6 +165,31 @@ public class AuthSetupTests(PostgresFixture postgres)
         Assert.False(result.Succeeded);
     }
 
+    // A refresh token is 32 random bytes and not a JWT, so JwtBearer rejects it, and an endpoint that requires a login
+    // answers as if there were no token. With her access token, Malin Lind would get the problem (#44).
+    [Fact]
+    public async Task A_refresh_token_sent_as_a_bearer_token_gives_401_and_reads_nothing()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var client = api.CreateClient();
+        var login = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            new { email = SeedAccounts.MalinLind, password = SeedAccounts.Password },
+            TestContext.Current.CancellationToken);
+        login.EnsureSuccessStatusCode();
+        var body = await login.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
+        var target = await api.ProblemIdAsync("M/S Nordvind", ProblemStatus.Open);
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", body!["refreshToken"]!.GetValue<string>());
+
+        var response = await client.GetAsync($"/api/problems/{target}", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain(target.ToString(), await response.Content.ReadAsStringAsync(
+            TestContext.Current.CancellationToken));
+    }
+
     // Reads the database directly, because the API that would read it did not start.
     private static async Task<long> CountTablesAsync(string database)
     {
@@ -181,8 +222,9 @@ public class AuthSetupTests(PostgresFixture postgres)
     private static async Task<string> AccessTokenAsync(ApiFactory api, string email) =>
         (await api.LoggedInAs(email)).DefaultRequestHeaders.Authorization!.Parameter!;
 
-    // Runs the API's JwtBearer handler on a request with the token, as UseAuthentication does. No endpoint requires a
-    // login before the fallback policy (#42), so the handler is called directly.
+    // Runs the API's JwtBearer handler on a request with the token, as UseAuthentication does. The tests of the
+    // validation itself call it directly, so that they see that the token is rejected and not only a 401 from the
+    // pipeline.
     private static async Task<AuthenticateResult> AuthenticateAsync(ApiFactory api, string token)
     {
         await using var scope = api.Services.CreateAsyncScope();
