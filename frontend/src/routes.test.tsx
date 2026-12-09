@@ -116,6 +116,7 @@ describe('inloggningen i routerna', () => {
     expect(url).toBe('http://localhost:5080/api/auth/logout');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toEqual({ refreshToken: testRefreshToken });
+    expect(new Headers(init.headers).has('Authorization')).toBe(false);
     expect(localStorage).toHaveLength(0);
     expect(sessionStorage).toHaveLength(0);
     expect(document.cookie).toBe('');
