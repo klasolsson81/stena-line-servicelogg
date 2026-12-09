@@ -60,6 +60,9 @@ public sealed class ApiFactory(string connectionString) : WebApplicationFactory<
         builder.UseSetting("ConnectionStrings:Default", connectionString);
         builder.UseSetting("Frontend:Origin", FrontendOrigin);
         builder.UseSetting("Jwt:Key", SigningKey);
+
+        // Far above the logins of any test, so that only the tests of the limit on login reach it (#45).
+        builder.UseSetting("RateLimit:Auth:PermitLimit", "1000");
         foreach (var (key, value) in Settings)
         {
             builder.UseSetting(key, value);

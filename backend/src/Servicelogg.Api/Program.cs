@@ -23,6 +23,7 @@ builder.Services.AddHealthChecks();
 builder.Services.AddDatabase(builder.Configuration);
 builder.Services.AddAuth();
 builder.Services.AddAuthorizationPolicies();
+builder.Services.AddRateLimits();
 builder.Services.AddProblems();
 builder.Services.AddSingleton(TimeProvider.System);
 
@@ -32,8 +33,16 @@ var app = builder.Build();
 app.Services.GetRequiredService<IStartupValidator>().Validate();
 await app.MigrateAndSeedDatabaseAsync();
 
+// First, so that everything after it sees the client's address and not the platform's proxy (#45).
+app.UseForwardedHeaders();
 app.UseErrorHandling();
 app.UseCors();
+
+// After CORS, so that a 429 has the CORS header. Before the token is validated, so that a call over the limit costs as
+// little as possible. Two things keep the browser's preflight from being counted, each on its own: UseCors answers
+// every preflight before it gets here, and AuthController has no [EnableCors], so the routing does not give a
+// preflight the endpoint with the limit.
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

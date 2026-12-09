@@ -10,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
-using Npgsql;
 using Servicelogg.Api.Data.Seed;
 using Servicelogg.Api.Domain;
 using Servicelogg.Api.Services;
@@ -34,7 +33,7 @@ public class AuthSetupTests(PostgresFixture postgres)
 
         var exception = Assert.Throws<OptionsValidationException>(api.StartServer);
         Assert.Contains("Jwt:Key", exception.Message);
-        Assert.Equal(0, await CountTablesAsync(database));
+        Assert.Equal(0, await PostgresFixture.CountTablesAsync(database));
     }
 
     [Fact]
@@ -61,7 +60,7 @@ public class AuthSetupTests(PostgresFixture postgres)
 
         var exception = Assert.Throws<OptionsValidationException>(api.StartServer);
         Assert.Contains("RefreshToken:Lifetime", exception.Message);
-        Assert.Equal(0, await CountTablesAsync(database));
+        Assert.Equal(0, await PostgresFixture.CountTablesAsync(database));
     }
 
     [Fact]
@@ -188,15 +187,6 @@ public class AuthSetupTests(PostgresFixture postgres)
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.DoesNotContain(target.ToString(), await response.Content.ReadAsStringAsync(
             TestContext.Current.CancellationToken));
-    }
-
-    // Reads the database directly, because the API that would read it did not start.
-    private static async Task<long> CountTablesAsync(string database)
-    {
-        await using var dataSource = NpgsqlDataSource.Create(database);
-        await using var command = dataSource.CreateCommand(
-            "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'");
-        return (long)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
     }
 
     // A token signed with the API's own key, so that only its issuer, audience and times decide if it is accepted.

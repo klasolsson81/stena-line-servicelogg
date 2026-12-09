@@ -7,7 +7,8 @@
 #   .\scripts\sakerhetstest.ps1 -ExpiredToken <a token from a login more than 15 minutes ago>
 #
 # The script logs in with the made-up test accounts and logs a few problems, so it changes the database it runs
-# against. It exits with 1 if a call gives another status code than expected.
+# against. It exits with 1 if a call gives another status code than expected. It logs in seven times, and the API lets
+# a client log in five times in a window of a minute (#45), so the script waits for about a minute in the middle.
 param(
     [string] $BaseUrl = 'http://localhost:5080',
     [string] $ExpiredToken
@@ -21,6 +22,7 @@ $Bodies = Join-Path $PSScriptRoot 'sakerhetstest'
 $Work = Join-Path ([IO.Path]::GetTempPath()) 'servicelogg-sakerhetstest'
 New-Item -ItemType Directory -Force $Work | Out-Null
 $ResponseFile = Join-Path $Work 'response.json'
+$HeaderFile = Join-Path $Work 'headers.txt'
 
 # -k turns off the certificate check, so it is only used against the local machine.
 $CertificateCheck = if ($BaseUrl -match '^https://(localhost|127\.0\.0\.1)([:/]|$)') { @('-k') } else { @() }
@@ -36,7 +38,8 @@ function Invoke-Api {
     )
 
     # curl.exe, not curl, which is an alias for Invoke-WebRequest in Windows PowerShell 5.1.
-    $arguments = @('-s', '--max-time', '30', '-o', $ResponseFile, '-w', '%{http_code}', '-X', $Method)
+    $arguments = @('-s', '--max-time', '30', '-o', $ResponseFile, '-D', $HeaderFile, '-w', '%{http_code}',
+        '-X', $Method)
     $arguments += $CertificateCheck
     if ($Token) { $arguments += @('-H', "Authorization: Bearer $Token") }
     foreach ($header in $Headers) { $arguments += @('-H', $header) }
@@ -44,10 +47,17 @@ function Invoke-Api {
     if ($BodyFile) { $arguments += @('-H', "Content-Type: $ContentType", '-d', "@$BodyFile") }
     $arguments += "$BaseUrl$Path"
 
-    Remove-Item $ResponseFile -ErrorAction SilentlyContinue
+    Remove-Item $ResponseFile, $HeaderFile -ErrorAction SilentlyContinue
     $status = & curl.exe @arguments
     $body = if (Test-Path $ResponseFile) { [IO.File]::ReadAllText($ResponseFile) } else { '' }
-    [pscustomobject]@{ Status = [int]$status; Body = $body }
+    $retryAfter = if (Test-Path $HeaderFile) {
+        Select-String -Path $HeaderFile -Pattern '^Retry-After:\s*(\d+)' | Select-Object -First 1
+    }
+    [pscustomobject]@{
+        Status = [int]$status
+        Body = $body
+        RetryAfter = $(if ($retryAfter) { [int]$retryAfter.Matches[0].Groups[1].Value } else { 0 })
+    }
 }
 
 function Get-Token([string] $Email) {
@@ -55,6 +65,11 @@ function Get-Token([string] $Email) {
     # WriteAllText writes UTF-8 without a BOM, also in Windows PowerShell 5.1.
     [IO.File]::WriteAllText($file, (@{ email = $Email; password = $Password } | ConvertTo-Json -Compress))
     $response = Invoke-Api -Method POST -Path '/api/auth/login' -BodyFile $file
+    if ($response.Status -eq 429) {
+        Write-Host "Taket för inloggningen är nått. Väntar $($response.RetryAfter) sekunder (Retry-After)."
+        Start-Sleep -Seconds $response.RetryAfter
+        $response = Invoke-Api -Method POST -Path '/api/auth/login' -BodyFile $file
+    }
     if ($response.Status -ne 200) { throw "Inloggningen för $Email gav $($response.Status)." }
     ($response.Body | ConvertFrom-Json).accessToken
 }
