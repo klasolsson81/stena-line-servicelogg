@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -46,6 +47,20 @@ public class AuthSetupTests(PostgresFixture postgres)
         var response = await api.CreateClient().GetAsync("/health", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_api_stops_before_the_database_without_a_refresh_token_lifetime_above_zero()
+    {
+        var database = await postgres.CreateDatabaseAsync();
+        await using var api = new ApiFactory(database)
+        {
+            Settings = { ["RefreshToken:Lifetime"] = "00:00:00" },
+        };
+
+        var exception = Assert.Throws<OptionsValidationException>(api.StartServer);
+        Assert.Contains("RefreshToken:Lifetime", exception.Message);
+        Assert.Equal(0, await CountTablesAsync(database));
     }
 
     [Fact]
@@ -147,6 +162,25 @@ public class AuthSetupTests(PostgresFixture postgres)
         var result = await AuthenticateAsync(api, token);
 
         Assert.False(result.Succeeded);
+    }
+
+    // A refresh token is 32 random bytes and not a JWT, so JwtBearer rejects it. When #42 has an endpoint that requires
+    // a login, the test can send the refresh token to it instead.
+    [Fact]
+    public async Task A_refresh_token_sent_as_a_bearer_token_is_rejected()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var login = await api.CreateClient().PostAsJsonAsync(
+            "/api/auth/login",
+            new { email = SeedAccounts.MalinLind, password = SeedAccounts.Password },
+            TestContext.Current.CancellationToken);
+        var body = await login.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
+        var refreshToken = body!["refreshToken"]!.GetValue<string>();
+
+        var result = await AuthenticateAsync(api, refreshToken);
+
+        Assert.False(result.Succeeded);
+        Assert.NotNull(result.Failure);
     }
 
     // Reads the database directly, because the API that would read it did not start.
