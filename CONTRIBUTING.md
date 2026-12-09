@@ -517,7 +517,9 @@ public class ProblemServiceTests
   testerna behöver inga user-secrets.
 - **Ett högt tak.** `ApiFactory` sätter `RateLimit:Auth:PermitLimit` till 1000, så att tester som loggar in många
   gånger inte får 429. Testerna av taket sätter en egen, liten gräns med `Settings`
-  ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)).
+  ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Rate limitern räknar fönstret på den
+  riktiga klockan, inte på `FakeTimeProvider`, så testerna av taket har ett fönster på en timme, som aldrig hinner slå
+  om under ett test.
 - **En falsk klocka.** `ConfigureTestServices` byter `TimeProvider` mot en `FakeTimeProvider`, som testet når som
   `api.Time`. Den står på `ApiFactory.StartTime`, 16 november 2026 kl. 09:00 i Stockholm, tills testet flyttar den,
   så seeden blir likadan i varje körning. Tokenen utfärdas och valideras, och kontospärren räknas, med samma klocka.

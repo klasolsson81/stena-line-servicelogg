@@ -286,7 +286,7 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
    påhittade hashen och får samma 401. Så prövas högst fem lösenord innan kontot låses, hur försöken än kommer (#41).
    Kontot låses i fem minuter efter fem misslyckade försök. Identity räknar spärren med `DateTimeOffset.UtcNow`, så
    `AppUserManager` räknar den i stället med `TimeProvider`, samma klocka som tokenen (#41). Före allt detta prövas
-   taket `auth`, som ger 429 när en klient har gjort fem anrop på en minut (#45, MB-4.1), se
+   taket `auth`, som ger 429 när en klient har gjort fem anrop i samma fönster på en minut (#45, MB-4.1), se
    [Taket för antal anrop](#taket-för-antal-anrop).
 2. `TokenService` utfärdar en JWT (HS256, 15 minuter) med `sub`, `role`, `unit_type` och `unit_id` från `AppUser`.
    Tokenen innehåller inget namn och ingen e-post. `RefreshTokenService` utfärdar en refresh token (#44), som sparas
@@ -354,19 +354,22 @@ mot dem (#45, MB-4.1). Det är ASP.NET Cores inbyggda rate limiter (`AddRateLimi
 fönster, registrerad i `Setup/RateLimitSetup.cs`. `AuthController` har `[EnableRateLimiting("auth")]`, så taket gäller
 bara de tre endpointerna. `/health` och resten av API:t har inget tak.
 
-- **Fem anrop per minut.** `RateLimit:Auth:PermitLimit` (5) och `RateLimit:Auth:Window` (`00:01:00`) står i
+- **Fem anrop per fönster.** `RateLimit:Auth:PermitLimit` (5) och `RateLimit:Auth:Window` (`00:01:00`) står i
   `appsettings.json` och prövas vid start, som `RefreshToken:Lifetime`: noll eller mindre stoppar API:t innan det rör
-  databasen. I driften ändras de med miljövariabler, till exempel `RateLimit__Auth__PermitLimit`.
+  databasen. I driften ändras de med miljövariabler, till exempel `RateLimit__Auth__PermitLimit`. Fönstret är fast:
+  räkningen börjar om när en minut har gått sedan fönstret började, så taket är fem anrop per minut i genomsnitt (se
+  Skur vid fönstergränsen nedan).
 - **Gemensamt för de tre.** En klient får fem anrop totalt mot login, refresh och logout, inte fem mot var och en.
   Alla anrop räknas, också de som lyckas och de som får 400, eftersom taket prövas innan anropet läses.
 - **Över taket** svarar API:t 429 med `Retry-After` i sekunder och en ProblemDetails med titeln "För många försök.
-  Vänta en stund och försök igen.", samma text som frontenden visar. `Retry-After` anger alltid hela fönstret, 60
-  sekunder, också när fönstret slår om tidigare. Anropet når aldrig `AuthService`, så det prövar inget lösenord,
-  utfärdar ingen token, räknas inte mot kontots spärr och håller ingen anslutning till databasen.
+  Vänta en stund och försök igen.", samma text som API-klienten i frontenden visar för 429. Inloggningssidan läser
+  bara statuskoden och visar en egen text, "För många inloggningsförsök." (#43). `Retry-After` anger alltid hela
+  fönstret, 60 sekunder, också när fönstret slår om tidigare. Anropet når aldrig `AuthService`, så det prövar inget
+  lösenord, utfärdar ingen token, räknas inte mot kontots spärr och håller ingen anslutning till databasen.
 - **Skillnaden mot lockout.** Spärren i Identity skyddar ett konto: fem fel lösenord låser kontot i fem minuter, hur
   många klienter som än försöker (#41). Taket skyddar endpointerna: en klient som prövar ett vanligt lösenord mot
   många konton, eller bara skickar många anrop, stoppas efter fem anrop, också när varje konto bara får ett försök.
-  En klient hinner alltså låsa högst ett konto per minut.
+  En klient hinner alltså låsa högst ett konto per fönster.
 - **Per klient.** Taket räknas på klientens adress (`HttpContext.Connection.RemoteIpAddress`). Ett tak för alla
   tillsammans skulle låta en enda klient stänga inloggningen för hela personalen.
 
@@ -383,31 +386,46 @@ start och måste vara minst 1.
   `192.0.2.1, <klientens adress>, <Cloudflares adress>`. Med 1 skulle alla klienter bakom samma Cloudflare-nod dela
   tak, och med 3 skulle klientens egen adress räknas.
 - **Källor.** Renders dokumentation för web services säger bara att lastbalanseraren avslutar TLS och skickar vidare
-  över HTTP ([render.com/docs/web-services](https://render.com/docs/web-services)). Att Cloudflare ligger framför och
-  att Renders proxy lägger till utan att ta bort klientens värde står i
+  över HTTP ([render.com/docs/web-services](https://render.com/docs/web-services)). På
+  [Renders önskelista](https://feedback.render.com/features/p/send-the-correct-xforwardedfor) svarade Render i maj
+  2021 att den första adressen i listan är klientens. En kommentar på samma sida från mars 2024 och artikeln
   [Why does request.remote_ip work on Heroku but not Render?](https://rohitpaulk.com/articles/render-rails-remote-ip)
-  (uppdaterad februari 2026), med uppmätta headers, och i en kommentar från mars 2024 på
-  [Renders önskelista](https://feedback.render.com/features/p/send-the-correct-xforwardedfor). Ingen av dem är Renders
-  egen dokumentation.
-- **Prövas i drift.** Inställningen prövas mot den driftsatta appen i #17: sex anrop med en ny `X-Forwarded-For` i
-  varje ska ge 429 på det sjätte, och en annan klient ska samtidigt få 401 och inte 429. Visar #17 ett annat antal
-  proxyled ändras `ForwardedHeaders__ForwardLimit` i Render, utan ny kod.
+  (uppdaterad februari 2026, med uppmätta headers) såg i stället att Cloudflare ligger framför och att Renders proxy
+  bara lägger till adresser och behåller det som klienten skickade. Den första adressen kan alltså vara klientens egen
+  och förfalskas, och därför läser API:t de sista. Ingen av källorna är Renders egen dokumentation.
+- **Prövas i drift.** Antalet proxyled prövas mot den driftsatta appen i #17, åt båda hållen. Sex anrop med en ny
+  `X-Forwarded-For` i varje ska ge 429 på det sjätte, vilket visar att `ForwardLimit` inte är för högt. En annan klient
+  ska samtidigt få 401 och inte 429, vilket visar att det inte är för lågt, så att alla bakom samma Cloudflare-nod
+  delar tak. Visar #17 ett annat antal proxyled ändras `ForwardedHeaders__ForwardLimit` i Render, utan ny kod.
+- **Inte `ASPNETCORE_FORWARDEDHEADERS_ENABLED`.** Variabeln är det vanliga rådet för .NET bakom en proxy, men den
+  får inte sättas här. Med `true` lägger hosten in en egen `UseForwardedHeaders` först i pipelinen, med samma
+  inställningar. Den läser plattformens adresser, och den i `Program.cs` läser sedan adressen som klienten skrev
+  själv, så en ny `X-Forwarded-For` i varje anrop ger ett nytt tak. API:t stoppar därför vid start om
+  `ForwardedHeaders_Enabled` är `true`.
 - **Lokalt** finns ingen proxy, så där kan en egen `X-Forwarded-For` ge en ny adress och ett nytt tak. Det gäller
   bara den egna datorn.
 
 Ordningen i pipelinen: `UseForwardedHeaders` först, så att allt efter det ser klientens adress. Sedan felhanteringen
-och `UseCors`, och därefter `UseRateLimiter`, så att ett 429 har CORS-headern och frontenden kan läsa det (#43), och så
-att webbläsarens preflight, som `UseCors` svarar på, inte räknas. `UseRateLimiter` kommer före `UseAuthentication`, så
-att ett anrop över taket inte kostar någon validering av token. Routingen sker före allt detta, så rate limitern ser
-vilken endpoint anropet gäller.
+och `UseCors`, och därefter `UseRateLimiter`, så att ett 429 har CORS-headern och frontenden kan läsa det (#43).
+`UseRateLimiter` kommer före `UseAuthentication`, så att ett anrop över taket inte kostar någon validering av token.
+Routingen sker före allt detta, så rate limitern ser vilken endpoint anropet gäller. Webbläsarens preflight räknas
+inte, och det är routingen som ser till det: `AuthController` har inget `[EnableCors]`, så routingen ger inte
+preflighten endpointen med taket. Skulle controllern få `[EnableCors]` svarar `UseCors` på preflighten innan den når
+`UseRateLimiter`. Ett test spikar att preflights inte räknas.
 
 Accepterade risker:
 
+- **Skur vid fönstergränsen.** Fönstret är fast, så en klient som gör fem anrop sist i ett fönster och fem först i
+  nästa hinner göra tio anrop på några sekunder och låsa två konton. Taket håller fem anrop per minut i genomsnitt,
+  och spärren per konto gäller ändå. Ett glidande fönster skulle jämna ut skuren, men issuet anger ett fast fönster.
 - **Delad adress.** Personal som delar en publik adress, till exempel alla telefoner på ett fartygs nät, delar också
   taket. Inloggningarna vid ett skiftbyte kan då få 429 och vänta en minut. Gränsen kan höjas med en miljövariabel om
   det visar sig i drift.
-- **IPv6.** Taket räknas per adress, och den som har ett helt IPv6-nät kan byta adress inom det. Spärren per konto
-  gäller ändå, så högst fem lösenord prövas per konto innan det låses.
+- **IPv6.** Taket räknas per adress, och varje IPv6-adress räknas för sig. Den som har ett helt IPv6-nät kan byta
+  adress inom det och få ett nytt tak för varje adress. Spärren per konto stoppar inte det när någon prövar ett
+  lösenord mot många konton, vilket är just det taket ska stoppa. Adresserna under onrender.com har i dag bara IPv4,
+  eftersom de saknar AAAA-post (kontrollerat 9 december 2026), så klienterna når API:t över IPv4 och risken godtas.
+  Får appen IPv6 behöver beslutet prövas igen.
 - **Många klienter.** Ett tak per klient stoppar inte många klienter samtidigt. Det skyddet kan bara plattformen ge
   (se [hotmodellen](hotmodell.md), G-2 Denial of service).
 
@@ -812,7 +830,7 @@ Samma regel gäller i hela API:t, och svaren skickas som ProblemDetails.
 | 403 Forbidden | Inloggad, men rollen får inte göra handlingen | Ruttansvarig loggar eller ändrar ett problem (UC-1.F3, UC-4.F1, AK-1.1.6, AK-3.2.2). Personal stänger ett problem eller sparar en överlämningsanteckning (UC-3.F2, AK-2.1.4, AK-2.2.4, MB-2.1). Skiftledaren i Terminal Göteborg publicerar ett avgångsmeddelande (UC-5.F2, AK-3.3.4, MB-2.2) |
 | 404 Not Found | Läsning, ändring eller borttagning av en enskild post som rollen inte får se, eller som inte finns. En lista eller sökning som rollen får göra ger i stället 200 med den egna enhetens data (steg 3 nedan). 404 i stället för 403, så att svaret inte avslöjar att datan finns | Personal på M/S Nordvind öppnar ett problem på M/S Sydvind eller ändrar ett problem i Terminal Göteborg (UC-2.F3, MB-1.1, MB-1.2). Skiftledaren på M/S Nordvind döljer ett meddelande på en avgång med M/S Sydvind. Personal öppnar ett stängt problem |
 | 405 Method Not Allowed | Inloggad, men handlingen finns inte i API:t. Gäller radering av ett problem, eftersom inget raderas (KF-6) | DELETE mot ett problem, oavsett roll (AK-2.1.4) |
-| 429 Too Many Requests | En klient har gjort fler anrop mot login, refresh och logout än taket `auth` tillåter. Svaret har `Retry-After` | Ett skript prövar lösenord mot inloggningen, och det sjätte försöket på en minut får 429 utan token (MB-4.1) |
+| 429 Too Many Requests | En klient har gjort fler anrop mot login, refresh och logout än taket `auth` tillåter. Svaret har `Retry-After` | Ett skript prövar lösenord mot inloggningen, och det sjätte försöket i samma fönster på en minut får 429 utan token (MB-4.1) |
 
 API:t kontrollerar i den här ordningen. På login, refresh och logout, som är öppna, prövas taket `auth` (429) först,
 före allt annat i anropet ([Taket för antal anrop](#taket-för-antal-anrop)).

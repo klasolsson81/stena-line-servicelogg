@@ -196,20 +196,28 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
 - **Tokens och inloggningsförsök** ([#44](https://github.com/klasolsson81/stena-line-servicelogg/issues/44),
   [#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Refresh tokens roteras, och en
   återanvänd token återkallar hela kedjan. Inloggningen, förnyelsen och utloggningen har ett tak för antal anrop.
-  - **Taket.** En klient får göra fem anrop per minut mot `POST /api/auth/login`, `/refresh` och `/logout`
-    tillsammans. Anrop över taket får 429 med `Retry-After`, antalet sekunder att vänta, och en ProblemDetails. Ett
-    sådant anrop prövar inget lösenord och ger ingen token. Gränsen och fönstret står i `RateLimit:Auth` i
-    `appsettings.json`. Mer i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
+  - **Taket.** En klient får göra fem anrop per fönster på en minut mot `POST /api/auth/login`, `/refresh` och
+    `/logout` tillsammans. Anrop över taket får 429 med `Retry-After`, antalet sekunder att vänta, och en
+    ProblemDetails. Ett sådant anrop prövar inget lösenord och ger ingen token. Gränsen och fönstret står i
+    `RateLimit:Auth` i `appsettings.json`. Fönstret är fast, så taket är fem anrop per minut i genomsnitt: vid
+    gränsen mellan två fönster hinner en klient göra tio anrop på några sekunder. Mer i
+    [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
   - **Skillnaden mot lockout.** Lockout skyddar ett konto: efter fem fel lösenord är kontot låst i fem minuter, vem som
     än försöker ([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41)). Taket skyddar endpointen:
     den som prövar ett vanligt lösenord mot många konton, ett försök per konto, låser inget konto men stoppas av taket
-    efter fem försök. Skydden kompletterar varandra.
+    efter fem anrop. Skydden kompletterar varandra.
   - **Per klient.** Taket räknas på klientens adress, så att en enda klient inte kan stänga inloggningen för hela
     personalen. I driften är det Renders proxy som ansluter till API:t, inte klienten. Plattformens proxyer skriver
     adresserna sist i headern `X-Forwarded-For`: Cloudflare skriver klientens adress och Renders proxy Cloudflares.
     Klienten kan också skicka headern själv, och proxyerna behåller det klienten skrev, men det hamnar före
     plattformens adresser. API:t läser bara de två sista adresserna (`ForwardedHeaders:ForwardLimit`), så en egen
     `X-Forwarded-For` ger inget nytt tak. Lokalt finns ingen proxy, så där gäller det inte.
+  - **Två proxyled är inte dokumenterat.** Att Render har två proxyled bygger inte på Renders egen dokumentation, utan
+    på en artikel och en kommentar med uppmätta headers. Antalet prövas därför mot den driftsatta appen i
+    [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17), och det ändras med en miljövariabel utan
+    ny kod. Källorna står i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
+    `ASPNETCORE_FORWARDEDHEADERS_ENABLED` får inte sättas: API:t stoppar vid start om den är `true`, eftersom taket
+    annars skulle räknas på adressen som klienten skrev själv.
   - **Prova lokalt.** Med API:t igång ger loopen nedan 401 fem gånger och sedan 429. Den använder en e-post som inte
     finns, så inget konto låses. Den är skriven för PowerShell och använder `curl.exe`, eftersom `curl` i Windows
     PowerShell 5.1 är ett alias för `Invoke-WebRequest`. JSON skickas från en fil, så att skalet inte ändrar
@@ -415,7 +423,8 @@ curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/
   `unit_id`, och dessutom `iss`, `aud`, `exp`, `nbf` och `iat`. Ruttansvarig har ingen enhet. Tokenen har inget namn
   och ingen e-post, eftersom den bara är signerad och inte krypterad och kan läsas av den som har den.
 - **Fel e-post och fel lösenord** ger samma 401 med samma meddelande. Efter fem misslyckade försök är kontot låst i
-  fem minuter, och då ger även rätt lösenord samma 401. Inloggningarna för en e-post prövas en i taget, så en
+  fem minuter, och då ger även rätt lösenord samma 401. Samma klient får dessutom 429 från taket på sjätte anropet i
+  samma fönster, innan lösenordet prövas. Inloggningarna för en e-post prövas en i taget, så en
   inloggning som kommer medan en annan för samma e-post pågår får också 401 och kan försöka igen.
 - **Refresh token.** `POST /api/auth/refresh` med `{ "refreshToken": "…" }` ger ett nytt par, och anropet behöver
   ingen access token. `POST /api/auth/logout` med samma body avslutar inloggningen och svarar 204. Varje refresh

@@ -8,7 +8,7 @@
 #
 # The script logs in with the made-up test accounts and logs a few problems, so it changes the database it runs
 # against. It exits with 1 if a call gives another status code than expected. It logs in seven times, and the API lets
-# a client log in five times a minute (#45), so the script waits for about a minute in the middle.
+# a client log in five times in a window of a minute (#45), so the script waits for about a minute in the middle.
 param(
     [string] $BaseUrl = 'http://localhost:5080',
     [string] $ExpiredToken
