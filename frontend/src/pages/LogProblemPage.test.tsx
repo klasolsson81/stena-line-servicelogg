@@ -454,6 +454,7 @@ describe('Logga problem (V-3)', () => {
       await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
+    expect(screen.queryByText('Problemet är sparat.')).not.toBeInTheDocument();
   });
 
   it('visar inte kvittensen igen vid Bakåt från V-3', async () => {
@@ -525,11 +526,13 @@ describe('Logga problem (V-3)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Logga in' });
     act(() => signInAs('Skiftledare'));
     await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' });
+    await openFormFromOverview(user);
 
     await respond(jsonResponse(201, savedOnShip));
 
+    expect(screen.getByRole('heading', { level: 1, name: 'Logga problem' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/problems/new');
     expect(screen.queryByText('Problemet är sparat.')).not.toBeInTheDocument();
-    expect(router.state.location.state).toBeNull();
   });
 
   it('AK-1.1.2: kvittensen för en terminal har ingen avgång', async () => {
