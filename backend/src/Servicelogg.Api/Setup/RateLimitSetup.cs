@@ -13,6 +13,7 @@ public static class RateLimitSetup
     public const string AuthPolicy = "auth";
 
     private const string ForwardLimitSetting = "ForwardedHeaders:ForwardLimit";
+    private const string HostForwardedHeadersSetting = "ForwardedHeaders_Enabled";
 
     public static IServiceCollection AddRateLimits(this IServiceCollection services)
     {
@@ -37,12 +38,17 @@ public static class RateLimitSetup
             .Validate(
                 forwarded => forwarded.ForwardLimit >= 1,
                 $"{ForwardLimitSetting} must be at least 1: the number of proxies in front of the API, 2 at Render.")
+            .Validate<IConfiguration>(
+                (_, configuration) => !IsTrue(configuration[HostForwardedHeadersSetting]),
+                $"{HostForwardedHeadersSetting} (ASPNETCORE_FORWARDEDHEADERS_ENABLED) must not be true. The host would "
+                + "then read X-Forwarded-For before Program.cs does, and the limit would count the address that the "
+                + "client wrote itself.")
             .ValidateOnStart();
     }
 
     private static void AddAuthPolicy(IServiceCollection services)
     {
-        // Like RefreshToken:Lifetime: a limit or a window of zero would stop every login, so the API stops at the start.
+        // Like RefreshToken:Lifetime: a limit or a window of zero would stop every login, so the API stops at start.
         services.AddOptions<AuthRateLimitOptions>()
             .BindConfiguration(AuthRateLimitOptions.SectionName)
             .Validate(
@@ -89,4 +95,7 @@ public static class RateLimitSetup
                         Window = authLimit.Value.Window,
                     })));
     }
+
+    // Compared as the host compares it, so that every value that turns on the host's UseForwardedHeaders stops the API.
+    private static bool IsTrue(string? setting) => string.Equals(setting, "true", StringComparison.OrdinalIgnoreCase);
 }
