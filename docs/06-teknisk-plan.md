@@ -395,8 +395,11 @@ start och måste vara minst 1.
   och förfalskas, och därför läser API:t de sista. Ingen av källorna är Renders egen dokumentation.
 - **Prövas i drift.** Antalet proxyled prövas mot den driftsatta appen i #17, åt båda hållen. Sex anrop med en ny
   `X-Forwarded-For` i varje ska ge 429 på det sjätte, vilket visar att `ForwardLimit` inte är för högt. En annan klient
-  ska samtidigt få 401 och inte 429, vilket visar att det inte är för lågt, så att alla bakom samma Cloudflare-nod
-  delar tak. Visar #17 ett annat antal proxyled ändras `ForwardedHeaders__ForwardLimit` i Render, utan ny kod.
+  ska samtidigt få 401 och inte 429, vilket visar att det inte är för lågt (då skulle alla bakom samma Cloudflare-nod
+  dela tak). Det bevisar bara något om båda klienterna går via samma Cloudflare-adress, och två klienter på olika nät
+  når normalt Render via olika adresser. #17 jämför därför också adressen som API:t ser för ett anrop, till exempel i
+  en tillfällig loggrad med `RemoteIpAddress`, med testarens publika adress. Visar #17 ett annat antal proxyled ändras
+  `ForwardedHeaders__ForwardLimit` i Render, utan ny kod.
 - **Inte `ASPNETCORE_FORWARDEDHEADERS_ENABLED`.** Variabeln är det vanliga rådet för .NET bakom en proxy, men den
   får inte sättas här. Med `true` lägger hosten in en egen `UseForwardedHeaders` först i pipelinen, med samma
   inställningar. Den läser plattformens adresser, och den i `Program.cs` läser sedan adressen som klienten skrev
@@ -409,9 +412,14 @@ Ordningen i pipelinen: `UseForwardedHeaders` först, så att allt efter det ser 
 och `UseCors`, och därefter `UseRateLimiter`, så att ett 429 har CORS-headern och frontenden kan läsa det (#43).
 `UseRateLimiter` kommer före `UseAuthentication`, så att ett anrop över taket inte kostar någon validering av token.
 Routingen sker före allt detta, så rate limitern ser vilken endpoint anropet gäller. Webbläsarens preflight räknas
-inte, och det är routingen som ser till det: `AuthController` har inget `[EnableCors]`, så routingen ger inte
-preflighten endpointen med taket. Skulle controllern få `[EnableCors]` svarar `UseCors` på preflighten innan den når
-`UseRateLimiter`. Ett test spikar att preflights inte räknas.
+inte, och två spärrar hindrar det var för sig:
+
+- **`UseCors` svarar först.** `FrontendCorsSetup` registrerar en default policy, så `UseCors` svarar 204 på varje
+  preflight innan anropet når `UseRateLimiter`, oavsett endpoint. Ordningen spelar alltså roll i dag.
+- **Routingen.** `AuthController` har inget `[EnableCors]`, så routingen ger inte heller preflighten den endpoint som
+  har taket.
+
+Ett test spikar att preflights inte räknas. Det blir rött först när båda spärrarna tas bort (B10 i PR #112).
 
 Accepterade risker:
 
