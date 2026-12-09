@@ -250,9 +250,11 @@ En mapp skapas av den första story som behöver den. Databasen beskrivs i
 
 `Program.cs` hålls kort, så att en ny funktion bara lägger till en rad. En funktion som kräver mer än ett anrop får en
 extension-metod i `Setup/`, till exempel `AddErrorHandling()` och `UseErrorHandling()`. Pipelinen har den här
-ordningen: felhanteringen, `UseCors()`, `UseAuthentication()` och `UseAuthorization()`
-([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41)) och sist endpoints (`MapHealthChecks`,
-`MapControllers`).
+ordningen: `UseForwardedHeaders()`, så att resten ser klientens adress, felhanteringen, `UseCors()`,
+`UseRateLimiter()` ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)), `UseAuthentication()`
+och `UseAuthorization()` ([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41)) och sist endpoints
+(`MapHealthChecks`, `MapControllers`). Skälen till ordningen står i
+[den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
 
 ### Lagren
 
@@ -513,6 +515,9 @@ public class ProblemServiceTests
   sätter fler inställningar med `Settings`, till exempel `Seed:ResetDemoData`.
 - **En egen signeringsnyckel.** `ApiFactory` sätter `Jwt:Key` till en nyckel som slumpas för varje körning, så
   testerna behöver inga user-secrets.
+- **Ett högt tak.** `ApiFactory` sätter `RateLimit:Auth:PermitLimit` till 1000, så att tester som loggar in många
+  gånger inte får 429. Testerna av taket sätter en egen, liten gräns med `Settings`
+  ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)).
 - **En falsk klocka.** `ConfigureTestServices` byter `TimeProvider` mot en `FakeTimeProvider`, som testet når som
   `api.Time`. Den står på `ApiFactory.StartTime`, 16 november 2026 kl. 09:00 i Stockholm, tills testet flyttar den,
   så seeden blir likadan i varje körning. Tokenen utfärdas och valideras, och kontospärren räknas, med samma klocka.

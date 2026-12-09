@@ -34,6 +34,9 @@ Basadressen är `http://localhost:5080`. Mot en annan adress:
   `https://127.0.0.1`.
 - **Skriptet ändrar databasen.** Det loggar in med de påhittade testkontona och loggar sex problem. Kör det mot en
   databas som får ändras.
+- **Taket för inloggningen.** Skriptet loggar in sju gånger, och en klient får fem anrop i minuten mot login, refresh
+  och logout ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Det sjätte får 429, och då
+  väntar skriptet så många sekunder som `Retry-After` säger, en minut, och försöker en gång till.
 - **Id:na läses från API:t**: M/S Sydvinds id ur Anders Viks token och M/S Nordvinds och Terminal Göteborgs id ur
   problemen som skriptet loggar. Raderna där ett fartyg och en terminal har samma id prövar bara något när id:na är
   lika, som i seeden, så skriptet stoppar före dem om de inte är det.

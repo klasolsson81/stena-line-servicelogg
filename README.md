@@ -195,7 +195,37 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
   [docs/sakerhet.md](docs/sakerhet.md).
 - **Tokens och inloggningsförsök** ([#44](https://github.com/klasolsson81/stena-line-servicelogg/issues/44),
   [#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Refresh tokens roteras, och en
-  återanvänd token återkallar hela kedjan. Inloggningen har ett tak för antal försök.
+  återanvänd token återkallar hela kedjan. Inloggningen, förnyelsen och utloggningen har ett tak för antal anrop.
+  - **Taket.** En klient får göra fem anrop per minut mot `POST /api/auth/login`, `/refresh` och `/logout`
+    tillsammans. Anrop över taket får 429 med `Retry-After`, antalet sekunder att vänta, och en ProblemDetails. Ett
+    sådant anrop prövar inget lösenord och ger ingen token. Gränsen och fönstret står i `RateLimit:Auth` i
+    `appsettings.json`. Mer i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
+  - **Skillnaden mot lockout.** Lockout skyddar ett konto: efter fem fel lösenord är kontot låst i fem minuter, vem som
+    än försöker ([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41)). Taket skyddar endpointen:
+    den som prövar ett vanligt lösenord mot många konton, ett försök per konto, låser inget konto men stoppas av taket
+    efter fem försök. Skydden kompletterar varandra.
+  - **Per klient.** Taket räknas på klientens adress, så att en enda klient inte kan stänga inloggningen för hela
+    personalen. I driften är det Renders proxy som ansluter till API:t, inte klienten. Plattformens proxyer skriver
+    adresserna sist i headern `X-Forwarded-For`: Cloudflare skriver klientens adress och Renders proxy Cloudflares.
+    Klienten kan också skicka headern själv, och proxyerna behåller det klienten skrev, men det hamnar före
+    plattformens adresser. API:t läser bara de två sista adresserna (`ForwardedHeaders:ForwardLimit`), så en egen
+    `X-Forwarded-For` ger inget nytt tak. Lokalt finns ingen proxy, så där gäller det inte.
+  - **Prova lokalt.** Med API:t igång ger loopen nedan 401 fem gånger och sedan 429. Den använder en e-post som inte
+    finns, så inget konto låses. Den är skriven för PowerShell och använder `curl.exe`, eftersom `curl` i Windows
+    PowerShell 5.1 är ett alias för `Invoke-WebRequest`. JSON skickas från en fil, så att skalet inte ändrar
+    citattecknen.
+
+    ```powershell
+    $body = Join-Path $env:TEMP 'login.json'
+    [IO.File]::WriteAllText($body, '{ "email": "ingen.alls@servicelogg.test", "password": "Fel-losenord-123" }')
+    1..6 | ForEach-Object {
+        curl.exe -s -o NUL -w "%{http_code}\n" -X POST http://localhost:5080/api/auth/login `
+            -H "Content-Type: application/json" -d "@$body"
+    }
+    ```
+
+    Med `-i` i stället för `-o NUL -w "%{http_code}\n"` visar curl också headern `Retry-After` och ProblemDetails.
+    Taket gäller i en minut från det första anropet, sedan börjar räkningen om.
 - **Hemligheter.** `dotnet user-secrets` lokalt, GitHub Secrets i Actions och miljövariabler i driften. Aldrig i
   repot.
 - **Bevakning av repot** ([#46](https://github.com/klasolsson81/stena-line-servicelogg/issues/46)). Sårbara
