@@ -1,17 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { getSession } from '../auth/session';
+import { signInAs, tokenFor } from '../test/accounts';
+import { jsonResponse, neverResponds } from '../test/http';
 import { ApiError, apiFetch } from './apiClient';
-
-function jsonResponse(status: number, body: unknown, contentType = 'application/json') {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': contentType } });
-}
-
-// Like fetch: rejects with the signal's reason when it is aborted, also if it already was.
-function neverResponds(_url: string, init: RequestInit) {
-  return new Promise<Response>((_resolve, reject) => {
-    if (init.signal?.aborted) reject(init.signal.reason);
-    init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
-  });
-}
 
 async function failureOf(promise: Promise<unknown>): Promise<ApiError> {
   const error = await promise.then(
@@ -133,5 +124,56 @@ describe('apiFetch', () => {
 
     expect(error.kind).toBe('network');
     expect(error.message).toBe('Det gick inte att nå servern.');
+  });
+
+  it('skickar Authorization: Bearer med token från sessionen', async () => {
+    signInAs('Personal');
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, []));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiFetch('/api/problems');
+
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(new Headers(init.headers).get('Authorization')).toBe(`Bearer ${tokenFor('Personal')}`);
+  });
+
+  it('skickar ingen Authorization-header utan session', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, []));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiFetch('/api/public/departures');
+
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(new Headers(init.headers).has('Authorization')).toBe(false);
+  });
+
+  it('skickar varken roll eller enhet: bara token, och body som den är', async () => {
+    signInAs('Skiftledare');
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(201, { id: '1' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiFetch('/api/problems', { method: 'POST', body: { location: 'Hytt 7312' } });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://localhost:5080/api/problems');
+    expect([...new Headers(init.headers).keys()]).toEqual([
+      'accept',
+      'authorization',
+      'content-type',
+    ]);
+    expect(init.body).toBe('{"location":"Hytt 7312"}');
+  });
+
+  it('tömmer sessionen när API:t svarar 401 på ett anrop med token', async () => {
+    signInAs('Personal');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(401, { status: 401 }, 'application/problem+json')),
+    );
+
+    const error = await failureOf(apiFetch('/api/problems'));
+
+    expect(error.status).toBe(401);
+    expect(getSession()).toBeNull();
   });
 });

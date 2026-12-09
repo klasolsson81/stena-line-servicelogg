@@ -429,7 +429,8 @@ curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/
 - **Refresh token.** `POST /api/auth/refresh` med `{ "refreshToken": "…" }` ger ett nytt par, och anropet behöver
   ingen access token. `POST /api/auth/logout` med samma body avslutar inloggningen och svarar 204. Varje refresh
   token fungerar en gång. Används den igen återkallas hela kedjan från inloggningen, och kedjan gäller högst 7 dagar
-  från inloggningen (`RefreshToken:Lifetime` i `appsettings.json`). Frontenden använder inte refresh token än. Mer i
+  från inloggningen (`RefreshToken:Lifetime` i `appsettings.json`). Frontenden förnyar inte med refresh token, men
+  skickar den till logout vid Logga ut, så att kedjan återkallas. Mer i
   [den tekniska planen](docs/06-teknisk-plan.md#refresh-token-och-utloggning).
 - **Signeringsnyckeln** (`Jwt:Key`) ligger i user-secrets lokalt (steg 4 under [Databasen](#databasen)) och i
   miljövariabeln `Jwt__Key` i driften. Utan en nyckel på minst 32 byte stoppar API:t innan det rör databasen. Byts

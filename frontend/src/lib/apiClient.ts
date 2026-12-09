@@ -1,3 +1,5 @@
+import { expireSession, getSession } from '../auth/session';
+
 export type FieldErrors = Record<string, string[]>;
 
 type ApiErrorKind = 'network' | 'timeout' | 'http';
@@ -30,6 +32,13 @@ export interface ApiFetchOptions {
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
+// Also used by the views' own texts, which add what the user can do.
+export const apiErrorTitles = {
+  timeout: 'Servern svarade inte i tid.',
+  network: 'Det gick inte att nå servern.',
+  invalidFields: 'Kontrollera de markerade fälten.',
+};
+
 export const MISSING_API_URL = 'VITE_API_URL saknas. Kopiera frontend/.env.example till .env.';
 
 // An empty body, for example 204, gives null: TanStack Query does not accept undefined as data.
@@ -37,6 +46,7 @@ export const MISSING_API_URL = 'VITE_API_URL saknas. Kopiera frontend/.env.examp
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
   const { method = 'GET', body, signal, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
   const url = apiUrl(path);
+  const accessToken = getSession()?.accessToken;
   const timeout = AbortSignal.timeout(timeoutMs);
 
   let response: Response;
@@ -44,7 +54,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   try {
     response = await fetch(url, {
       method,
-      headers: createHeaders(body !== undefined),
+      headers: createHeaders(body !== undefined, accessToken),
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
@@ -56,6 +66,9 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   }
 
   if (!response.ok) {
+    // A 401 to a call with the token means that the token has expired or is no longer valid. The
+    // login call has no token, so a failed login does not end anything.
+    if (response.status === 401 && accessToken) expireSession();
     throw new ApiError('http', response.status, fieldErrorsFrom(parseJson(text)));
   }
   return parseJson(text) as T;
@@ -67,9 +80,10 @@ function apiUrl(path: string): string {
   return `${baseUrl.replace(/\/$/, '')}${path}`;
 }
 
-function createHeaders(hasBody: boolean): Record<string, string> {
+function createHeaders(hasBody: boolean, accessToken: string | undefined): Record<string, string> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (hasBody) headers['Content-Type'] = 'application/json';
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   return headers;
 }
 
@@ -97,11 +111,11 @@ function toFieldName(key: string): string {
 }
 
 function messageFor(kind: ApiErrorKind, status: number | null): string {
-  if (kind === 'timeout') return 'Servern svarade inte i tid.';
-  if (kind === 'network') return 'Det gick inte att nå servern.';
+  if (kind === 'timeout') return apiErrorTitles.timeout;
+  if (kind === 'network') return apiErrorTitles.network;
   switch (status) {
     case 400:
-      return 'Kontrollera de markerade fälten.';
+      return apiErrorTitles.invalidFields;
     case 401:
       return 'Logga in igen.';
     case 403:
