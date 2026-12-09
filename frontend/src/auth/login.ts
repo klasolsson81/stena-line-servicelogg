@@ -2,8 +2,9 @@ import { apiFetch } from '../lib/apiClient';
 import { endSession, getSession, startSession, type Session, type Tokens } from './session';
 
 // Render Hobby puts the API to sleep after 15 minutes without calls, and waking it can take close to
-// a minute. Other calls keep apiFetch's 15 seconds.
-export const LOGIN_TIMEOUT_MS = 60_000;
+// a minute. 90 seconds keeps the page's promise, up to a minute, with a margin. Other calls keep
+// apiFetch's 15 seconds.
+export const LOGIN_TIMEOUT_MS = 90_000;
 
 export interface Credentials {
   email: string;

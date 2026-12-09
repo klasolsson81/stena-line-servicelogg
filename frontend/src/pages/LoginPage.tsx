@@ -1,6 +1,5 @@
-import { useMutation } from '@tanstack/react-query';
 import { Hourglass, Info } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { Navigate } from 'react-router';
 import { startPath } from '../auth/access';
 import { logIn, type Credentials } from '../auth/login';
@@ -20,12 +19,20 @@ type FieldErrors = Partial<Record<keyof Credentials, string>>;
 export function LoginPage() {
   const session = useSession();
   const expired = useSessionExpired();
-  const login = useMutation({ mutationFn: logIn });
-  const slow = useIsSlow(login.isPending, SLOW_RESPONSE_MS);
+  const login = useLogin();
+  const slow = useIsSlow(login.pending, SLOW_RESPONSE_MS);
   const [credentials, setCredentials] = useState<Credentials>({ email: '', password: '' });
   const [missing, setMissing] = useState<FieldErrors>({});
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const expiredRef = useRef<HTMLDivElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+
+  // Focus moves to the heading when the page opens, or to the message after a 401, so a screen reader
+  // says what happened, also after Logga ut.
+  useEffect(() => {
+    (expired ? expiredRef : headingRef).current?.focus();
+  }, [expired]);
 
   if (session) return <Navigate to={startPath(session.role)} replace />;
 
@@ -33,18 +40,23 @@ export function LoginPage() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (login.isPending) return;
+    if (login.pending) return;
 
-    // A phone keyboard often adds a space after a suggested address.
+    // A phone keyboard often adds a space after a suggested address. The password is sent as typed,
+    // but only spaces count as missing.
     const email = credentials.email.trim();
     const errors: FieldErrors = {};
     if (!email) errors.email = texts.required.email;
-    if (!credentials.password) errors.password = texts.required.password;
+    if (!credentials.password.trim()) errors.password = texts.required.password;
     setMissing(errors);
 
-    if (errors.email) emailRef.current?.focus();
-    else if (errors.password) passwordRef.current?.focus();
-    else login.mutate({ email, password: credentials.password });
+    if (!errors.email && !errors.password) {
+      void login.submit({ email, password: credentials.password });
+      return;
+    }
+    // The server's error from the last attempt no longer applies.
+    login.clearError();
+    (errors.email ? emailRef : passwordRef).current?.focus();
   }
 
   return (
@@ -53,9 +65,9 @@ export function LoginPage() {
         <p className="text-lg font-bold">{texts.appName}</p>
         <p className="text-text-muted">{texts.tagline}</p>
       </div>
-      <Page title={texts.title}>
+      <Page title={texts.title} headingRef={headingRef}>
         {expired && (
-          <Notice icon={<Info aria-hidden="true" size={24} />} role="status">
+          <Notice ref={expiredRef} icon={<Info aria-hidden="true" size={24} />} role="status">
             <p>{texts.signedOutAfter401}</p>
           </Notice>
         )}
@@ -91,10 +103,10 @@ export function LoginPage() {
             {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
             <button
               type="submit"
-              aria-disabled={login.isPending}
-              className={`${buttonClassName('primary')} w-full aria-disabled:cursor-wait aria-disabled:opacity-50`}
+              aria-disabled={login.pending}
+              className={`${buttonClassName('primary')} w-full aria-disabled:cursor-wait`}
             >
-              {login.isPending ? texts.submitting : texts.submit}
+              {login.pending ? texts.submitting : texts.submit}
             </button>
             <div aria-live="polite">
               {slow && (
@@ -111,6 +123,27 @@ export function LoginPage() {
       </Page>
     </main>
   );
+}
+
+// Own state instead of TanStack Query's useMutation, which keeps each attempt's variables, here the
+// password, in its cache.
+function useLogin() {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+
+  async function submit(credentials: Credentials) {
+    setPending(true);
+    setError(null);
+    try {
+      await logIn(credentials);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught : new Error(String(caught)));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return { pending, error, submit, clearError: () => setError(null) };
 }
 
 function useIsSlow(pending: boolean, delayMs: number): boolean {
@@ -143,9 +176,13 @@ function errorMessage(error: Error): Message {
   }
 }
 
+// The API only requires both fields, and its messages are in English, so the page shows its own.
 function serverFieldErrors(error: Error | null): FieldErrors {
   if (!(error instanceof ApiError)) return {};
-  return { email: error.fieldErrors.email?.[0], password: error.fieldErrors.password?.[0] };
+  return {
+    email: error.fieldErrors.email && texts.required.email,
+    password: error.fieldErrors.password && texts.required.password,
+  };
 }
 
 function MessageText({ message }: { message: Message }) {
@@ -159,14 +196,21 @@ function MessageText({ message }: { message: Message }) {
 function Notice({
   icon,
   role,
+  ref,
   children,
 }: {
   icon: ReactNode;
   role?: 'status';
+  ref?: Ref<HTMLDivElement>;
   children: ReactNode;
 }) {
   return (
-    <div role={role} className="flex items-start gap-3 rounded border border-line bg-surface p-4">
+    <div
+      ref={ref}
+      role={role}
+      tabIndex={ref ? -1 : undefined}
+      className="flex items-start gap-3 rounded border border-line bg-surface p-4 outline-none"
+    >
       <span className="shrink-0 text-text-muted">{icon}</span>
       <div>{children}</div>
     </div>

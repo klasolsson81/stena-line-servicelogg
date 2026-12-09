@@ -32,6 +32,13 @@ export interface ApiFetchOptions {
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
+// Also used by the views' own texts, which add what the user can do.
+export const apiErrorTitles = {
+  timeout: 'Servern svarade inte i tid.',
+  network: 'Det gick inte att nå servern.',
+  invalidFields: 'Kontrollera de markerade fälten.',
+};
+
 export const MISSING_API_URL = 'VITE_API_URL saknas. Kopiera frontend/.env.example till .env.';
 
 // An empty body, for example 204, gives null: TanStack Query does not accept undefined as data.
@@ -104,11 +111,11 @@ function toFieldName(key: string): string {
 }
 
 function messageFor(kind: ApiErrorKind, status: number | null): string {
-  if (kind === 'timeout') return 'Servern svarade inte i tid.';
-  if (kind === 'network') return 'Det gick inte att nå servern.';
+  if (kind === 'timeout') return apiErrorTitles.timeout;
+  if (kind === 'network') return apiErrorTitles.network;
   switch (status) {
     case 400:
-      return 'Kontrollera de markerade fälten.';
+      return apiErrorTitles.invalidFields;
     case 401:
       return 'Logga in igen.';
     case 403:
