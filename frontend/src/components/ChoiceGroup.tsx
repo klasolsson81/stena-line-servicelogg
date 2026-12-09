@@ -25,6 +25,12 @@ interface ChoiceGroupProps<T extends string> {
   firstRef?: Ref<HTMLInputElement>;
 }
 
+// Restaurang/butik breaks after the slash rather than inside a word.
+const breakAfterSlash = (label: string) =>
+  label
+    .split('/')
+    .flatMap((part, index) => (index === 0 ? [part] : ['/', <wbr key={index} />, part]));
+
 const accentWhenSelected =
   'peer-checked:border-accent peer-checked:bg-accent-subtle peer-checked:text-accent-strong';
 
@@ -78,8 +84,8 @@ export function ChoiceGroup<T extends string>({
               }`}
             >
               {choice.icon}
-              {/* A long category, for example Restaurang/butik, breaks inside the button at 320 px. */}
-              <span className="min-w-0 wrap-anywhere">{choice.label}</span>
+              {/* At 320 px even Restaurang/ is wider than its button, so it may break anywhere. */}
+              <span className="min-w-0 wrap-anywhere">{breakAfterSlash(choice.label)}</span>
               {/* Its space is kept when it is hidden, so selecting never moves the buttons. */}
               {!stacked && (
                 <Check

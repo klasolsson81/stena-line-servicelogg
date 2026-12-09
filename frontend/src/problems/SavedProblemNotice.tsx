@@ -18,9 +18,12 @@ export function SavedProblemNotice({ problem }: { problem: Problem }) {
       <p>
         <strong>{texts.title}</strong>
       </p>
-      {/* A row, so that Severity's icon and the text share a centre line. */}
-      <p className="flex flex-wrap items-center gap-x-2">
-        <Severity severity={problem.severity} />{' '}
+      {/* A long text continues beside Severity, which is centred on the first line. */}
+      <p className="flex items-start gap-2">
+        <span className="flex h-lh shrink-0 items-center">
+          <Severity severity={problem.severity} />
+        </span>
+        {/* Without the space a screen reader reads "MedelHytt". */}{' '}
         <span className="min-w-0">
           {texts.what(categoryLabels[problem.category], problem.location)}
         </span>
