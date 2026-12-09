@@ -370,7 +370,8 @@ bara när användaren loggar ut (#44). Inget av alternativen är helt säkert, s
   [Refresh token och utloggning](#refresh-token-och-utloggning).
 
 **Vad minnet inte skyddar mot:** ett skript som körs på sidan. Det kan lägga sig runt `fetch` och läsa båda tokenerna
-när appen skickar dem, eller själv göra anrop i användarens namn. Minnet skyddar bara mot att tokenen hittas i
+när appen tar emot eller skickar dem, till exempel i svaret från inloggningen, eller själv göra anrop i användarens
+namn. Minnet skyddar bara mot att tokenen hittas i
 efterhand. XSS måste därför stoppas av andra lager, se [G-3](hotmodell.md#g-3-react-app--webbläsarna) och
 [luckorna](hotmodell.md#luckor-i-planen) i hotmodellen:
 - React visar text som text, och `dangerouslySetInnerHTML` används inte (#39).
@@ -383,8 +384,9 @@ efterhand. XSS måste därför stoppas av andra lager, se [G-3](hotmodell.md#g-3
   Logga in igen.* Inloggningsanropet skickas utan token, så ett misslyckat försök tömmer ingenting.
 - **Logga ut:** sessionen töms direkt, också när anropet misslyckas, så att nästa person på enheten börjar
   utloggad. Sedan skickar klienten refresh token till `POST /api/auth/logout`, utan access token, och API:t
-  återkallar hela kedjan. Access token går inte att återkalla: har den lämnat enheten gäller den högst 15 minuter
-  till.
+  återkallar hela kedjan. Misslyckas anropet gäller kedjan tills den går ut, i högst 7 dagar från inloggningen, och
+  likaså om användaren bara stänger fliken. Access token går inte att återkalla: har den lämnat enheten gäller den
+  högst 15 minuter till.
 - **Utloggning och 401:** TanStack Querys cache töms, så att nästa användare på samma enhet inte ser den förras
   data.
 - **Roll och enhet:** appen läser `role`, `unit_type` och `unit_id` ur tokenens payload utan att kontrollera
