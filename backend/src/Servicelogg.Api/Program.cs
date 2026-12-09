@@ -23,6 +23,7 @@ builder.Services.AddHealthChecks();
 builder.Services.AddDatabase(builder.Configuration);
 builder.Services.AddAuth();
 builder.Services.AddAuthorizationPolicies();
+builder.Services.AddRateLimits();
 builder.Services.AddProblems();
 builder.Services.AddSingleton(TimeProvider.System);
 
@@ -32,8 +33,14 @@ var app = builder.Build();
 app.Services.GetRequiredService<IStartupValidator>().Validate();
 await app.MigrateAndSeedDatabaseAsync();
 
+// First, so that everything after it sees the client's address and not the platform's proxy (#45).
+app.UseForwardedHeaders();
 app.UseErrorHandling();
 app.UseCors();
+
+// After CORS, so that a 429 has the CORS header and the browser's preflight is not counted. Before the token is
+// validated, so that a call over the limit costs as little as possible.
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
