@@ -24,4 +24,13 @@ public sealed class PostgresFixture : IAsyncLifetime
         return new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name, Pooling = false }
             .ConnectionString;
     }
+
+    // Zero tables means that the API stopped before it migrated the database.
+    public static async Task<long> CountTablesAsync(string database)
+    {
+        await using var dataSource = NpgsqlDataSource.Create(database);
+        await using var command = dataSource.CreateCommand(
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'");
+        return (long)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+    }
 }

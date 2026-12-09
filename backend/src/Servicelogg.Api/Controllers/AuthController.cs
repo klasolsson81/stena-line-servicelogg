@@ -1,12 +1,17 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Servicelogg.Api.Dtos;
 using Servicelogg.Api.Services;
+using Servicelogg.Api.Setup;
 
 namespace Servicelogg.Api.Controllers;
 
+// Login, refresh and logout are open without an access token. Each client has one limit for the three together,
+// RateLimit:Auth in appsettings.json (#45).
 [ApiController]
 [Route("api/auth")]
+[EnableRateLimiting(RateLimitSetup.AuthPolicy)]
 public class AuthController(IAuthService authService) : ControllerBase
 {
     // Open without a token. An unknown e-mail, a wrong password and a locked account give the same 401.
