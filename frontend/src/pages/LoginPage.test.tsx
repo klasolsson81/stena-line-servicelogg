@@ -1,8 +1,10 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { act, screen } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { getSession, type Role } from '../auth/session';
-import { signInAs, tokenFor } from '../test/accounts';
+import { createQueryClient } from '../lib/queryClient';
+import { signInAs, testRefreshToken, tokenFor } from '../test/accounts';
 import { jsonResponse, neverResponds } from '../test/http';
 import { renderAt } from '../test/renderAt';
 
@@ -18,8 +20,12 @@ function tokenResponse(role: Role) {
   return jsonResponse(200, {
     accessToken: tokenFor(role),
     expiresAt: '2026-12-10T08:15:00Z',
-    refreshToken: 'pahittad-refresh-token',
+    refreshToken: testRefreshToken,
   });
+}
+
+function problem(status: number, body: object = {}) {
+  return jsonResponse(status, { status, ...body }, 'application/problem+json');
 }
 
 async function logIn(user: UserEvent = userEvent.setup()) {
@@ -39,18 +45,28 @@ describe('LoginPage', () => {
   });
 
   it('visar ett fel som inte pekar ut e-post eller lösenord när inloggningen misslyckas', async () => {
-    respondWith(jsonResponse(401, { status: 401 }, 'application/problem+json'));
+    respondWith(problem(401));
     renderAt('/login');
 
     await logIn();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Fel e-post eller lösenord. Kontrollera uppgifterna och försök igen.',
+      'Fel e-post eller lösenord. Kontrollera uppgifterna. Efter flera fel försök spärras inloggningen i några minuter.',
     );
     expect(screen.getByLabelText('E-post')).not.toHaveAttribute('aria-invalid');
     expect(screen.getByLabelText('Lösenord')).not.toHaveAttribute('aria-invalid');
     expect(screen.getByRole('heading', { level: 1, name: 'Logga in' })).toBeInTheDocument();
     expect(getSession()).toBeNull();
+  });
+
+  it('visar inte Du har loggats ut efter ett misslyckat försök, eftersom inloggningen saknar token', async () => {
+    respondWith(problem(401));
+    renderAt('/login');
+
+    await logIn();
+
+    await screen.findByRole('alert');
+    expect(screen.queryByText('Du har loggats ut. Logga in igen.')).not.toBeInTheDocument();
   });
 
   it('skickar bara e-post och lösenord, utan token, roll eller enhet', async () => {
@@ -75,11 +91,37 @@ describe('LoginPage', () => {
     await logIn();
 
     await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' });
-    expect(getSession()?.accessToken).toBe(tokenFor('Skiftledare'));
+    expect(getSession()).toMatchObject({
+      accessToken: tokenFor('Skiftledare'),
+      refreshToken: testRefreshToken,
+    });
     expect(setItem).not.toHaveBeenCalled();
     expect(localStorage).toHaveLength(0);
     expect(sessionStorage).toHaveLength(0);
     expect(document.cookie).toBe('');
+  });
+
+  it('har inget lösenord i TanStack Querys cache efter ett misslyckat försök', async () => {
+    respondWith(problem(401));
+    const queryClient = createQueryClient();
+    renderAt('/login', queryClient);
+
+    await logIn();
+
+    await screen.findByRole('alert');
+    expect(mutationCacheText(queryClient)).not.toContain(credentials.password);
+  });
+
+  it('har varken lösenord eller token i TanStack Querys cache efter ett lyckat försök', async () => {
+    respondWith(tokenResponse('Personal'));
+    const queryClient = createQueryClient();
+    renderAt('/login', queryClient);
+
+    await logIn();
+
+    await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' });
+    expect(mutationCacheText(queryClient)).not.toContain(credentials.password);
+    expect(mutationCacheText(queryClient)).not.toContain(tokenFor('Personal'));
   });
 
   it.each([
@@ -132,6 +174,24 @@ describe('LoginPage', () => {
     expect(screen.getByText('Servern startar …')).toBeInTheDocument();
   });
 
+  it('tar bort Servern startar … när svaret kommer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let respond: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (respond = resolve))),
+    );
+    renderAt('/login');
+
+    await logIn(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(screen.getByText('Servern startar …')).toBeInTheDocument();
+    await act(async () => respond(problem(401)));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('Servern startar …')).not.toBeInTheDocument();
+  });
+
   it('väntar längre på inloggningen än på andra anrop och ger ett eget fel vid tidsgränsen', async () => {
     const timeout = vi
       .spyOn(AbortSignal, 'timeout')
@@ -144,7 +204,7 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Servern svarade inte i tid. Försök igen om en stund.',
     );
-    expect(timeout).toHaveBeenCalledWith(60_000);
+    expect(timeout).toHaveBeenCalledWith(90_000);
   });
 
   it('ger ett eget fel när servern inte går att nå', async () => {
@@ -159,13 +219,30 @@ describe('LoginPage', () => {
   });
 
   it('MB-4.1: ber användaren vänta när servern har stoppat för många försök', async () => {
-    respondWith(jsonResponse(429, { status: 429 }, 'application/problem+json'));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(problem(429))
+      .mockResolvedValue(tokenResponse('Personal'));
+    vi.stubGlobal('fetch', fetchMock);
     renderAt('/login');
 
     await logIn();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'För många inloggningsförsök. Vänta en stund och försök sedan igen.',
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(getSession()).toBeNull();
+  });
+
+  it('ger ett eget fel när servern svarar 500', async () => {
+    respondWith(problem(500));
+    renderAt('/login');
+
+    await logIn();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Det gick inte att logga in. Försök igen om en stund.',
     );
   });
 
@@ -184,21 +261,84 @@ describe('LoginPage', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('visar valideringsfel från API:t vid fältet', async () => {
+  it('flyttar fokus till Lösenord när bara det saknas', async () => {
+    const user = userEvent.setup();
+    renderAt('/login');
+
+    await user.type(await screen.findByLabelText('E-post'), credentials.email);
+    await user.click(screen.getByRole('button', { name: 'Logga in' }));
+
+    expect(screen.getByLabelText('Lösenord')).toHaveAccessibleDescription('Fyll i lösenord.');
+    expect(screen.getByLabelText('Lösenord')).toHaveFocus();
+  });
+
+  it('kräver ett lösenord som inte bara är blanksteg', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderAt('/login');
+
+    await user.type(await screen.findByLabelText('E-post'), credentials.email);
+    await user.type(screen.getByLabelText('Lösenord'), '   ');
+    await user.click(screen.getByRole('button', { name: 'Logga in' }));
+
+    expect(screen.getByLabelText('Lösenord')).toHaveAccessibleDescription('Fyll i lösenord.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('skickar lösenordet oförändrat, också blanksteg i början och slutet', async () => {
+    const fetchMock = respondWith(tokenResponse('Personal'));
+    const user = userEvent.setup();
+    renderAt('/login');
+
+    await user.type(await screen.findByLabelText('E-post'), credentials.email);
+    await user.type(screen.getByLabelText('Lösenord'), '  påhittat lösenord  ');
+    await user.click(screen.getByRole('button', { name: 'Logga in' }));
+
+    await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' });
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(init.body as string)).toMatchObject({ password: '  påhittat lösenord  ' });
+  });
+
+  it('visar egna texter vid fälten i stället för API:ts valideringsfel på engelska', async () => {
     respondWith(
-      jsonResponse(
-        400,
-        { status: 400, errors: { Email: ['Ange en giltig e-postadress.'] } },
-        'application/problem+json',
-      ),
+      problem(400, {
+        errors: {
+          Email: ['The Email field is required.'],
+          Password: ['The Password field is required.'],
+        },
+      }),
     );
     renderAt('/login');
 
     await logIn();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Kontrollera de markerade fälten.');
-    expect(screen.getByLabelText('E-post')).toHaveAccessibleDescription(
-      'Ange en giltig e-postadress.',
-    );
+    expect(screen.getByLabelText('E-post')).toHaveAccessibleDescription('Fyll i e-post.');
+    expect(screen.getByLabelText('Lösenord')).toHaveAccessibleDescription('Fyll i lösenord.');
+  });
+
+  it('tar bort serverns fel när klientens kontroll stoppar nästa försök', async () => {
+    respondWith(problem(401));
+    const user = userEvent.setup();
+    renderAt('/login');
+
+    await logIn(user);
+    await screen.findByRole('alert');
+    await user.clear(screen.getByLabelText('Lösenord'));
+    await user.click(screen.getByRole('button', { name: 'Logga in' }));
+
+    expect(screen.getByLabelText('Lösenord')).toHaveAccessibleDescription('Fyll i lösenord.');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+// Everything TanStack Query keeps about mutations, as text: variables, data and error for each one.
+function mutationCacheText(queryClient: QueryClient): string {
+  return JSON.stringify(
+    queryClient
+      .getMutationCache()
+      .getAll()
+      .map((mutation) => mutation.state),
+  );
+}

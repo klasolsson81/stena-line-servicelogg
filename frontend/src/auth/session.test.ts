@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { claimsFor, fakeAccessToken, tokenFor } from '../test/accounts';
+import { claimsFor, fakeAccessToken, testRefreshToken, tokenFor } from '../test/accounts';
 import { endSession, expireSession, getSession, startSession } from './session';
 
 describe('session', () => {
@@ -13,6 +13,15 @@ describe('session', () => {
       role: 'Personal',
       unitType: 'Ship',
       unitId: claimsFor.Personal.unit_id,
+    });
+  });
+
+  it('håller refresh token från inloggningen i minnet, tillsammans med access token', () => {
+    startSession({ accessToken: tokenFor('Skiftledare'), refreshToken: testRefreshToken });
+
+    expect(getSession()).toMatchObject({
+      accessToken: tokenFor('Skiftledare'),
+      refreshToken: testRefreshToken,
     });
   });
 

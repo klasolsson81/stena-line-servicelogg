@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { getSession, type Role } from './auth/session';
 import { apiFetch } from './lib/apiClient';
-import { signInAs } from './test/accounts';
+import { signInAs, testRefreshToken } from './test/accounts';
 import { jsonResponse } from './test/http';
 import { renderAt } from './test/renderAt';
 
@@ -83,11 +83,47 @@ describe('inloggningen i routerna', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Logga in' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Du har loggats ut. Logga in igen.');
+    expect(screen.getByRole('status')).toHaveFocus();
     expect(getSession()).toBeNull();
   });
 
-  it('loggar ut, tömmer sessionen och visar inloggningen', async () => {
+  it('loggar ut, tömmer sessionen och visar inloggningen med fokus på rubriken', async () => {
     signInAs('Skiftledare');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    const user = userEvent.setup();
+    renderAt('/');
+
+    await user.click(await screen.findByRole('button', { name: 'Logga ut' }));
+
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Logga in' });
+    expect(heading).toHaveFocus();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(getSession()).toBeNull();
+  });
+
+  it('skickar refresh token till logout vid Logga ut, så att API:t återkallar kedjan', async () => {
+    signInAs('Personal');
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderAt('/');
+
+    await user.click(await screen.findByRole('button', { name: 'Logga ut' }));
+
+    await screen.findByRole('heading', { level: 1, name: 'Logga in' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://localhost:5080/api/auth/logout');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ refreshToken: testRefreshToken });
+    expect(localStorage).toHaveLength(0);
+    expect(sessionStorage).toHaveLength(0);
+    expect(document.cookie).toBe('');
+  });
+
+  it('loggar ut också när logout-anropet misslyckas', async () => {
+    signInAs('Personal');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     const user = userEvent.setup();
     renderAt('/');
 
