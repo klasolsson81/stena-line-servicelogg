@@ -1,5 +1,6 @@
 import type { UnitType } from '../auth/session';
 import type { Message } from '../components/MessageText';
+import { apiErrorTitles } from '../lib/apiClient';
 import type { NewProblem, ProblemCategory } from './problem';
 
 export const categoryLabels: Record<ProblemCategory, string> = {
@@ -40,7 +41,7 @@ export const logProblemTexts = {
     description: 'Skriv en kort beskrivning.',
   } satisfies Record<keyof NewProblem, string>,
   errors: {
-    invalidFields: { title: 'Fyll i de markerade fälten.' },
+    invalidFields: { title: apiErrorTitles.invalidFields },
     noOngoingDeparture: {
       title: 'Fartyget har ingen pågående avgång.',
       detail: 'Problemet sparades inte. Försök igen när avgången har börjat.',
@@ -51,11 +52,11 @@ export const logProblemTexts = {
     },
     // The problem may have reached the server, so trying again at once could log it twice.
     timeout: {
-      title: 'Servern svarade inte i tid.',
+      title: apiErrorTitles.timeout,
       detail: 'Problemet kan ha sparats. Titta i översikten innan du försöker igen.',
     },
     network: {
-      title: 'Det gick inte att nå servern.',
+      title: apiErrorTitles.network,
       detail: 'Kontrollera anslutningen och försök igen.',
     },
     other: { title: 'Det gick inte att spara problemet.', detail: 'Försök igen om en stund.' },

@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { Info } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { useSignedInSession } from '../auth/session';
 import { Alert } from '../components/Alert';
@@ -14,6 +14,7 @@ import { severities, type ProblemSeverity } from '../components/severityStyles';
 import { TextArea } from '../components/TextArea';
 import { TextField } from '../components/TextField';
 import { ApiError } from '../lib/apiClient';
+import { rejectedFields } from '../lib/rejectedFields';
 import { paths } from '../paths';
 import { createProblem } from '../problems/createProblem';
 import {
@@ -67,12 +68,16 @@ export function LogProblemPage() {
     description: '',
   });
   const [missing, setMissing] = useState<FieldErrors>({});
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const categoryRef = useRef<HTMLInputElement>(null);
   const locationRef = useRef<HTMLInputElement>(null);
   const severityRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
-  const fieldErrors: FieldErrors = { ...rejectedByApi(create.error), ...missing };
+  // Focus moves to the heading when the view opens, so a screen reader says where the user is.
+  useEffect(() => headingRef.current?.focus(), []);
+
+  const fieldErrors: FieldErrors = { ...rejectedFields(create.error, texts.required), ...missing };
   const message =
     Object.keys(missing).length > 0 ? texts.errors.invalidFields : errorMessage(create.error);
 
@@ -107,7 +112,7 @@ export function LogProblemPage() {
   // A form across a whole computer screen is hard to read, so V-3 keeps the width of a column.
   return (
     <div className="max-w-2xl">
-      <Page title={texts.title}>
+      <Page title={texts.title} headingRef={headingRef}>
         {unitType && <p className="text-text-muted">{texts.loggedOn[unitType]}</p>}
         {message && (
           <Alert>
@@ -169,7 +174,7 @@ export function LogProblemPage() {
             <button
               type="submit"
               aria-disabled={create.isPending}
-              className={`${buttonClassName('primary')} w-full aria-disabled:cursor-wait aria-disabled:opacity-50 md:w-auto`}
+              className={`${buttonClassName('primary')} w-full aria-disabled:cursor-wait md:w-auto`}
             >
               {create.isPending ? texts.submitting : texts.submit}
             </button>
@@ -199,15 +204,4 @@ function errorMessage(error: Error | null): Message | null {
     default:
       return texts.errors.other;
   }
-}
-
-// The API's messages are ASP.NET Core's, in English, so a field that the API rejects gets the app's
-// own text. The fields stop at the API's lengths, so a rejected field is in practice a missing one.
-function rejectedByApi(error: Error | null): FieldErrors {
-  if (!(error instanceof ApiError)) return {};
-  return Object.fromEntries(
-    fields
-      .filter((field) => error.fieldErrors[field])
-      .map((field) => [field, texts.required[field]]),
-  );
 }

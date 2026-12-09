@@ -12,6 +12,7 @@ import { Notice } from '../components/Notice';
 import { Page } from '../components/Page';
 import { TextField } from '../components/TextField';
 import { ApiError } from '../lib/apiClient';
+import { rejectedFields } from '../lib/rejectedFields';
 
 // How long the login may take before the page says that the server is starting.
 const SLOW_RESPONSE_MS = 3_000;
@@ -38,7 +39,7 @@ export function LoginPage() {
 
   if (session) return <Navigate to={startPath(session.role)} replace />;
 
-  const fieldErrors: FieldErrors = { ...serverFieldErrors(login.error), ...missing };
+  const fieldErrors: FieldErrors = { ...rejectedFields(login.error, texts.required), ...missing };
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -176,13 +177,4 @@ function errorMessage(error: Error): Message {
     default:
       return texts.errors.other;
   }
-}
-
-// The API only requires both fields, and its messages are in English, so the page shows its own.
-function serverFieldErrors(error: Error | null): FieldErrors {
-  if (!(error instanceof ApiError)) return {};
-  return {
-    email: error.fieldErrors.email && texts.required.email,
-    password: error.fieldErrors.password && texts.required.password,
-  };
 }

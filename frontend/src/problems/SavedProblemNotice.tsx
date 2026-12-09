@@ -1,4 +1,5 @@
 import { CircleCheck } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { Notice } from '../components/Notice';
 import { severities } from '../components/severityStyles';
 import { formatDateTime } from '../lib/time';
@@ -11,7 +12,11 @@ export interface SavedProblemState {
 }
 
 // The receipt in the overview after a save: what was saved, and where and when, as the API answered.
+// The focus moves to it, since the button that saved is gone, and a screen reader then reads it.
 export function SavedProblemNotice({ problem }: { problem: Problem }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+
   const departure = problem.reportedDeparture;
   const where = [
     texts.loggedAt(formatDateTime(problem.createdAt), problem.unitName),
@@ -21,7 +26,7 @@ export function SavedProblemNotice({ problem }: { problem: Problem }) {
     .join(', ');
 
   return (
-    <Notice icon={<CircleCheck aria-hidden="true" size={24} />} role="status">
+    <Notice ref={ref} icon={<CircleCheck aria-hidden="true" size={24} />} role="status">
       <p>
         <strong className="block">{texts.title}</strong> {categoryLabels[problem.category]},{' '}
         {problem.location}, {severities[problem.severity].label}.
