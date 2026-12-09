@@ -81,6 +81,7 @@ public class RateLimitSetupTests(PostgresFixture postgres)
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var problem = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
         Assert.Equal(429, problem!["status"]?.GetValue<int>());
+        Assert.False(string.IsNullOrWhiteSpace(problem["title"]?.GetValue<string>()));
     }
 
     // A client that moves between the endpoints gets no more calls than one that stays on login.
