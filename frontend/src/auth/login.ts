@@ -1,5 +1,5 @@
 import { apiFetch } from '../lib/apiClient';
-import { startSession, type Session } from './session';
+import { endSession, getSession, startSession, type Session, type Tokens } from './session';
 
 // Render Hobby puts the API to sleep after 15 minutes without calls, and waking it can take close to
 // a minute. Other calls keep apiFetch's 15 seconds.
@@ -10,18 +10,25 @@ export interface Credentials {
   password: string;
 }
 
-// The response also has expiresAt and refreshToken. Version 1.0 uses neither and does not keep the
-// refresh token: an expired access token gives 401, apiFetch ends the session, and the user logs in
-// again (docs/06-teknisk-plan.md, Refresh token och utloggning).
-interface TokenResponse {
-  accessToken: string;
-}
-
+// The response also has expiresAt. Version 1.0 does not renew the access token: an expired one gives
+// 401, apiFetch ends the session, and the user logs in again. The refresh token is only for Logga ut
+// (docs/06-teknisk-plan.md, Refresh token och utloggning).
 export async function logIn(credentials: Credentials): Promise<Session> {
-  const { accessToken } = await apiFetch<TokenResponse>('/api/auth/login', {
+  const tokens = await apiFetch<Tokens>('/api/auth/login', {
     method: 'POST',
     body: credentials,
     timeoutMs: LOGIN_TIMEOUT_MS,
   });
-  return startSession(accessToken);
+  return startSession(tokens);
+}
+
+// The session ends at once, also when the call fails, so the next person on a shared device starts
+// signed out. The call then asks the API to revoke the refresh token's chain. It is sent without the
+// access token, so its answer can never end a later session. An access token that has already left
+// the device works for at most 15 more minutes.
+export function logOut() {
+  const refreshToken = getSession()?.refreshToken;
+  endSession();
+  if (!refreshToken) return;
+  apiFetch('/api/auth/logout', { method: 'POST', body: { refreshToken } }).catch(() => undefined);
 }

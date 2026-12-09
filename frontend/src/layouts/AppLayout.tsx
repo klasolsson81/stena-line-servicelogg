@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router';
 import { can, type Ability } from '../auth/access';
-import { endSession, useSignedInSession } from '../auth/session';
+import { logOut } from '../auth/login';
+import { useSignedInSession } from '../auth/session';
 import { sessionTexts } from '../auth/texts';
 import { paths } from '../paths';
 
@@ -53,7 +54,7 @@ export function AppLayout() {
             </nav>
             <button
               type="button"
-              onClick={endSession}
+              onClick={logOut}
               className="ml-auto inline-flex min-h-tap items-center rounded px-2 font-bold whitespace-nowrap text-text hover:bg-bg md:px-4"
             >
               {sessionTexts.logOut}

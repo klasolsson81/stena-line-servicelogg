@@ -30,7 +30,7 @@ export function tokenFor(role: Role): string {
 }
 
 export function signInAs(role: Role) {
-  startSession(tokenFor(role));
+  startSession({ accessToken: tokenFor(role), refreshToken: testRefreshToken });
 }
 
 function base64Url(value: object): string {
