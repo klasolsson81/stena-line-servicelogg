@@ -71,17 +71,21 @@ export function ChoiceGroup<T extends string>({
               className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0"
             />
             <span
-              className={`flex w-full items-center gap-2 rounded border border-line-strong bg-surface px-3 py-2 font-bold peer-checked:border-3 peer-checked:px-[calc(--spacing(3)-2px)] peer-checked:py-[calc(--spacing(2)-2px)] peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
+              className={`flex w-full min-w-0 items-center gap-2 rounded border bg-surface px-3 py-2 font-bold peer-checked:border-3 peer-checked:px-[calc(--spacing(3)-2px)] peer-checked:py-[calc(--spacing(2)-2px)] peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
                 stacked ? 'min-h-20 flex-col justify-center gap-1' : 'min-h-14'
-              } ${choice.className ?? ''} ${choice.selectedClassName ?? accentWhenSelected}`}
+              } ${error ? 'border-high' : 'border-line-strong'} ${choice.className ?? ''} ${
+                choice.selectedClassName ?? accentWhenSelected
+              }`}
             >
               {choice.icon}
-              {choice.label}
+              {/* A long category, for example Restaurang/butik, breaks inside the button at 320 px. */}
+              <span className="min-w-0 wrap-anywhere">{choice.label}</span>
+              {/* Its space is kept when it is hidden, so selecting never moves the buttons. */}
               {!stacked && (
                 <Check
                   aria-hidden="true"
                   size={24}
-                  className="ml-auto hidden shrink-0 group-has-checked:block"
+                  className="invisible ml-auto shrink-0 group-has-checked:visible"
                 />
               )}
             </span>

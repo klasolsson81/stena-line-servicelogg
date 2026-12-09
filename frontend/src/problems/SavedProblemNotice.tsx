@@ -18,9 +18,12 @@ export function SavedProblemNotice({ problem }: { problem: Problem }) {
       <p>
         <strong>{texts.title}</strong>
       </p>
-      <p>
+      {/* A row, so that Severity's icon and the text share a centre line. */}
+      <p className="flex flex-wrap items-center gap-x-2">
         <Severity severity={problem.severity} />{' '}
-        {texts.what(categoryLabels[problem.category], problem.location)}
+        <span className="min-w-0">
+          {texts.what(categoryLabels[problem.category], problem.location)}
+        </span>
       </p>
       <p>
         {texts.where(

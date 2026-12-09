@@ -21,7 +21,9 @@ export function Notice({
       className="flex items-start gap-3 rounded border border-line bg-surface p-4 outline-none"
     >
       <span className="shrink-0 text-text-muted">{icon}</span>
-      <div className="flex flex-col gap-1">{children}</div>
+      {/* min-w-0 lets a long word from the API, for example a place without spaces, break instead of
+          widening the page. */}
+      <div className="flex min-w-0 flex-col gap-1 wrap-break-word">{children}</div>
     </div>
   );
 }
