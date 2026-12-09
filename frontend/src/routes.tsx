@@ -1,4 +1,6 @@
 import type { RouteObject } from 'react-router';
+import { RequireRole } from './auth/RequireRole';
+import { RequireSession } from './auth/RequireSession';
 import { AppLayout } from './layouts/AppLayout';
 import { ArchivePage } from './pages/ArchivePage';
 import { CloseProblemPage } from './pages/CloseProblemPage';
@@ -18,16 +20,56 @@ export const routes: RouteObject[] = [
     children: [
       { path: paths.login, element: <LoginPage /> },
       {
-        element: <AppLayout />,
+        element: <RequireSession />,
         children: [
-          { path: paths.overview, element: <OverviewPage /> },
-          { path: paths.logProblem, element: <LogProblemPage /> },
-          { path: paths.problem(':id'), element: <ProblemPage /> },
-          { path: paths.closeProblem(':id'), element: <CloseProblemPage /> },
-          { path: paths.newHandoverNote, element: <HandoverNotePage /> },
-          { path: paths.recurringProblems, element: <RecurringProblemsPage /> },
-          { path: paths.archive, element: <ArchivePage /> },
-          { path: '*', element: <NotFoundPage /> },
+          {
+            element: <AppLayout />,
+            children: [
+              { path: paths.overview, element: <OverviewPage /> },
+              {
+                path: paths.logProblem,
+                element: (
+                  <RequireRole ability="logProblem">
+                    <LogProblemPage />
+                  </RequireRole>
+                ),
+              },
+              { path: paths.problem(':id'), element: <ProblemPage /> },
+              {
+                path: paths.closeProblem(':id'),
+                element: (
+                  <RequireRole ability="closeProblem">
+                    <CloseProblemPage />
+                  </RequireRole>
+                ),
+              },
+              {
+                path: paths.newHandoverNote,
+                element: (
+                  <RequireRole ability="writeHandoverNote">
+                    <HandoverNotePage />
+                  </RequireRole>
+                ),
+              },
+              {
+                path: paths.recurringProblems,
+                element: (
+                  <RequireRole ability="viewRecurringProblems">
+                    <RecurringProblemsPage />
+                  </RequireRole>
+                ),
+              },
+              {
+                path: paths.archive,
+                element: (
+                  <RequireRole ability="searchArchive">
+                    <ArchivePage />
+                  </RequireRole>
+                ),
+              },
+              { path: '*', element: <NotFoundPage /> },
+            ],
+          },
         ],
       },
     ],
