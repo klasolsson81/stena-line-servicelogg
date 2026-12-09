@@ -1,7 +1,4 @@
-export interface Message {
-  title: string;
-  detail?: string;
-}
+import type { Message } from '../components/MessageText';
 
 export const loginTexts = {
   appName: 'Servicelogg',

@@ -1,15 +1,6 @@
-import { Circle, Diamond, TriangleAlert } from 'lucide-react';
+import { severities, type ProblemSeverity } from './severityStyles';
 
-export type ProblemSeverity = 'High' | 'Medium' | 'Low';
-
-const severities = {
-  High: { label: 'Hög', Icon: TriangleAlert, color: 'text-high' },
-  Medium: { label: 'Medel', Icon: Diamond, color: 'text-medium' },
-  Low: { label: 'Låg', Icon: Circle, color: 'text-low' },
-};
-
-// Colour, shape and text together, so the severity never depends on colour alone. Stacked is the
-// column to the left in a list, inline is for tables and details.
+// Stacked is the column to the left in a list, inline is for tables and details.
 export function Severity({
   severity,
   stacked = false,

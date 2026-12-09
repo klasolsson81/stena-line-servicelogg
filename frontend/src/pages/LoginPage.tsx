@@ -1,13 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
 import { Hourglass, Info } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
 import { startPath } from '../auth/access';
 import { logIn, type Credentials } from '../auth/login';
 import { useSession, useSessionExpired } from '../auth/session';
-import { loginTexts as texts, type Message } from '../auth/texts';
+import { loginTexts as texts } from '../auth/texts';
 import { Alert } from '../components/Alert';
 import { buttonClassName } from '../components/button';
+import { MessageText, type Message } from '../components/MessageText';
+import { Notice } from '../components/Notice';
 import { Page } from '../components/Page';
 import { TextField } from '../components/TextField';
 import { ApiError } from '../lib/apiClient';
@@ -146,29 +148,4 @@ function errorMessage(error: Error): Message {
 function serverFieldErrors(error: Error | null): FieldErrors {
   if (!(error instanceof ApiError)) return {};
   return { email: error.fieldErrors.email?.[0], password: error.fieldErrors.password?.[0] };
-}
-
-function MessageText({ message }: { message: Message }) {
-  return (
-    <p>
-      <strong className="block">{message.title}</strong> {message.detail}
-    </p>
-  );
-}
-
-function Notice({
-  icon,
-  role,
-  children,
-}: {
-  icon: ReactNode;
-  role?: 'status';
-  children: ReactNode;
-}) {
-  return (
-    <div role={role} className="flex items-start gap-3 rounded border border-line bg-surface p-4">
-      <span className="shrink-0 text-text-muted">{icon}</span>
-      <div>{children}</div>
-    </div>
-  );
 }
