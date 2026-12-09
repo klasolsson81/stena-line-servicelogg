@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { getSession } from '../auth/session';
@@ -83,6 +83,42 @@ async function fillIn(user: UserEvent, answers: Answers = cabin) {
 
 async function save(user: UserEvent) {
   await user.click(screen.getByRole('button', { name: 'Spara problem' }));
+}
+
+// POST /api/problems answers with the problem, and Logga ut's call with 204.
+function respondToSaveWith(response: () => Response) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      Promise.resolve(
+        url.endsWith('/api/problems') ? response() : new Response(null, { status: 204 }),
+      ),
+    ),
+  );
+}
+
+// The answer to POST /api/problems comes when the test calls respond, for example after the user
+// has left V-3.
+function answerSaveLater() {
+  let respond: (response: Response) => void = () => undefined;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      url.endsWith('/api/problems')
+        ? new Promise<Response>((resolve) => (respond = resolve))
+        : Promise.resolve(new Response(null, { status: 204 })),
+    ),
+  );
+  return (response: Response) => act(async () => respond(response));
+}
+
+async function openFormFromOverview(user: UserEvent) {
+  await user.click(await screen.findByRole('link', { name: 'Logga problem' }));
+  await screen.findByRole('heading', { level: 1, name: 'Logga problem' });
+}
+
+function optionBox(radio: HTMLElement) {
+  return radio.closest('label')?.querySelector('span');
 }
 
 function sentBody(fetchMock: ReturnType<typeof vi.fn>): unknown {
@@ -178,6 +214,76 @@ describe('Logga problem (V-3)', () => {
     );
     expect(screen.getByRole('radio', { name: 'Hytt' })).toHaveFocus();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('AK-1.1.4: märker de fyra fälten som obligatoriska och beskriver dem med tipsen', async () => {
+    signInAs('Personal');
+    const user = userEvent.setup();
+    await openForm();
+    const location = screen.getByRole('textbox', { name: 'Plats' });
+    const description = screen.getByRole('textbox', { name: 'Beskrivning' });
+    const severity = screen.getByRole('radiogroup', { name: 'Svårighetsgrad' });
+    const hint = 'T.ex. däck 7, hytt 7312 eller bildäck';
+    const privacy = 'Skriv inte passagerarens namn eller andra personuppgifter i beskrivningen.';
+
+    expect(screen.getByRole('radiogroup', { name: 'Kategori' })).toBeRequired();
+    expect(location).toBeRequired();
+    expect(severity).toBeRequired();
+    expect(description).toBeRequired();
+    expect(location).toHaveAccessibleDescription(hint);
+    expect(description).toHaveAccessibleDescription(privacy);
+
+    await save(user);
+
+    expect(location).toHaveAccessibleDescription(`${hint} Fyll i plats.`);
+    expect(severity).toHaveAccessibleDescription('Välj svårighetsgrad.');
+    expect(description).toHaveAccessibleDescription(`${privacy} Skriv en kort beskrivning.`);
+  });
+
+  it('AK-1.1.4: har samma längder som API:t, 100 tecken för plats och 500 för beskrivning', async () => {
+    signInAs('Personal');
+    await openForm();
+
+    expect(screen.getByRole('textbox', { name: 'Plats' })).toHaveAttribute('maxlength', '100');
+    expect(screen.getByRole('textbox', { name: 'Beskrivning' })).toHaveAttribute(
+      'maxlength',
+      '500',
+    );
+  });
+
+  it('AK-1.1.4: flyttar fokus till Svårighetsgrad när det är det första fältet som saknas', async () => {
+    signInAs('Personal');
+    const user = userEvent.setup();
+    await openForm();
+
+    await fillIn(user, { category: 'Hytt', location: 'Hytt 412' });
+    await save(user);
+
+    expect(screen.getByRole('radio', { name: 'Låg' })).toHaveFocus();
+  });
+
+  it('AK-1.1.4: visar det första fältet som saknas mitt i bilden, så att felrutan ovanför syns', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+    signInAs('Personal');
+    const user = userEvent.setup();
+    await openForm();
+
+    await save(user);
+
+    expect(scroll).toHaveBeenCalledWith({ block: 'center' });
+    expect(scroll.mock.contexts.at(-1)).toBe(screen.getByRole('radio', { name: 'Hytt' }));
+  });
+
+  it('AK-1.1.4: ger knapparna i Kategori och Svårighetsgrad en felkant när valet saknas', async () => {
+    signInAs('Personal');
+    const user = userEvent.setup();
+    await openForm();
+    const radios = screen.getAllByRole('radio');
+    radios.forEach((radio) => expect(optionBox(radio)).not.toHaveClass('border-high'));
+
+    await save(user);
+
+    radios.forEach((radio) => expect(optionBox(radio)).toHaveClass('border-high'));
   });
 
   it('AK-1.1.4: räknar en plats med bara blanksteg som tom', async () => {
@@ -312,7 +418,9 @@ describe('Logga problem (V-3)', () => {
     ).toBeInTheDocument();
     const receipt = screen.getByRole('status');
     expect(receipt).toHaveTextContent('Problemet är sparat.');
-    expect(receipt).toHaveTextContent('Hytt, Hytt 412, Medel.');
+    expect(receipt).toHaveTextContent('Medel Hytt, Hytt 412.');
+    // Severity: colour, shape and text, never only text (CONTRIBUTING.md).
+    expect(within(receipt).getByText('Medel').querySelector('svg')).not.toBeNull();
     expect(receipt).toHaveTextContent(
       'Loggat 9 dec. 14:32 på M/S Nordvind, avgången 9 dec. 14:00 från Göteborg till Frederikshavn.',
     );
@@ -328,6 +436,100 @@ describe('Logga problem (V-3)', () => {
     await save(user);
 
     expect(await screen.findByRole('status')).toHaveFocus();
+  });
+
+  it('leder inte tillbaka till det skickade formuläret vid Bakåt efter sparandet', async () => {
+    respondToSaveWith(() => jsonResponse(201, savedOnShip));
+    signInAs('Personal');
+    const user = userEvent.setup();
+    const router = renderAt('/');
+    await openFormFromOverview(user);
+    await fillIn(user);
+    await save(user);
+    await screen.findByRole('status');
+
+    await act(() => router.navigate(-1));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('visar inte kvittensen igen vid Bakåt från V-3', async () => {
+    respondToSaveWith(() => jsonResponse(201, savedOnShip));
+    signInAs('Personal');
+    const user = userEvent.setup();
+    const router = renderAt('/');
+    await openFormFromOverview(user);
+    await fillIn(user);
+    await save(user);
+    await screen.findByRole('status');
+    await openFormFromOverview(user);
+
+    await act(() => router.navigate(-1));
+
+    await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' });
+    expect(screen.queryByText('Problemet är sparat.')).not.toBeInTheDocument();
+  });
+
+  it('visar inte förra användarens kvittens när nästa användare trycker Bakåt', async () => {
+    respondToSaveWith(() => jsonResponse(201, savedOnShip));
+    signInAs('Personal');
+    const user = userEvent.setup();
+    const router = renderAt('/');
+    await openFormFromOverview(user);
+    await fillIn(user);
+    await save(user);
+    await screen.findByRole('status');
+    await openFormFromOverview(user);
+    await user.click(screen.getByRole('button', { name: 'Logga ut' }));
+    await screen.findByRole('heading', { level: 1, name: 'Logga in' });
+    act(() => signInAs('Skiftledare'));
+    await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' });
+
+    await act(() => router.navigate(-1));
+
+    await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' });
+    expect(screen.queryByText('Problemet är sparat.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hytt 412/)).not.toBeInTheDocument();
+  });
+
+  it('låter ett sent svar vara när användaren har gått vidare till ett nytt formulär', async () => {
+    const respond = answerSaveLater();
+    signInAs('Personal');
+    const user = userEvent.setup();
+    const router = renderAt('/');
+    await openFormFromOverview(user);
+    await fillIn(user);
+    await save(user);
+    await user.click(screen.getByRole('link', { name: 'Översikt' }));
+    await openFormFromOverview(user);
+
+    await respond(jsonResponse(201, savedOnShip));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Logga problem' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/problems/new');
+    expect(screen.queryByText('Problemet är sparat.')).not.toBeInTheDocument();
+  });
+
+  it('visar inte ett sent svar för nästa användare efter Logga ut', async () => {
+    const respond = answerSaveLater();
+    signInAs('Personal');
+    const user = userEvent.setup();
+    const router = renderAt('/');
+    await openFormFromOverview(user);
+    await fillIn(user);
+    await save(user);
+    await user.click(screen.getByRole('button', { name: 'Logga ut' }));
+    await screen.findByRole('heading', { level: 1, name: 'Logga in' });
+    act(() => signInAs('Skiftledare'));
+    await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' });
+
+    await respond(jsonResponse(201, savedOnShip));
+
+    expect(screen.queryByText('Problemet är sparat.')).not.toBeInTheDocument();
+    expect(router.state.location.state).toBeNull();
   });
 
   it('AK-1.1.2: kvittensen för en terminal har ingen avgång', async () => {
@@ -395,9 +597,12 @@ describe('Logga problem (V-3)', () => {
     await fillIn(user);
     await save(user);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
       'Fartyget har ingen pågående avgång. Problemet sparades inte. Försök igen när avgången har börjat.',
     );
+    // In a phone the error box is far above the button, so it takes the focus and is scrolled to.
+    expect(alert).toHaveFocus();
     expect(screen.getByRole('textbox', { name: 'Beskrivning' })).toHaveValue('Trasig läslampa');
   });
 
@@ -428,9 +633,11 @@ describe('Logga problem (V-3)', () => {
     await fillIn(user);
     await save(user);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
       'Servern svarade inte i tid. Problemet kan ha sparats. Titta i översikten innan du försöker igen.',
     );
+    expect(alert).toHaveFocus();
   });
 
   it.each([
