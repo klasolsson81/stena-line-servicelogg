@@ -173,13 +173,44 @@ public class RateLimitSetupTests(PostgresFixture postgres)
             [ApiFactory.FrontendOrigin], response.Headers.GetValues(HeaderNames.AccessControlAllowOrigin));
     }
 
+    // The browser sends a preflight before the frontend's POST with JSON. A preflight that counted would halve the
+    // logins a client gets.
+    [Fact]
+    public async Task Preflights_from_the_frontend_are_not_counted()
+    {
+        await using var api = WithLimit(await postgres.CreateDatabaseAsync());
+        var client = api.CreateClient();
+        var statuses = new List<HttpStatusCode>();
+
+        for (var call = 1; call <= Limit; call++)
+        {
+            statuses.Add((await PreflightAsync(client, Login)).StatusCode);
+        }
+
+        for (var call = 1; call <= Limit; call++)
+        {
+            statuses.Add((await PostAsync(client, Login, origin: ApiFactory.FrontendOrigin)).StatusCode);
+        }
+
+        Assert.Equal(
+            [
+                .. Enumerable.Repeat(HttpStatusCode.NoContent, Limit),
+                .. Enumerable.Repeat(HttpStatusCode.Unauthorized, Limit),
+            ],
+            statuses);
+    }
+
     // A limit or a window of zero would stop every login. A forward limit of zero would count every client on the
-    // address of Render's proxy, so that one client could stop the logins of all.
+    // address of Render's proxy, so that one client could stop the logins of all. ForwardedHeaders_Enabled, which
+    // ASPNETCORE_FORWARDEDHEADERS_ENABLED sets, makes the host read X-Forwarded-For before Program.cs does, so that
+    // Program.cs reads the address that the client wrote itself.
     [Theory]
     [InlineData("RateLimit:Auth:PermitLimit", "0")]
     [InlineData("RateLimit:Auth:Window", "00:00:00")]
     [InlineData("ForwardedHeaders:ForwardLimit", "0")]
-    public async Task The_api_stops_before_the_database_with_a_setting_of_zero(string setting, string value)
+    [InlineData("ForwardedHeaders_Enabled", "true")]
+    public async Task The_api_stops_before_the_database_with_a_setting_that_breaks_the_limit(
+        string setting, string value)
     {
         var database = await postgres.CreateDatabaseAsync();
         await using var api = new ApiFactory(database) { Settings = { [setting] = value } };
@@ -231,6 +262,15 @@ public class RateLimitSetupTests(PostgresFixture postgres)
             request.Headers.Add(HeaderNames.Origin, origin);
         }
 
+        return await client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<HttpResponseMessage> PreflightAsync(HttpClient client, string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Options, path);
+        request.Headers.Add(HeaderNames.Origin, ApiFactory.FrontendOrigin);
+        request.Headers.Add(HeaderNames.AccessControlRequestMethod, "POST");
+        request.Headers.Add(HeaderNames.AccessControlRequestHeaders, "content-type");
         return await client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
