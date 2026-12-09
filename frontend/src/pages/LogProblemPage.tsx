@@ -104,76 +104,79 @@ export function LogProblemPage() {
     } else if (isComplete(trimmed)) create.mutate(trimmed);
   }
 
+  // A form across a whole computer screen is hard to read, so V-3 keeps the width of a column.
   return (
-    <Page title={texts.title}>
-      {unitType && <p className="text-text-muted">{texts.loggedOn[unitType]}</p>}
-      {message && (
-        <Alert>
-          <MessageText message={message} />
-        </Alert>
-      )}
-      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
-        <ChoiceGroup
-          legend={texts.labels.category}
-          name="category"
-          layout="grid"
-          choices={categoryChoices}
-          value={answers.category}
-          onChange={(category) => setAnswers({ ...answers, category })}
-          note={
-            <Notice icon={<Info aria-hidden="true" size={24} />}>
-              <MessageText message={texts.safetyNotice} />
-            </Notice>
-          }
-          error={fieldErrors.category}
-          firstRef={categoryRef}
-        />
-        <TextField
-          ref={locationRef}
-          label={texts.labels.location}
-          name="location"
-          required
-          maxLength={maxLengths.location}
-          autoComplete="off"
-          hint={texts.locationHint}
-          value={answers.location}
-          onChange={(event) => setAnswers({ ...answers, location: event.target.value })}
-          error={fieldErrors.location}
-        />
-        <ChoiceGroup
-          legend={texts.labels.severity}
-          name="severity"
-          layout="stacked"
-          choices={severityChoices}
-          value={answers.severity}
-          onChange={(severity) => setAnswers({ ...answers, severity })}
-          error={fieldErrors.severity}
-          firstRef={severityRef}
-        />
-        <TextArea
-          ref={descriptionRef}
-          label={texts.labels.description}
-          name="description"
-          required
-          maxLength={maxLengths.description}
-          hint={texts.descriptionHint}
-          value={answers.description}
-          onChange={(event) => setAnswers({ ...answers, description: event.target.value })}
-          error={fieldErrors.description}
-        />
-        <p className="text-sm text-text-muted">{texts.requiredNote}</p>
-        <BottomActions>
-          {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
-          <button
-            type="submit"
-            aria-disabled={create.isPending}
-            className={`${buttonClassName('primary')} w-full aria-disabled:cursor-wait aria-disabled:opacity-50 md:w-auto`}
-          >
-            {create.isPending ? texts.submitting : texts.submit}
-          </button>
-        </BottomActions>
-      </form>
-    </Page>
+    <div className="max-w-2xl">
+      <Page title={texts.title}>
+        {unitType && <p className="text-text-muted">{texts.loggedOn[unitType]}</p>}
+        {message && (
+          <Alert>
+            <MessageText message={message} />
+          </Alert>
+        )}
+        <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
+          <ChoiceGroup
+            legend={texts.labels.category}
+            name="category"
+            layout="grid"
+            choices={categoryChoices}
+            value={answers.category}
+            onChange={(category) => setAnswers({ ...answers, category })}
+            note={
+              <Notice icon={<Info aria-hidden="true" size={24} />}>
+                <MessageText message={texts.safetyNotice} />
+              </Notice>
+            }
+            error={fieldErrors.category}
+            firstRef={categoryRef}
+          />
+          <TextField
+            ref={locationRef}
+            label={texts.labels.location}
+            name="location"
+            required
+            maxLength={maxLengths.location}
+            autoComplete="off"
+            hint={texts.locationHint}
+            value={answers.location}
+            onChange={(event) => setAnswers({ ...answers, location: event.target.value })}
+            error={fieldErrors.location}
+          />
+          <ChoiceGroup
+            legend={texts.labels.severity}
+            name="severity"
+            layout="stacked"
+            choices={severityChoices}
+            value={answers.severity}
+            onChange={(severity) => setAnswers({ ...answers, severity })}
+            error={fieldErrors.severity}
+            firstRef={severityRef}
+          />
+          <TextArea
+            ref={descriptionRef}
+            label={texts.labels.description}
+            name="description"
+            required
+            maxLength={maxLengths.description}
+            hint={texts.descriptionHint}
+            value={answers.description}
+            onChange={(event) => setAnswers({ ...answers, description: event.target.value })}
+            error={fieldErrors.description}
+          />
+          <p className="text-sm text-text-muted">{texts.requiredNote}</p>
+          <BottomActions>
+            {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
+            <button
+              type="submit"
+              aria-disabled={create.isPending}
+              className={`${buttonClassName('primary')} w-full aria-disabled:cursor-wait aria-disabled:opacity-50 md:w-auto`}
+            >
+              {create.isPending ? texts.submitting : texts.submit}
+            </button>
+          </BottomActions>
+        </form>
+      </Page>
+    </div>
   );
 }
 

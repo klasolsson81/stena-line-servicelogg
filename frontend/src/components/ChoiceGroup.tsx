@@ -88,8 +88,8 @@ export function ChoiceGroup<T extends string>({
           </label>
         ))}
       </div>
-      {note !== undefined && <div id={noteId}>{note}</div>}
       {error && <FieldError id={errorId}>{error}</FieldError>}
+      {note !== undefined && <div id={noteId}>{note}</div>}
     </fieldset>
   );
 }
