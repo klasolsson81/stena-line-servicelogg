@@ -14,7 +14,8 @@ using Servicelogg.Api.Domain;
 
 namespace Servicelogg.IntegrationTests.Setup;
 
-// The limit auth on login, refresh and logout (#45). The window is an hour, so that it never turns over in a test.
+// The limit auth on login, refresh and logout (#45). The rate limiter counts the window on the real clock, not on
+// FakeTimeProvider, so the window is an hour, so that it never turns over in a test.
 [Collection(DatabaseCollection.Name)]
 public class RateLimitSetupTests(PostgresFixture postgres)
 {

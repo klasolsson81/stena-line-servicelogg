@@ -38,8 +38,9 @@ app.UseForwardedHeaders();
 app.UseErrorHandling();
 app.UseCors();
 
-// After CORS, so that a 429 has the CORS header and the browser's preflight is not counted. Before the token is
-// validated, so that a call over the limit costs as little as possible.
+// After CORS, so that a 429 has the CORS header. Before the token is validated, so that a call over the limit costs as
+// little as possible. The browser's preflight is not counted: AuthController has no [EnableCors], so the routing does
+// not give the preflight its endpoint, and with [EnableCors] UseCors would answer the preflight first.
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

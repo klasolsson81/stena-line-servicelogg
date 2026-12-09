@@ -189,7 +189,6 @@ public class AuthSetupTests(PostgresFixture postgres)
             TestContext.Current.CancellationToken));
     }
 
-    // Reads the database directly, because the API that would read it did not start.
     // A token signed with the API's own key, so that only its issuer, audience and times decide if it is accepted.
     private static string SignedToken(
         ApiFactory api, DateTime notBefore, DateTime expires, string? issuer = null, string? audience = null)
