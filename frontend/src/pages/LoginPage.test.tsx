@@ -15,7 +15,11 @@ function respondWith(response: Response) {
 }
 
 function tokenResponse(role: Role) {
-  return jsonResponse(200, { accessToken: tokenFor(role), expiresAt: '2026-12-10T08:15:00Z' });
+  return jsonResponse(200, {
+    accessToken: tokenFor(role),
+    expiresAt: '2026-12-10T08:15:00Z',
+    refreshToken: 'pahittad-refresh-token',
+  });
 }
 
 async function logIn(user: UserEvent = userEvent.setup()) {
