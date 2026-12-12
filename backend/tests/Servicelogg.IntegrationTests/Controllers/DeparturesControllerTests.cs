@@ -322,6 +322,35 @@ public class DeparturesControllerTests(PostgresFixture postgres)
         Assert.Equal(before, await api.CountMessagesAsync());
     }
 
+    // A hidden message is outside what the shift leader can change, like a closed problem. Neither a change nor a second
+    // hide writes over who hid it and when (docs/hotmodell.md, G-1 Repudiation).
+    [Fact]
+    [Trait("Krav", "AK-3.3.2")]
+    public async Task A_hidden_message_cannot_be_changed_and_keeps_who_hid_it_and_when()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var shiftLeader = await api.LoggedInAs(SeedAccounts.HenrikBerg);
+        var departureId = await api.CurrentDepartureIdAsync(Nordvind);
+        var id = await api.VisibleMessageIdAsync(departureId);
+        var text = await api.MessageTextAsync(id);
+        api.Time.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(HttpStatusCode.NoContent, (await HideAsync(shiftLeader, departureId, id)).StatusCode);
+        var hiddenAt = api.Time.GetUtcNow();
+        api.Time.Advance(TimeSpan.FromMinutes(5));
+
+        var change = await PutAsync(shiftLeader, departureId, id, Json("Restaurangen stänger kl. 20."));
+        var hideAgain = await HideAsync(shiftLeader, departureId, id);
+
+        Assert.Equal(
+            (HttpStatusCode.NotFound, HttpStatusCode.NoContent), (change.StatusCode, hideAgain.StatusCode));
+        var message = await api.QueryDatabaseAsync(db => db.PassengerMessages
+            .Include(m => m.ChangedBy)
+            .SingleAsync(m => m.Id == id, TestContext.Current.CancellationToken));
+        Assert.Equal(
+            (text, true, SeedAccounts.HenrikBerg, hiddenAt),
+            (message.Text, message.IsHidden, message.ChangedBy?.Email, message.ChangedAt));
+    }
+
     // The message can no longer be changed when the departure has arrived and the next one is current.
     [Fact]
     public async Task A_message_on_a_departure_that_has_arrived_can_no_longer_be_changed()
