@@ -200,10 +200,11 @@ MB-6–MB-8 kom till under säkerhetsgranskningen i drift (#17), för fynd och l
 
 Som inloggad användare, angripare med ett kapat konto eller angripare utan konto vill jag skicka ett NUL-tecken eller ett annat kontrolltecken i ett fritextfält, eller i e-posten vid inloggningen, så att anropet kraschar med ett serverfel i stället för att valideras, och felloggen fylls med fel som döljer andra.
 
-- **STRIDE:** Denial of Service · **Angriper:** E1, E2, UC-1.H, UC-2.A1, UC-3.H, UC-3.A2 · **Nekas av:** validering och request-DTO:er (#37, #17)
+- **STRIDE:** Denial of Service · **Angriper:** E1, E2, E3, UC-1.H, UC-2.A1, UC-3.H, UC-3.A2, UC-5.H · **Nekas av:** validering och request-DTO:er (#37, #17)
 - **Det här ska nekas:**
   - **MB-6.1** Givet att en inloggad användare skickar ett kontrolltecken, till exempel NUL (`\u0000`), i `location` eller `description` när ett problem loggas eller rättas, i `closingNote` när ett problem stängs eller i `text` i en överlämningsanteckning, när anropet skickas, så svarar API:t HTTP 400 med ProblemDetails och felet vid fältet, och inget sparas. Radbrytning och tabb räknas inte som kontrolltecken här, eftersom de hör till en text med flera rader.
   - **MB-6.2** Givet att någon utan token skickar ett kontrolltecken, till exempel NUL (`\u0000`), i `email` vid inloggningen, när anropet skickas, så svarar API:t HTTP 400 med ProblemDetails och felet vid fältet, och ingen token utfärdas.
+  - **MB-6.3** Givet att en skiftledare på ett fartyg skickar ett kontrolltecken, till exempel NUL (`\u0000`), i `text` när ett avgångsmeddelande publiceras eller ändras, när anropet skickas, så svarar API:t HTTP 400 med ProblemDetails och felet vid fältet, och inget sparas.
 
 ### MB-7 Kartlägga API:t och utnyttja svar utan säkerhetsheaders
 

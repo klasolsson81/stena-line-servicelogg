@@ -7,8 +7,8 @@ using Servicelogg.Api.Data.Seed;
 namespace Servicelogg.IntegrationTests.Controllers;
 
 // The free text fields of every request DTO: location and description of a problem, the closing note and the text of
-// a handover note, and the e-mail at login. PostgreSQL refuses NUL in text, so without a rule in the DTO it became a
-// 500 (#17, MB-6.1, MB-6.2).
+// a handover note, the text of a passenger message, and the e-mail at login. PostgreSQL refuses NUL in text, so without
+// a rule in the DTO it became a 500 (#17, MB-6.1, MB-6.2, MB-6.3).
 [Collection(DatabaseCollection.Name)]
 public class FreeTextTests(PostgresFixture postgres)
 {
@@ -77,6 +77,28 @@ public class FreeTextTests(PostgresFixture postgres)
         await AssertBadRequestForAsync(response, "text");
     }
 
+    [Theory]
+    [MemberData(nameof(ControlCharacters))]
+    [Trait("Abuse", "MB-6.3")]
+    public async Task A_control_character_in_a_passenger_message_gives_400(string text)
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var henrik = await api.LoggedInAs(SeedAccounts.HenrikBerg);
+        var departureId = await api.CurrentDepartureIdAsync("M/S Nordvind");
+        var path = $"/api/departures/{departureId}/messages";
+        var created = await SendAsync(henrik, HttpMethod.Post, path, MessageJson(Valid));
+        created.EnsureSuccessStatusCode();
+        var id = (await created.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))!["id"]!;
+        var before = await api.CountMessagesAsync(departureId);
+
+        var published = await SendAsync(henrik, HttpMethod.Post, path, MessageJson(text));
+        var edited = await SendAsync(henrik, HttpMethod.Put, $"{path}/{id}", MessageJson(text));
+
+        await AssertBadRequestForAsync(published, "text");
+        await AssertBadRequestForAsync(edited, "text");
+        Assert.Equal(before, await api.CountMessagesAsync(departureId));
+    }
+
     // The login is open without a token, so anyone on the internet could make it fail.
     [Theory]
     [MemberData(nameof(ControlCharacters))]
@@ -116,6 +138,8 @@ public class FreeTextTests(PostgresFixture postgres)
             ["severity"] = "Medium",
             ["description"] = description,
         }.ToJsonString();
+
+    private static string MessageJson(string text) => new JsonObject { ["text"] = text }.ToJsonString();
 
     private static async Task<Guid> CreateAsync(HttpClient client)
     {
