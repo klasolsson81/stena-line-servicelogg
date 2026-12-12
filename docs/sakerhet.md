@@ -199,19 +199,21 @@ Körda den 12 december 2026 på grenen `fix/17-sakerhetsgranskning`, före lagni
 
 | Fynd | OWASP API Security Top 10 (2023) | Curl som visar det | Rött test | Lagning | Missbruksberättelse |
 |---|---|---|---|---|---|
-| F-1: NUL i `location`, `description`, `closingNote` och `text` gav 500, och andra kontrolltecken sparades. I granskningen av #137 hittades samma fel i `email` vid inloggningen, utan token | API8 Security Misconfiguration (indata som inte valideras ger serverfel) | `curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary '{"category":"Cabin","location":"Hytt 7312","severity":"Low","description":"a\u0000b"}' <api>/api/problems` gav 500. Inloggningen: `{"email":"a\u0000b","password":"x"}` mot `/api/auth/login` gav 500 (`PostgresException 22021` från `LoginLock`) | `FreeTextTests` (16 fall röda, `f9f6081`; inloggningen 4 fall röda, `04e74b4`) | `[NoControlCharacters]` på de fyra fälten, radbrytning och tabb tillåtna (`e6d4bec`), och på `LoginRequest.Email` (`4ed210d`) | MB-6.1, MB-6.2 (#138) |
+| F-1: NUL i `location`, `description`, `closingNote` och `text` gav 500, och andra kontrolltecken sparades. I granskningen av #137 hittades samma fel i `email` vid inloggningen, utan token, och i genomgången av request-DTO:er i texten i ett avgångsmeddelande från #84 | API8 Security Misconfiguration (indata som inte valideras ger serverfel) | `curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary '{"category":"Cabin","location":"Hytt 7312","severity":"Low","description":"a\u0000b"}' <api>/api/problems` gav 500. Inloggningen: `{"email":"a\u0000b","password":"x"}` mot `/api/auth/login` gav 500 (`PostgresException 22021` från `LoginLock`) | `FreeTextTests` (16 fall röda, `f9f6081`; inloggningen 4 fall röda, `04e74b4`; avgångsmeddelandet 4 fall röda, `d1a90e1`) | `[NoControlCharacters]` på de fyra fälten, radbrytning och tabb tillåtna (`e6d4bec`), på `LoginRequest.Email` (`4ed210d`) och på `PassengerMessageRequest.Text` (`a059ddd`) | MB-6.1, MB-6.2, MB-6.3 (#138) |
 | F-2: API:t skickade inga säkerhetsheaders (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS) | API8 Security Misconfiguration | `curl -s -D - -o /dev/null <api>/health` visade ingen av headrarna | `SecurityHeadersTests.Every_answer_has_the_security_headers` (`fb0048a`) | `UseSecurityHeaders` sätter headrarna när svaret startar, också på fel, och HSTS utanför Development (`708a002`) | MB-7.1 (#139) |
 | F-3: `Server: Kestrel` i varje svar | API8 Security Misconfiguration | Samma curl visade `Server: Kestrel` | `SecurityHeadersTests.Kestrel_sends_no_server_header` (`fb0048a`) | `AddServerHeader = false` i Kestrels inställningar (`708a002`) | MB-7.2 (#139) |
 | F-4 (lucka): Ingen loggrad visade vem som rättade ett problem eller försökte nå en annan enhets problem | API8 Security Misconfiguration (bristande loggning, hotmodellens G-1 Repudiation) | Inte med curl, eftersom curl inte kan visa loggen. Luckan kommer från kravet i #17 och hotmodellen, och testet var rött utan loggraden | `AuditLogTests` (`be4761e`) | `AuditLog` skriver användarens id (`sub`), handlingen, problemets id och tiden (`ad434a2`) | MB-8.1, MB-8.2 (#140) |
 
 F-1–F-3 bevisades med curl mot API:t lokalt den 12 december 2026 och i drift i [före-körningen](#före-körningen-i-drift).
-Felet i inloggningen hittades i granskningen av #137, inte i före-körningen, och prövas i drift i efter-körningen.
+Felet i inloggningen hittades i granskningen av #137 och felet i avgångsmeddelandet i genomgången nedan, inte i
+före-körningen. Båda prövas i drift i efter-körningen.
 
 **Request-DTO:er med strängfält**, genomgångna efter fyndet i inloggningen:
 
 | Fält | Regel | Varför |
 |---|---|---|
 | `ProblemFormRequest.Location`, `.Description`, `CloseProblemRequest.ClosingNote`, `CreateHandoverNoteRequest.Text` | `[NoControlCharacters]` | Fritext som sparas i PostgreSQL. Radbrytning och tabb är tillåtna |
+| `PassengerMessageRequest.Text` (från #84) | `[NoControlCharacters]` | Fritext som sparas. Saknade regeln: NUL gav 500 (MB-6.3), lagat i #137 |
 | `LoginRequest.Email` | `[NoControlCharacters]` | Söks i databasen (`LoginLock` och Identity) |
 | `LoginRequest.Password` | Ingen | Jämförs bara med hashen och når aldrig databasen som text |
 | `RefreshRequest.RefreshToken` | Ingen | Hashas med SHA-256 till hex innan den söks i databasen |

@@ -416,6 +416,13 @@ Test-Call 'NUL i stängningen' 400 POST "/api/problems/$($sydvind.id)/close" -To
     -Body (New-Body 'nul-close.json' '{ "status": "Fixed", "closingNote": "a\u0000b" }') | Out-Null
 Test-Call 'NUL i överlämningen' 400 POST '/api/handover-notes' -Token $lena `
     -Body (New-Body 'nul-note.json' '{ "text": "a\u0000b" }') | Out-Null
+# A passenger message on M/S Sydvind's departure (MB-6.3). The API rejects it, so nothing is published.
+$departures = Invoke-Api -Method GET -Path '/api/departures' -Token $lena
+$departure = if ($departures.Status -eq 200) { ($departures.Body | ConvertFrom-Json) | Select-Object -First 1 }
+if ($departure.id) {
+    Test-Call 'NUL i avgångsmeddelandet' 400 POST "/api/departures/$($departure.id)/messages" -Token $lena `
+        -Body (New-Body 'nul-message.json' '{ "text": "a\u0000b" }') | Out-Null
+}
 # Without a token (MB-6.2). Locally the own X-Forwarded-For gives the call a window of its own, so the limit on login
 # is not used up. Deployed, the platform's addresses count, and Invoke-Auth waits if the limit is reached.
 $nulLogin = Invoke-Auth '/api/auth/login' `
