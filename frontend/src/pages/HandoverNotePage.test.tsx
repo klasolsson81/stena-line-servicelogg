@@ -1,9 +1,9 @@
-import { act, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { signInAs } from '../test/accounts';
 import { callsTo, stubApi } from '../test/fakeApi';
-import { jsonResponse } from '../test/http';
+import { jsonResponse, neverResponds } from '../test/http';
 import { renderAt } from '../test/renderAt';
 
 // The example in AK-2.2.2.
@@ -236,23 +236,30 @@ describe('Skriv överlämningsanteckning (V-6)', () => {
   });
 
   it('varnar för att anteckningen kan ha sparats när servern inte svarar i tid', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    stubApi({
-      [latest]: noPreviousNote,
-      [create]: () => new Promise<Response>(() => undefined),
-    });
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() =>
+      AbortSignal.abort(new DOMException('', 'TimeoutError')),
+    );
+    // Only the save times out. The previous note is answered.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init: RequestInit) =>
+        init.method === 'POST'
+          ? neverResponds(url, init)
+          : Promise.resolve(new Response(null, { status: 204 })),
+      ),
+    );
     signInAs('Skiftledare');
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = userEvent.setup();
     await openForm();
+
     await write(user);
     await save(user);
 
-    await act(() => vi.advanceTimersByTimeAsync(16_000));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
       'Servern svarade inte i tid. Anteckningen kan ha sparats. Titta i översikten innan du försöker igen.',
     );
-    vi.useRealTimers();
+    expect(alert).toHaveFocus();
   });
 
   it('visar ett allmänt fel för 500', async () => {
@@ -280,7 +287,7 @@ describe('Skriv överlämningsanteckning (V-6)', () => {
     await write(user);
 
     await save(user);
-    await save(user);
+    await user.click(screen.getByRole('button', { name: 'Sparar …' }));
 
     expect(callsTo(fetchMock, 'POST', '/api/handover-notes')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Sparar …' })).toHaveAttribute(

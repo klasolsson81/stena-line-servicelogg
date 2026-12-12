@@ -26,8 +26,8 @@ describe('Överlämningskortet i översikten (V-2)', () => {
     renderAt('/');
 
     const card = await findCard();
-    expect(card.getByText('Tekniker bokad till hamnuppehållet kl. 14:00')).toBeVisible();
-    expect(card.getByText('Henrik Berg, skiftledare · 9 dec. 14:32')).toBeVisible();
+    expect(await card.findByText('Tekniker bokad till hamnuppehållet kl. 14:00')).toBeVisible();
+    expect(await card.findByText('Henrik Berg, skiftledare · 9 dec. 14:32')).toBeVisible();
     const heading = screen.getByRole('heading', { level: 1, name: 'Översikt för enheten' });
     const region = screen.getByRole('region', { name: 'Överlämning från förra skiftet' });
     expect(heading.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -41,7 +41,7 @@ describe('Överlämningskortet i översikten (V-2)', () => {
 
     renderAt('/');
 
-    expect((await findCard()).getByText('Skylten är lagad.')).toBeVisible();
+    expect(await (await findCard()).findByText('Skylten är lagad.')).toBeVisible();
   });
 
   it('AK-2.2.2: skickar inget enhets-id, eftersom enheten läses ur token', async () => {
@@ -60,7 +60,7 @@ describe('Överlämningskortet i översikten (V-2)', () => {
 
     renderAt('/');
 
-    expect((await findCard()).getByText('Ingen anteckning ännu.')).toBeVisible();
+    expect(await (await findCard()).findByText('Ingen anteckning ännu.')).toBeVisible();
   });
 
   it('AK-2.2.4: visar Skriv ny för skiftledaren', async () => {
@@ -135,6 +135,6 @@ describe('Överlämningskortet i översikten (V-2)', () => {
     answer = () => jsonResponse(200, note);
     await user.click(screen.getByRole('button', { name: 'Försök igen' }));
 
-    expect((await findCard()).getByText(note.text)).toBeVisible();
+    expect(await (await findCard()).findByText(note.text)).toBeVisible();
   });
 });

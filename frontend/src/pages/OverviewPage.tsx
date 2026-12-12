@@ -5,6 +5,7 @@ import { useSignedInSession } from '../auth/session';
 import { BottomActions } from '../components/BottomActions';
 import { buttonClassName } from '../components/button';
 import { Page } from '../components/Page';
+import { HandoverCard } from '../handover/HandoverCard';
 import { paths } from '../paths';
 import { SavedProblemNotice } from '../problems/SavedProblemNotice';
 import { useSavedProblem } from '../problems/useSavedProblem';
@@ -21,6 +22,7 @@ function Overview() {
   return (
     <Page title="Översikt för enheten">
       {savedProblem && <SavedProblemNotice problem={savedProblem} />}
+      <HandoverCard />
       <p className="text-text-muted">Vyn byggs i US-1.2 (#75).</p>
       {can(role, 'logProblem') && (
         <BottomActions>

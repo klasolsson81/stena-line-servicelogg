@@ -30,7 +30,7 @@ public class HandoverNotesControllerTests(PostgresFixture postgres)
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
         var shiftLeader = await api.LoggedInAs(SeedAccounts.HenrikBerg);
-        api.Time.Advance(TimeSpan.FromHours(1));
+        api.Time.Advance(TimeSpan.FromMinutes(10));
 
         var response = await PostAsync(shiftLeader, Json(NoteText));
 
@@ -73,7 +73,7 @@ public class HandoverNotesControllerTests(PostgresFixture postgres)
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
         var shiftLeader = await api.LoggedInAs(SeedAccounts.KarinSjo);
-        api.Time.Advance(TimeSpan.FromHours(1));
+        api.Time.Advance(TimeSpan.FromMinutes(10));
 
         var response = await PostAsync(shiftLeader, Json("Skylten är lagad."));
 

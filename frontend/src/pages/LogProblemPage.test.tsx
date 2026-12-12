@@ -400,7 +400,8 @@ describe('Logga problem (V-3)', () => {
       severity: 'Medium',
       description: 'Trasig läslampa',
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // The overview that follows asks for the handover note, so only the POSTs are counted.
+    expect(fetchMock.mock.calls.filter(([, call]) => call?.method === 'POST')).toHaveLength(1);
   });
 
   it('AK-1.1.1: går tillbaka till översikten med en kvittens, med avgången och tiderna i svensk tid', async () => {

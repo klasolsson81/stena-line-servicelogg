@@ -106,7 +106,7 @@ describe('inloggningen i routerna', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
-    renderAt('/');
+    renderAt('/problems/new');
 
     await user.click(await screen.findByRole('button', { name: 'Logga ut' }));
 
@@ -127,7 +127,7 @@ describe('inloggningen i routerna', () => {
     const fetchMock = vi.fn().mockResolvedValue(unauthorized());
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
-    renderAt('/');
+    renderAt('/problems/new');
 
     await user.click(await screen.findByRole('button', { name: 'Logga ut' }));
     await settle();
@@ -143,10 +143,15 @@ describe('inloggningen i routerna', () => {
     let respond: (response: Response) => void = () => undefined;
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => new Promise<Response>((resolve) => (respond = resolve))),
+      // Only logout is answered by the test. The overview's own call for the handover note never answers.
+      vi.fn((url: string) =>
+        url.endsWith('/api/auth/logout')
+          ? new Promise<Response>((resolve) => (respond = resolve))
+          : new Promise<Response>(() => undefined),
+      ),
     );
     const user = userEvent.setup();
-    renderAt('/');
+    renderAt('/problems/new');
 
     await user.click(await screen.findByRole('button', { name: 'Logga ut' }));
     await screen.findByRole('heading', { level: 1, name: 'Logga in' });
