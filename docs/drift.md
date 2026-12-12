@@ -118,12 +118,12 @@ används. Så här slås den på:
 
 ## Driftsätta från en tom klon
 
-Görs en gång. Kontot hos Render finns redan, med tvåstegsverifiering. Repot är publikt, och Renders GitHub-app
-installeras inte, så Render får inga behörigheter i GitHub.
+Görs en gång. Kontot hos Render finns redan, med tvåstegsverifiering, och Renders GitHub-app är installerad med
+åtkomst bara till det här repot (`klasolsson81/stena-line-servicelogg`, inga andra).
 
-1. **Skapa Blueprinten från den publika adressen.** Render → New → Blueprint → Public Git Repository →
-   `https://github.com/klasolsson81/stena-line-servicelogg`, branchen `main` (repots standardbranch). Filen `render.yaml`
-   läses in. Render visar tre resurser: `servicelogg-demo-db`, `servicelogg-demo-api` och `servicelogg-demo-web`.
+1. **Skapa Blueprinten från det kopplade repot.** Render → New → Blueprint → välj `klasolsson81/stena-line-servicelogg`
+   → branchen `main`. Filen `render.yaml` läses in. Render visar tre resurser: `servicelogg-demo-db`,
+   `servicelogg-demo-api` och `servicelogg-demo-web`.
 2. **Fyll i de två hemligheterna** som Render frågar efter:
    - `Jwt__Key`: en nyckel från `openssl rand -base64 48`. Den skrivs inte i chatten eller i repot.
    - `ConnectionStrings__Default`: databasen finns inte än, så skriv `Host=ska-fyllas-i` nu. Det rätta värdet sätts i
@@ -157,21 +157,20 @@ Databasen skapas av API:t när det startar första gången. Inget görs för han
 genom att anropa deploy hooks, med commiten som CI testade (`ref`). För hand: Render → tjänsten → Manual Deploy →
 Deploy latest commit.
 
-**Följderna av att Blueprinten kommer från en publik adress.** Render får ingen behörighet i GitHub, och Renders
-dokumentation säger att en tjänst från en publik Git-adress inte kan driftsättas automatiskt vid push och att den
-måste driftsättas för hand ([render.com/docs/deploys](https://render.com/docs/deploys) och
-[render.com/docs/web-services](https://render.com/docs/web-services)). Ingenting av det används här: båda tjänsterna har
-`autoDeployTrigger: "off"`, och driftsättningen startas av deploy hooks från CI. Dokumentationen räknar deploy hooks
-som en manuell metod, och den säger inte att de inte fungerar för en tjänst från en publik adress, men den säger inte
-heller uttryckligen att de fungerar, eller att parametern `ref` gör det. **Det är därför oprövat tills den första
-körningen av `deploy.yml`.** Fungerar `ref` inte (HTTP 400 eller 404) tas `&ref=…` bort ur `deploy.yml`, och hooken
-bygger då senaste commit på `main` i stället.
-
-**En ändring i `render.yaml` hämtas inte av sig själv.** Render synkar Blueprinten av sig själv bara när den är kopplad
-till ett Git-konto. Efter en ändring av `render.yaml` på `main`: Render → Blueprints → `servicelogg` → **Manual sync**
-(om *Auto Sync* står på *No* i Blueprintens inställningar, annars kan synken gå av sig själv). En synk skapar bara
-det som är nytt eller ändrat, tar inte bort en resurs som tagits bort ur filen, och sätter inga nya hemligheter:
-värden med `sync: false` frågas bara efter när en tjänst skapas, så nya hemligheter läggs in för hand i tjänsten.
+- **Push startar ingen driftsättning.** Båda tjänsterna har `autoDeployTrigger: "off"` i `render.yaml`
+  ([specen](https://render.com/docs/blueprint-spec)), så en push till `main` driftsätter inte av sig själv. Det är CI
+  som anropar hooken, och bara när den är grön.
+- **Blueprintens synk är en annan inställning.** *Auto Sync* sitter på Blueprinten (Settings), inte på tjänsterna, och
+  `autoDeployTrigger` styr den inte. Med Auto Sync på (standard) hämtar Render en ändring i `render.yaml` vid push till
+  `main` och uppdaterar de resurser som ändrats ([render.com/docs/infrastructure-as-code](https://render.com/docs/infrastructure-as-code)).
+  En push som inte rör `render.yaml` startar ingen synk.
+- **Oklart i dokumentationen:** om en synk av en ändrad tjänst också bygger om den när `autoDeployTrigger` är `off`.
+  Renders dokumentation svarar inte, och det är oprövat. Räkna med att en ändring i `render.yaml` kan starta ett bygge
+  av den ändrade tjänsten, utöver driftsättningen från CI. Vill man ha full kontroll sätts *Auto Sync* till *No* på
+  Blueprinten, och ändringen hämtas med *Manual sync*.
+- **En synk sätter inga nya hemligheter.** Värden med `sync: false` frågas bara efter när en tjänst skapas, så nya
+  hemligheter läggs in för hand i tjänsten.
+- Dashboard-ändringar av något som `render.yaml` anger skrivs över vid nästa synk.
 
 ## Loggar och /health
 
@@ -208,6 +207,8 @@ värden med `sync: false` frågas bara efter när en tjänst skapas, så nya hem
 - **Kontona.** Både GitHub och Render har tvåstegsverifiering påslagen (Render: Account Settings → Account Security),
   eftersom kontona kan merga och driftsätta. Renders inställning som *tvingar* tvåstegsverifiering för alla i en arbetsyta
   kräver planen Pro. Den behövs inte, eftersom arbetsytan bara har ett konto.
+- **GitHub-appen.** Renders GitHub-app har åtkomst till bara det här repot, så Render kan inte läsa något annat hos
+  GitHub. Det går att se och ändra under GitHub → Settings → Applications → Render.
 - **Hemligheterna** ligger bara i Renders miljövariabler och i GitHub Secrets, aldrig i repot (`gitleaks` körs före
   varje PR, och secret scanning och push protection är på). `render.yaml` innehåller inga värden, bara `sync: false`.
 - **Deploy hook** gäller bara en tjänst var, inte hela kontot.
