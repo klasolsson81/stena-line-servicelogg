@@ -170,7 +170,7 @@ Byggfasen pågår. Varje del byggs i issuet som står i tabellen, och detaljerna
 | Inloggning | ASP.NET Core Identity, kortlivad JWT och roller | [#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41), [#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42), [#43](https://github.com/klasolsson81/stena-line-servicelogg/issues/43) |
 | Tester | xUnit v3 med enhetstester och integrationstester mot API:t i minnet (`WebApplicationFactory`). Vitest och Testing Library i frontend | [#40](https://github.com/klasolsson81/stena-line-servicelogg/issues/40), [#39](https://github.com/klasolsson81/stena-line-servicelogg/issues/39) |
 | CI | GitHub Actions på varje PR | [#13](https://github.com/klasolsson81/stena-line-servicelogg/issues/13) |
-| Drift | En publik adress med hemligheter utanför repot. Docker compose och driftsättning direkt från GitHub Actions | [#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47), [#14](https://github.com/klasolsson81/stena-line-servicelogg/issues/14), [#15](https://github.com/klasolsson81/stena-line-servicelogg/issues/15) |
+| Drift | En publik adress hos Render med hemligheter utanför repot, beskriven i [docs/drift.md](docs/drift.md). Docker compose och driftsättning direkt från GitHub Actions | [#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47), [#14](https://github.com/klasolsson81/stena-line-servicelogg/issues/14), [#15](https://github.com/klasolsson81/stena-line-servicelogg/issues/15) |
 
 ## Kvalitet och säkerhet
 
@@ -287,7 +287,7 @@ stena-line-servicelogg/
 │   ├── ISSUE_TEMPLATE/          # epic, user story, missbruksberättelse och task
 │   ├── dependabot.yml           # veckovisa uppdateringar av NuGet, npm, basimagerna och actions
 │   ├── pull_request_template.md
-│   └── workflows/               # CI på varje PR
+│   └── workflows/               # CI på varje PR, och keep-awake för den gratis tjänsten
 ├── backend/                     # .NET 10 Web API och dess Dockerfile
 ├── docs/
 │   ├── 01-foretaget.md
@@ -297,12 +297,14 @@ stena-line-servicelogg/
 │   ├── 05-design/               # skisser, wireframes och den klickbara prototypen
 │   ├── 06-teknisk-plan.md
 │   ├── ai-logg.md
+│   ├── drift.md                 # driften hos Render: tjänster, hemligheter och steg
 │   ├── hotmodell.md
 │   ├── sakerhet.md              # säkerhetstesterna och deras resultat
 │   └── board/                   # skärmdumpar av GitHub Project
 ├── frontend/                    # React, Vite och TypeScript, och dess Dockerfile
 ├── scripts/                     # säkerhetstestet med curl, för PowerShell
 ├── .env.example                 # mall för .env, som docker compose läser
+├── render.yaml                  # Blueprint för driften hos Render
 ├── CLAUDE.md                    # regler för AI-assistenten i repot
 ├── compose.yaml                 # databasen, API:t och frontenden
 ├── CONTRIBUTING.md              # arbetsflöde från issue till main
