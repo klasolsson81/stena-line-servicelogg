@@ -53,8 +53,66 @@ public class ProblemService(
     public async Task<ProblemDto?> GetAsync(CurrentUser user, Guid id, CancellationToken cancellationToken)
     {
         var problem = await FindVisibleAsync(user, id, cancellationToken);
-        return problem is null ? null : ProblemDto.From(problem);
+        if (problem is null)
+        {
+            return null;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var currentDepartureId = await CurrentDepartureIdAsync(user, now, cancellationToken);
+        return ProblemDto.From(problem, CanEdit(user, problem, currentDepartureId, now));
     }
+
+    // Only the four fields of the form change. The unit, the departure, the creator, the time and the status stay
+    // (MB-2.3).
+    public async Task<ProblemResult> UpdateAsync(
+        CurrentUser user, Guid id, UpdateProblemRequest request, CancellationToken cancellationToken)
+    {
+        var unit = user.Unit
+            ?? throw new InvalidOperationException("The UnitStaff policy lets only users with a unit in.");
+        var problem = await problems.FindOpenOnUnitToChangeAsync(id, unit, cancellationToken);
+        if (problem is null)
+        {
+            return ProblemResult.NotFound;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        if (!CanEdit(user, problem, await CurrentDepartureIdAsync(user, now, cancellationToken), now))
+        {
+            return ProblemResult.Forbidden;
+        }
+
+        // [ApiController] has validated the request, so all four fields are set.
+        problem.Category = request.Category!.Value;
+        problem.Location = request.Location!;
+        problem.Severity = request.Severity!.Value;
+        problem.Description = request.Description!;
+
+        // A shift leader may have closed the problem since it was read. It is then not changed, and the answer is the
+        // 404 that a change sent after the close gets.
+        return await problems.SaveIfStillOpenAsync(cancellationToken)
+            ? ProblemResult.Done(ProblemDto.From(problem, canEdit: true))
+            : ProblemResult.NotFound;
+    }
+
+    // An open problem may be changed by a shift leader, and by the staff member who created it until the shift has
+    // ended (US-1.3, KF-6, KF-11). Staff and shift leaders only ever get the open problems on their own unit, and the
+    // route manager changes nothing. It asks nothing, so a list of problems needs no query per problem: the list asks
+    // for the current departure once with CurrentDepartureIdAsync and passes it for every problem.
+    private static bool CanEdit(CurrentUser user, Problem problem, int? currentDepartureId, DateTimeOffset now) =>
+        problem.Status == ProblemStatus.Open
+        && (user.Role == Roles.ShiftLeader
+            || (user.Role == Roles.Staff
+                && problem.CreatedById == user.Id
+                && !ShiftRule.HasEnded(problem, currentDepartureId, now)));
+
+    // The current departure of the user's ship. Only staff on a ship need it for CanEdit, since a shift leader's right
+    // does not end with the shift and a terminal's shift is counted in hours.
+    private async Task<int?> CurrentDepartureIdAsync(
+        CurrentUser user, DateTimeOffset now, CancellationToken cancellationToken) =>
+        user is { Role: Roles.Staff, Unit: { Type: UnitType.Ship } ship }
+            ? await departures.FindCurrentIdAsync(ship.Id, now, cancellationToken)
+            : null;
 
     // The route manager sees the whole route, also the closed problems. Staff and shift leaders see the open problems
     // on their own unit (#33). A user who is neither sees nothing.
@@ -89,6 +147,9 @@ public class ProblemService(
             unit.Id,
             name,
             currentDeparture is null ? null : DepartureRefDto.Of(currentDeparture),
-            open.OrderByDescending(p => p.Severity).ThenBy(p => p.CreatedAt).Select(ProblemDto.From).ToList());
+            open.OrderByDescending(p => p.Severity)
+                .ThenBy(p => p.CreatedAt)
+                .Select(p => ProblemDto.From(p, canEdit: false))
+                .ToList());
     }
 }
