@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import { CircleCheck } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '../components/Alert';
@@ -10,16 +10,24 @@ import { ApiError } from '../lib/apiClient';
 import { apiErrorMessage } from '../lib/apiErrorMessage';
 import { focusInView } from '../lib/focus';
 import { rejectedFields } from '../lib/rejectedFields';
-import { assignProblem } from './assignProblem';
+import type { AssignRequest } from './assignProblem';
 import { maxLengths, problemKey, type Problem } from './problem';
 import { assigneeTexts as texts } from './texts';
 
 // Who is responsible for the problem (US-2.4). Everyone who sees the problem sees the name. The shift
-// leader gets a button that opens a small form, so the usual path through V-4 has no extra field.
-export function AssigneeSection({ problem, canAssign }: { problem: Problem; canAssign: boolean }) {
+// leader gets a button that opens a small form, so the usual path through V-4 has no extra field. The
+// mutation belongs to V-4, which also locks the view on a 404 and keeps one receipt at a time.
+export function AssigneeSection({
+  problem,
+  canAssign,
+  assign,
+}: {
+  problem: Problem;
+  canAssign: boolean;
+  assign: UseMutationResult<Problem, Error, AssignRequest>;
+}) {
   const titleId = useId();
   const queryClient = useQueryClient();
-  const assign = useMutation({ mutationFn: assignProblem });
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
   const [missing, setMissing] = useState(false);
@@ -93,7 +101,7 @@ export function AssigneeSection({ problem, canAssign }: { problem: Problem; canA
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h2 id={titleId} className="text-lg font-bold">
             {texts.title}
           </h2>
@@ -143,7 +151,7 @@ export function AssigneeSection({ problem, canAssign }: { problem: Problem; canA
             <button
               type="submit"
               aria-disabled={assign.isPending}
-              className={`${buttonClassName('primary')} aria-disabled:cursor-wait`}
+              className={`${buttonClassName('secondary')} aria-disabled:cursor-wait`}
             >
               {assign.isPending ? texts.submitting : texts.submit}
             </button>

@@ -1,13 +1,12 @@
 import { apiFetch } from '../lib/apiClient';
 import type { Problem } from './problem';
 
-export function assignProblem({
-  id,
-  assigneeName,
-}: {
+export interface AssignRequest {
   id: string;
   assigneeName: string;
-}): Promise<Problem> {
+}
+
+export function assignProblem({ id, assigneeName }: AssignRequest): Promise<Problem> {
   return apiFetch<Problem>(`/api/problems/${id}/assignee`, {
     method: 'PUT',
     body: { assigneeName },

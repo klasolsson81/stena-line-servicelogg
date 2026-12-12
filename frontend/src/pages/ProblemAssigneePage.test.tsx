@@ -213,7 +213,7 @@ describe('Problem (V-4): ansvarig person (US-2.4)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('finns inte längre');
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Stäng problem' })).toBeNull());
     expect(screen.queryByRole('button', { name: 'Spara ändringar' })).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Plats' })).toHaveAttribute('readonly');
+    expect(screen.getByRole('textbox', { name: 'Plats' })).toBeDisabled();
   });
 
   it('har ett enda kvitto i taget: att spara problemet tar bort kvittot för ansvarig, och tvärtom', async () => {
