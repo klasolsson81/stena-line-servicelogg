@@ -11,6 +11,12 @@ public class ProblemRepository(AppDbContext db) : IProblemRepository
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 
+    public async Task<bool> SaveIfStillOpenAsync(CancellationToken cancellationToken)
+    {
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
     public Task<Problem?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         WithDetails().FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 

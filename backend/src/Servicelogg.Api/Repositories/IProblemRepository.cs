@@ -8,6 +8,8 @@ public interface IProblemRepository
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 
+    Task<bool> SaveIfStillOpenAsync(CancellationToken cancellationToken);
+
     // Any problem on the route, open or closed, with its unit, departures and people.
     Task<Problem?> FindAsync(Guid id, CancellationToken cancellationToken);
 

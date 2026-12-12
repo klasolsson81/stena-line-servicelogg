@@ -151,6 +151,21 @@ public class ProblemsControllerUpdateTests(PostgresFixture postgres)
         Assert.Equal(canEdit, (await ReadBodyAsync(response))["canEdit"]?.GetValue<bool>());
     }
 
+    // The route manager reads the archive, but nobody changes a closed problem (UC-4.F1).
+    [Fact]
+    public async Task A_closed_problem_says_that_it_cannot_be_changed()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var eva = await api.LoggedInAs(SeedAccounts.EvaNyman);
+        var id = await api.ProblemIdAsync(Nordvind, ProblemStatus.Fixed);
+
+        var response = await GetAsync(eva, id);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await ReadBodyAsync(response);
+        Assert.Equal(("Fixed", false), (Text(body, "status"), body["canEdit"]?.GetValue<bool>()));
+    }
+
     [Fact]
     [Trait("Krav", "AK-1.3.3")]
     public async Task The_creator_reads_that_the_problem_can_no_longer_be_changed_after_the_shift()
@@ -240,6 +255,27 @@ public class ProblemsControllerUpdateTests(PostgresFixture postgres)
         var after = await FindAsync(api, id);
         Assert.Equal(Fields(before), Fields(after));
         Assert.Equal((ProblemStatus.Fixed, before.ClosedAt), (after.Status, after.ClosedAt));
+    }
+
+    // A shift leader may close the problem after the change has read it and before it is saved. The change then
+    // finds no open problem to save, as when it is sent after the close, and the close stays as it was.
+    [Fact]
+    public async Task A_problem_that_is_closed_while_it_is_changed_gives_404_and_stays_closed()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync())
+        {
+            TestServices = ClosedBetweenReadAndWrite.Use,
+        };
+        var malin = await api.LoggedInAs(SeedAccounts.MalinLind);
+        var id = await CreateAsync(malin);
+
+        var response = await PutAsync(malin, id, UpdateJson);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var after = await FindAsync(api, id);
+        Assert.Equal(AsCreated, Fields(after));
+        Assert.Equal(
+            (ProblemStatus.Fixed, ClosedBetweenReadAndWrite.ClosingNote), (after.Status, after.ClosingNote));
     }
 
     // The role is checked before the body, so the route manager gets 403 also for a body that is not valid.

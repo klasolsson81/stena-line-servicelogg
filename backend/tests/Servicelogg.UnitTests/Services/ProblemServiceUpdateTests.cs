@@ -53,6 +53,18 @@ public class ProblemServiceUpdateTests
         Assert.Equal(time.GetUtcNow(), departures.AskedAt);
     }
 
+    // A shift leader closed the problem after it was read, so there is no open problem to save the change to.
+    [Fact]
+    public async Task A_change_to_a_problem_that_was_closed_after_it_was_read_is_not_found()
+    {
+        var problem = OnShip(createdBy: "malin");
+        problems.ClosedBeforeSave = true;
+
+        var result = await Service().UpdateAsync(Malin, problem.Id, Request, TestContext.Current.CancellationToken);
+
+        Assert.Equal((ProblemOutcome.NotFound, null), (result.Outcome, result.Problem));
+    }
+
     [Fact]
     [Trait("Krav", "AK-1.3.3")]
     public async Task The_creator_may_not_correct_the_problem_when_the_next_departure_is_current()
