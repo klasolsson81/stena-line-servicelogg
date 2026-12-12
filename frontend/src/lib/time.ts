@@ -34,3 +34,14 @@ export function formatDay(utc: string | Date): string {
 export function formatDayWithYear(utc: string | Date): string {
   return dayWithYear.format(new Date(utc));
 }
+
+const time = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Stockholm',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+// "14:32" for a UTC time from the API.
+export function formatTime(utc: string): string {
+  return time.format(new Date(utc));
+}
