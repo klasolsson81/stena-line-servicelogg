@@ -9,4 +9,7 @@ public interface IProblemService
 
     // Null when the problem does not exist or lies outside what the user may see, so that both give the same answer.
     Task<ProblemDto?> GetAsync(CurrentUser user, Guid id, CancellationToken cancellationToken);
+
+    Task<ProblemResult> UpdateAsync(
+        CurrentUser user, Guid id, UpdateProblemRequest request, CancellationToken cancellationToken);
 }

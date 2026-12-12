@@ -55,6 +55,11 @@ public class ProblemService(IProblemRepository problems, IDepartureRepository de
         return problem is null ? null : ProblemDto.From(problem);
     }
 
+    // Stub so that the tests of US-1.3 compile.
+    public Task<ProblemResult> UpdateAsync(
+        CurrentUser user, Guid id, UpdateProblemRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult(new ProblemResult(ProblemOutcome.NotFound));
+
     // The route manager sees the whole route, also the closed problems. Staff and shift leaders see the open problems
     // on their own unit (#33). A user who is neither sees nothing.
     private Task<Problem?> FindVisibleAsync(CurrentUser user, Guid id, CancellationToken cancellationToken)

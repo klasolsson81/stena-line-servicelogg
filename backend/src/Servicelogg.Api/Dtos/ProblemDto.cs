@@ -20,7 +20,8 @@ public record ProblemDto(
     string CreatedByName,
     DateTimeOffset CreatedAt,
     string? ClosedByName,
-    DateTimeOffset? ClosedAt)
+    DateTimeOffset? ClosedAt,
+    bool CanEdit)
 {
     // The problem must come with its unit, departures and people, as the repository loads it.
     public static ProblemDto From(Problem problem) => new(
@@ -40,7 +41,8 @@ public record ProblemDto(
         problem.CreatedBy.DisplayName,
         problem.CreatedAt,
         problem.ClosedBy?.DisplayName,
-        problem.ClosedAt);
+        problem.ClosedAt,
+        CanEdit: false);
 
     private static DepartureRefDto? RefOf(Departure? departure) => departure is null
         ? null
