@@ -19,6 +19,9 @@ const nordvindTopFive = [
     'a4',
     'a5',
     'a6',
+    'a7',
+    'a8',
+    'a9',
   ]),
   recurring('SignageAndWayfinding', 'Butik däck 7', 6, 1, '2026-12-08T10:00:00Z', ['b1', 'b2']),
   recurring('Cleaning', 'Toalett däck 8 akter', 4, 1, '2026-12-08T09:00:00Z', ['c1', 'c2']),
@@ -54,7 +57,7 @@ function problem(id: string, fields: object = {}) {
       code: 'AVG-261207-N2',
       from: 'Göteborg',
       to: 'Frederikshavn',
-      departsAt: '2026-12-07T19:00:00Z',
+      departsAt: '2026-12-07T18:00:00Z',
     },
     resolvedDeparture: null,
     category: 'Cabin',
@@ -280,7 +283,7 @@ describe('V-7 Topp fem återkommande per fartyg', () => {
     expect(rows).toEqual([
       ['7 dec. 19:00 Göteborg till Frederikshavn', 'Hög', 'Öppen', 'Dörren går inte att låsa'],
       [
-        '5 dec. 07:00 Göteborg till Frederikshavn',
+        '5 dec. 08:00 Göteborg till Frederikshavn',
         'Medel',
         'Åtgärdad',
         'Bytte batteri i kortläsaren',
@@ -303,7 +306,7 @@ describe('V-7 Topp fem återkommande per fartyg', () => {
   it('UC-4.H steg 3: Visa alla förekomster hämtar resten, och Dölj detaljer fäller ihop raden', async () => {
     const user = userEvent.setup();
     const answers: Record<string, Answer> = { ...everything };
-    for (const id of ['a1', 'a2', 'a3', 'a4', 'a5', 'a6']) {
+    for (const id of ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9']) {
       answers[`/api/problems/${id}`] = ok(problem(id, { description: `Förekomst ${id}` }));
     }
     await openView(answers);
@@ -317,7 +320,7 @@ describe('V-7 Topp fem återkommande per fartyg', () => {
     await waitFor(() =>
       expect(
         within(screen.getByRole('table', { name: 'Förekomster av Hytt 7312' })).getAllByRole('row'),
-      ).toHaveLength(7),
+      ).toHaveLength(10),
     );
     expect(screen.queryByRole('button', { name: /^Visa alla/ })).not.toBeInTheDocument();
 

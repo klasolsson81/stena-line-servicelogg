@@ -95,10 +95,10 @@ public class RecurringProblemsControllerTests(PostgresFixture postgres)
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
         var client = await api.LoggedInAs(SeedAccounts.EvaNyman);
         var now = api.Time.GetUtcNow();
-        await AddProblemsAsync(api, Nordvind, "Gränstest", now - TimeSpan.FromDays(30), now - TimeSpan.FromDays(1),
+        await AddProblemsAsync(api, Sydvind, "Gränstest", now - TimeSpan.FromDays(30), now - TimeSpan.FromDays(1),
             now - TimeSpan.FromDays(30) - TimeSpan.FromSeconds(1));
 
-        var response = await GetTopFiveAsync(client, await api.ShipIdAsync(Nordvind));
+        var response = await GetTopFiveAsync(client, await api.ShipIdAsync(Sydvind));
 
         var row = Assert.Single(await ReadRowsAsync(response), r => Text(r, "location") == "Gränstest");
         Assert.Equal(2, row["count"]!.GetValue<int>());
