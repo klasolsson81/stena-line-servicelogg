@@ -120,7 +120,12 @@ public class ProblemService(IProblemRepository problems, IDepartureRepository de
 
         // [ApiController] has validated the request, so the status is a closed one and the note is not empty.
         problem.Close(request.Status!.Value, request.ClosingNote!, user.Id, now, resolvedDepartureId);
-        await problems.SaveChangesAsync(cancellationToken);
+
+        // Another shift leader may have closed the problem since it was read. The first close then stays.
+        if (!await problems.SaveIfStillOpenAsync(cancellationToken))
+        {
+            return ProblemResult.NotFound;
+        }
 
         // The closed problem is read again with the departure it was resolved on and the closer's name.
         var closed = await problems.FindAsync(id, cancellationToken)
