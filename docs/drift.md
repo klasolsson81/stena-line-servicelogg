@@ -118,11 +118,12 @@ används. Så här slås den på:
 
 ## Driftsätta från en tom klon
 
-Görs en gång. Kontot hos Render finns redan, med tvåstegsverifiering. Kräver att repot ligger på GitHub och att Render
-får läsa det.
+Görs en gång. Kontot hos Render finns redan, med tvåstegsverifiering. Repot är publikt, och Renders GitHub-app
+installeras inte, så Render får inga behörigheter i GitHub.
 
-1. **Skapa Blueprinten.** Render → New → Blueprint → välj repot `stena-line-servicelogg` och branchen `main` →
-   filen `render.yaml` läses in. Render visar tre resurser: `servicelogg-demo-db`, `servicelogg-demo-api` och `servicelogg-demo-web`.
+1. **Skapa Blueprinten från den publika adressen.** Render → New → Blueprint → Public Git Repository →
+   `https://github.com/klasolsson81/stena-line-servicelogg`, branchen `main` (repots standardbranch). Filen `render.yaml`
+   läses in. Render visar tre resurser: `servicelogg-demo-db`, `servicelogg-demo-api` och `servicelogg-demo-web`.
 2. **Fyll i de två hemligheterna** som Render frågar efter:
    - `Jwt__Key`: en nyckel från `openssl rand -base64 48`. Den skrivs inte i chatten eller i repot.
    - `ConnectionStrings__Default`: databasen finns inte än, så skriv `Host=ska-fyllas-i` nu. Det rätta värdet sätts i
@@ -153,8 +154,24 @@ Databasen skapas av API:t när det startar första gången. Inget görs för han
 ## Driftsätta en ändring
 
 [#15](https://github.com/klasolsson81/stena-line-servicelogg/issues/15) driftsätter automatiskt efter grön CI på `main`
-genom att anropa deploy hooks. För hand: Render → tjänsten → Manual Deploy → Deploy latest commit. Båda tjänsterna har
-automatisk driftsättning avstängd, så en push startar ingen driftsättning av sig själv.
+genom att anropa deploy hooks, med commiten som CI testade (`ref`). För hand: Render → tjänsten → Manual Deploy →
+Deploy latest commit.
+
+**Följderna av att Blueprinten kommer från en publik adress.** Render får ingen behörighet i GitHub, och Renders
+dokumentation säger att en tjänst från en publik Git-adress inte kan driftsättas automatiskt vid push och att den
+måste driftsättas för hand ([render.com/docs/deploys](https://render.com/docs/deploys) och
+[render.com/docs/web-services](https://render.com/docs/web-services)). Ingenting av det används här: båda tjänsterna har
+`autoDeployTrigger: "off"`, och driftsättningen startas av deploy hooks från CI. Dokumentationen räknar deploy hooks
+som en manuell metod, och den säger inte att de inte fungerar för en tjänst från en publik adress, men den säger inte
+heller uttryckligen att de fungerar, eller att parametern `ref` gör det. **Det är därför oprövat tills den första
+körningen av `deploy.yml`.** Fungerar `ref` inte (HTTP 400 eller 404) tas `&ref=…` bort ur `deploy.yml`, och hooken
+bygger då senaste commit på `main` i stället.
+
+**En ändring i `render.yaml` hämtas inte av sig själv.** Render synkar Blueprinten av sig själv bara när den är kopplad
+till ett Git-konto. Efter en ändring av `render.yaml` på `main`: Render → Blueprints → `servicelogg` → **Manual sync**
+(om *Auto Sync* står på *No* i Blueprintens inställningar, annars kan synken gå av sig själv). En synk skapar bara
+det som är nytt eller ändrat, tar inte bort en resurs som tagits bort ur filen, och sätter inga nya hemligheter:
+värden med `sync: false` frågas bara efter när en tjänst skapas, så nya hemligheter läggs in för hand i tjänsten.
 
 ## Loggar och /health
 
