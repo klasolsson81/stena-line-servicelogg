@@ -1,0 +1,56 @@
+name: Deploy
+
+# Deploys to Render (#15, docs/drift.md) when CI has finished on a push to main. The deploy hooks start the deploy and
+# return at once, so a red run here means that Render did not accept the call, not that the build failed. Render shows
+# the build.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+# The job only calls Render with curl and reads nothing from the repository, so it has no checkout. contents: read is
+# what the workflow has at most. There is no id-token or packages permission because nothing is pushed or signed.
+permissions:
+  contents: read
+
+# One deploy at a time, in the order of the merges. A run that waits is not cancelled by a later one, so that no
+# merge is skipped.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # CI also runs for a pull request, also from a fork, and then starts this workflow too. Only a green push to main
+    # is deployed. No workflow uses pull_request_target.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # The hooks are secrets: the address is enough to start a deploy. They are only passed in through env and never
+      # printed, and each one is for one service.
+      RENDER_DEPLOY_HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+      RENDER_DEPLOY_HOOK_WEB: ${{ secrets.RENDER_DEPLOY_HOOK_WEB }}
+      # The commit that CI tested, so that a later push does not slip in between CI and the deploy.
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      # The API first, so that the migration at its start has begun before the new frontend can call it.
+      - name: Deploy the API
+        run: |
+          [ -n "$RENDER_DEPLOY_HOOK_API" ] || { echo "::error::The secret RENDER_DEPLOY_HOOK_API is not set"; exit 1; }
+          status=$(curl --silent --show-error --fail --output /dev/null --write-out '%{http_code}' \
+            --max-time 60 --request POST "${RENDER_DEPLOY_HOOK_API}&ref=${COMMIT}")
+          echo "Render took the API deploy of ${COMMIT} (HTTP ${status})"
+
+      - name: Deploy the frontend
+        run: |
+          [ -n "$RENDER_DEPLOY_HOOK_WEB" ] || { echo "::error::The secret RENDER_DEPLOY_HOOK_WEB is not set"; exit 1; }
+          status=$(curl --silent --show-error --fail --output /dev/null --write-out '%{http_code}' \
+            --max-time 60 --request POST "${RENDER_DEPLOY_HOOK_WEB}&ref=${COMMIT}")
+          echo "Render took the frontend deploy of ${COMMIT} (HTTP ${status})"

@@ -236,6 +236,13 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
     Taket gäller i en minut från det första anropet, sedan börjar räkningen om.
 - **Hemligheter.** `dotnet user-secrets` lokalt, GitHub Secrets i Actions och miljövariabler i driften. Aldrig i
   repot.
+- **Driftsättning** ([#15](https://github.com/klasolsson81/stena-line-servicelogg/issues/15)). När CI har blivit grön
+  för en push till `main` anropar workflowet [`deploy.yml`](.github/workflows/deploy.yml) Renders deploy hooks för API:t
+  och frontenden, med commiten som CI testade. En körning efter röd CI, efter en PR eller efter en annan branch hoppar
+  över driftsättningen. Hooks ligger som GitHub Secrets (`RENDER_DEPLOY_HOOK_API` och `RENDER_DEPLOY_HOOK_WEB`), och
+  automatisk driftsättning vid push är avstängd hos Render, så att inget når driften utan grön CI. En ändring som
+  bara rör dokumentation ger också grön CI och driftsätter samma kod igen. Hur driften är uppsatt står i
+  [docs/drift.md](docs/drift.md).
 - **Bevakning av repot** ([#46](https://github.com/klasolsson81/stena-line-servicelogg/issues/46)). Sårbara
   beroenden, läckta nycklar och kända sårbarhetsmönster i koden upptäcks automatiskt, inte först vid en granskning.
   - **Dependabot alerts** larmar på fliken Security and quality när ett beroende har en känd sårbarhet. Larmen
