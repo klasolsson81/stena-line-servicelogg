@@ -189,10 +189,51 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
   kräver inloggning. Roll och dataavgränsning läses ur token, aldrig ur anropet. Saknad eller ogiltig token ger 401,
   fel roll ger 403 och annans data ger 404, så att svaret inte avslöjar att datan finns. Vad varje roll får göra och
   se står i [behörighetsmatrisen](docs/06-teknisk-plan.md#behörighetsmatris)
-  ([#33](https://github.com/klasolsson81/stena-line-servicelogg/issues/33)).
+  ([#33](https://github.com/klasolsson81/stena-line-servicelogg/issues/33)). Integrationstesterna prövar 401, 403,
+  404 och de lyckade fallen per roll, och [`scripts/sakerhetstest.ps1`](scripts/sakerhetstest.ps1) kör samma anrop
+  med curl mot API:t. Skriptet är skrivet för PowerShell, och förväntad och faktisk statuskod per anrop står i
+  [docs/sakerhet.md](docs/sakerhet.md).
 - **Tokens och inloggningsförsök** ([#44](https://github.com/klasolsson81/stena-line-servicelogg/issues/44),
   [#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Refresh tokens roteras, och en
-  återanvänd token återkallar hela kedjan. Inloggningen har ett tak för antal försök.
+  återanvänd token återkallar hela kedjan. Inloggningen, förnyelsen och utloggningen har ett tak för antal anrop.
+  - **Taket.** En klient får göra fem anrop per fönster på en minut mot `POST /api/auth/login`, `/refresh` och
+    `/logout` tillsammans. Anrop över taket får 429 med `Retry-After`, antalet sekunder att vänta, och en
+    ProblemDetails. Ett sådant anrop prövar inget lösenord och ger ingen token. Gränsen och fönstret står i
+    `RateLimit:Auth` i `appsettings.json`. Fönstret är fast, så taket är fem anrop per minut i genomsnitt: vid
+    gränsen mellan två fönster hinner en klient göra tio anrop på några sekunder. Mer i
+    [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
+  - **Skillnaden mot lockout.** Lockout skyddar ett konto: efter fem fel lösenord är kontot låst i fem minuter, vem som
+    än försöker ([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41)). Taket skyddar endpointen:
+    den som prövar ett vanligt lösenord mot många konton, ett försök per konto, låser inget konto men stoppas av taket
+    efter fem anrop. Skydden kompletterar varandra.
+  - **Per klient.** Taket räknas på klientens adress, så att en enda klient inte kan stänga inloggningen för hela
+    personalen. I driften är det Renders proxy som ansluter till API:t, inte klienten. Plattformens proxyer skriver
+    adresserna sist i headern `X-Forwarded-For`: Cloudflare skriver klientens adress och Renders proxy Cloudflares.
+    Klienten kan också skicka headern själv, och proxyerna behåller det klienten skrev, men det hamnar före
+    plattformens adresser. API:t läser bara de två sista adresserna (`ForwardedHeaders:ForwardLimit`), så en egen
+    `X-Forwarded-For` ger inget nytt tak. Lokalt finns ingen proxy, så där gäller det inte.
+  - **Två proxyled är inte dokumenterat.** Att Render har två proxyled bygger inte på Renders egen dokumentation, utan
+    på en artikel och en kommentar med uppmätta headers. Antalet prövas därför mot den driftsatta appen i
+    [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17), och det ändras med en miljövariabel utan
+    ny kod. Källorna står i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
+    `ASPNETCORE_FORWARDEDHEADERS_ENABLED` får inte sättas: API:t stoppar vid start om den är `true`, eftersom taket
+    annars skulle räknas på adressen som klienten skrev själv.
+  - **Prova lokalt.** Med API:t igång ger loopen nedan 401 fem gånger och sedan 429. Den använder en e-post som inte
+    finns, så inget konto låses. Den är skriven för PowerShell och använder `curl.exe`, eftersom `curl` i Windows
+    PowerShell 5.1 är ett alias för `Invoke-WebRequest`. JSON skickas från en fil, så att skalet inte ändrar
+    citattecknen.
+
+    ```powershell
+    $body = Join-Path $env:TEMP 'login.json'
+    [IO.File]::WriteAllText($body, '{ "email": "ingen.alls@servicelogg.test", "password": "Fel-losenord-123" }')
+    1..6 | ForEach-Object {
+        curl.exe -s -o NUL -w "%{http_code}\n" -X POST http://localhost:5080/api/auth/login `
+            -H "Content-Type: application/json" -d "@$body"
+    }
+    ```
+
+    Med `-i` i stället för `-o NUL -w "%{http_code}\n"` visar curl också headern `Retry-After` och ProblemDetails.
+    Taket gäller i en minut från det första anropet, sedan börjar räkningen om.
 - **Hemligheter.** `dotnet user-secrets` lokalt, `.env` för docker compose, GitHub Secrets i Actions och
   miljövariabler i driften. Aldrig i repot och aldrig i en image.
 - **Bevakning av repot** ([#46](https://github.com/klasolsson81/stena-line-servicelogg/issues/46)). Sårbara
@@ -257,8 +298,10 @@ stena-line-servicelogg/
 │   ├── 06-teknisk-plan.md
 │   ├── ai-logg.md
 │   ├── hotmodell.md
+│   ├── sakerhet.md              # säkerhetstesterna och deras resultat
 │   └── board/                   # skärmdumpar av GitHub Project
 ├── frontend/                    # React, Vite och TypeScript, och dess Dockerfile
+├── scripts/                     # säkerhetstestet med curl, för PowerShell
 ├── .env.example                 # mall för .env, som docker compose läser
 ├── CLAUDE.md                    # regler för AI-assistenten i repot
 ├── compose.yaml                 # databasen, API:t och frontenden
@@ -415,7 +458,8 @@ kontrollerar det. Med `--include-generated` formateras även de genererade filer
 ### Inloggningen
 
 Varje användare loggar in med e-post och lösenord, och API:t svarar med en signerad access token som gäller i 15
-minuter ([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41)).
+minuter ([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41)) och en refresh token
+([#44](https://github.com/klasolsson81/stena-line-servicelogg/issues/44)).
 
 ```bash
 curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/json" \
@@ -423,7 +467,7 @@ curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/
 ```
 
 ```json
-{ "accessToken": "eyJhbGciOiJIUzI1NiIs…", "expiresAt": "2026-12-10T08:15:00+00:00" }
+{ "accessToken": "eyJhbGciOiJIUzI1NiIs…", "expiresAt": "2026-12-10T08:15:00+00:00", "refreshToken": "…" }
 ```
 
 - **Testkontona** är de påhittade användarna i [den tekniska planen](docs/06-teknisk-plan.md#databasen), minst en
@@ -435,8 +479,15 @@ curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/
   `unit_id`, och dessutom `iss`, `aud`, `exp`, `nbf` och `iat`. Ruttansvarig har ingen enhet. Tokenen har inget namn
   och ingen e-post, eftersom den bara är signerad och inte krypterad och kan läsas av den som har den.
 - **Fel e-post och fel lösenord** ger samma 401 med samma meddelande. Efter fem misslyckade försök är kontot låst i
-  fem minuter, och då ger även rätt lösenord samma 401. Inloggningarna för en e-post prövas en i taget, så en
+  fem minuter, och då ger även rätt lösenord samma 401. Samma klient får dessutom 429 från taket på sjätte anropet i
+  samma fönster, innan lösenordet prövas. Inloggningarna för en e-post prövas en i taget, så en
   inloggning som kommer medan en annan för samma e-post pågår får också 401 och kan försöka igen.
+- **Refresh token.** `POST /api/auth/refresh` med `{ "refreshToken": "…" }` ger ett nytt par, och anropet behöver
+  ingen access token. `POST /api/auth/logout` med samma body avslutar inloggningen och svarar 204. Varje refresh
+  token fungerar en gång. Används den igen återkallas hela kedjan från inloggningen, och kedjan gäller högst 7 dagar
+  från inloggningen (`RefreshToken:Lifetime` i `appsettings.json`). Frontenden förnyar inte med refresh token, men
+  skickar den till logout vid Logga ut, så att kedjan återkallas. Mer i
+  [den tekniska planen](docs/06-teknisk-plan.md#refresh-token-och-utloggning).
 - **Signeringsnyckeln** (`Jwt:Key`) ligger i user-secrets lokalt (steg 4 under [Databasen](#databasen)) och i
   miljövariabeln `Jwt__Key` i driften. Utan en nyckel på minst 32 byte stoppar API:t innan det rör databasen. Byts
   nyckeln slutar alla tokens som är signerade med den gamla att gälla. `Jwt:Issuer` och `Jwt:Audience` är inga

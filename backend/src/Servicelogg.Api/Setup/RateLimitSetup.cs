@@ -1,0 +1,101 @@
+using System.Globalization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
+
+namespace Servicelogg.Api.Setup;
+
+// The limit auth on login, refresh and logout, counted for each client (#45). Program.cs puts UseForwardedHeaders and
+// UseRateLimiter in the pipeline.
+public static class RateLimitSetup
+{
+    public const string AuthPolicy = "auth";
+
+    private const string ForwardLimitSetting = "ForwardedHeaders:ForwardLimit";
+    private const string HostForwardedHeadersSetting = "ForwardedHeaders_Enabled";
+
+    public static IServiceCollection AddRateLimits(this IServiceCollection services)
+    {
+        AddClientAddress(services);
+        AddAuthPolicy(services);
+        return services;
+    }
+
+    // The proxies in front of the API add the address they got the call from last in X-Forwarded-For, but keep what the
+    // client wrote there. Only the last ForwardLimit addresses come from the platform, so only they are read. The lists
+    // of known proxies are empty, because the platform's addresses are not known in advance.
+    private static void AddClientAddress(IServiceCollection services)
+    {
+        services.AddOptions<ForwardedHeadersOptions>()
+            .Configure<IConfiguration>((forwarded, configuration) =>
+            {
+                forwarded.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+                forwarded.ForwardLimit = configuration.GetValue<int>(ForwardLimitSetting);
+                forwarded.KnownProxies.Clear();
+                forwarded.KnownIPNetworks.Clear();
+            })
+            .Validate(
+                forwarded => forwarded.ForwardLimit >= 1,
+                $"{ForwardLimitSetting} must be at least 1: the number of proxies in front of the API, 2 at Render.")
+            .Validate<IConfiguration>(
+                (_, configuration) => !IsTrue(configuration[HostForwardedHeadersSetting]),
+                $"{HostForwardedHeadersSetting} (ASPNETCORE_FORWARDEDHEADERS_ENABLED) must not be true. The host would "
+                + "then read X-Forwarded-For before Program.cs does, and the limit would count the address that the "
+                + "client wrote itself.")
+            .ValidateOnStart();
+    }
+
+    private static void AddAuthPolicy(IServiceCollection services)
+    {
+        // Like RefreshToken:Lifetime: a limit or a window of zero would stop every login, so the API stops at start.
+        services.AddOptions<AuthRateLimitOptions>()
+            .BindConfiguration(AuthRateLimitOptions.SectionName)
+            .Validate(
+                limit => limit.PermitLimit > 0,
+                "RateLimit:Auth:PermitLimit must be more than zero, for example 5.")
+            .Validate(
+                limit => limit.Window > TimeSpan.Zero,
+                "RateLimit:Auth:Window must be more than zero, for example 00:01:00 for a minute.")
+            .ValidateOnStart();
+
+        services.AddRateLimiter(rateLimiter =>
+        {
+            rateLimiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            rateLimiter.OnRejected = async (context, _) =>
+            {
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                {
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+                }
+
+                // ASP.NET Core has no title for 429, so UseStatusCodePages would write only the status.
+                await context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(
+                    new ProblemDetailsContext
+                    {
+                        HttpContext = context.HttpContext,
+                        ProblemDetails =
+                        {
+                            Type = "https://tools.ietf.org/html/rfc6585#section-4",
+                            Title = "För många försök. Vänta en stund och försök igen.",
+                        },
+                    });
+            };
+        });
+
+        // The limit and the window are read from the validated options when the first call needs the policy.
+        services.AddOptions<RateLimiterOptions>()
+            .Configure<IOptions<AuthRateLimitOptions>>((rateLimiter, authLimit) =>
+                rateLimiter.AddPolicy(AuthPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = authLimit.Value.PermitLimit,
+                        Window = authLimit.Value.Window,
+                    })));
+    }
+
+    // Compared as the host compares it, so that every value that turns on the host's UseForwardedHeaders stops the API.
+    private static bool IsTrue(string? setting) => string.Equals(setting, "true", StringComparison.OrdinalIgnoreCase);
+}

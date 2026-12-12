@@ -42,6 +42,23 @@ public class CorsTests(PostgresFixture postgres)
         Assert.Equal(["content-type"], ValuesOf(response, HeaderNames.AccessControlAllowHeaders));
     }
 
+    // The browser sends the preflight without the token. If the fallback policy answered it with 401, the frontend
+    // could never send its token in the request that follows.
+    [Fact]
+    public async Task A_preflight_to_an_endpoint_that_needs_a_token_is_answered_without_one()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Options, "/api/problems");
+        request.Headers.Add(HeaderNames.Origin, ApiFactory.FrontendOrigin);
+        request.Headers.Add(HeaderNames.AccessControlRequestMethod, "POST");
+        request.Headers.Add(HeaderNames.AccessControlRequestHeaders, "authorization,content-type");
+
+        var response = await SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal([ApiFactory.FrontendOrigin], ValuesOf(response, HeaderNames.AccessControlAllowOrigin));
+        Assert.Equal(["authorization,content-type"], ValuesOf(response, HeaderNames.AccessControlAllowHeaders));
+    }
+
     private static HttpRequestMessage HealthRequest(HttpMethod method, string origin)
     {
         var request = new HttpRequestMessage(method, "/health");

@@ -1,3 +1,3 @@
 namespace Servicelogg.Api.Dtos;
 
-public record TokenResponse(string AccessToken, DateTimeOffset ExpiresAt);
+public record TokenResponse(string AccessToken, DateTimeOffset ExpiresAt, string RefreshToken);

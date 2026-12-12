@@ -36,7 +36,7 @@ public class AuthControllerTests(PostgresFixture postgres)
         var response = await LoginAsync(api.CreateClient(), email, SeedAccounts.Password);
 
         var body = await ReadBodyAsync(response);
-        Assert.Equal(["accessToken", "expiresAt"], body.Select(property => property.Key).Order());
+        Assert.Equal(["accessToken", "expiresAt", "refreshToken"], body.Select(property => property.Key).Order());
         var token = new JsonWebToken(body["accessToken"]!.GetValue<string>());
         var userId = await api.QueryDatabaseAsync(db =>
             db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync(TestContext.Current.CancellationToken));
@@ -90,9 +90,9 @@ public class AuthControllerTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.Unauthorized, wrongEmail.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
-        var problem = await ProblemWithoutTraceIdAsync(wrongEmail);
+        var problem = await Problems.WithoutTraceIdAsync(wrongEmail);
         Assert.False(string.IsNullOrWhiteSpace(JsonNode.Parse(problem.Body)!["title"]?.GetValue<string>()));
-        Assert.Equal(problem, await ProblemWithoutTraceIdAsync(wrongPassword));
+        Assert.Equal(problem, await Problems.WithoutTraceIdAsync(wrongPassword));
     }
 
     // A hash in the wrong format is rejected at once. The made-up hash must make the hasher do the same work as the
@@ -137,13 +137,13 @@ public class AuthControllerTests(PostgresFixture postgres)
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
         var client = api.CreateClient();
-        var wrongEmail = await ProblemWithoutTraceIdAsync(await LoginAsync(client, UnknownEmail, WrongPassword));
+        var wrongEmail = await Problems.WithoutTraceIdAsync(await LoginAsync(client, UnknownEmail, WrongPassword));
 
         await FailAsync(client, SeedAccounts.MalinLind, times: 5);
         var response = await LoginAsync(client, SeedAccounts.MalinLind, SeedAccounts.Password);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal(wrongEmail, await ProblemWithoutTraceIdAsync(response));
+        Assert.Equal(wrongEmail, await Problems.WithoutTraceIdAsync(response));
     }
 
     // The fifth failure in a row locks the account, not an earlier one, and a login with the right password starts the
@@ -342,15 +342,6 @@ public class AuthControllerTests(PostgresFixture postgres)
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))!;
-    }
-
-    // The trace id differs between two calls. Everything else in the ProblemDetails must be the same.
-    private static async Task<(string? ContentType, string Body)> ProblemWithoutTraceIdAsync(
-        HttpResponseMessage response)
-    {
-        var problem = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
-        problem!.Remove("traceId");
-        return (response.Content.Headers.ContentType?.ToString(), problem.ToJsonString());
     }
 
     private static async Task FailAsync(HttpClient client, string email, int times)

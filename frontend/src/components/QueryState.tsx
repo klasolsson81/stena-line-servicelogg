@@ -1,7 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { CircleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../lib/apiClient';
+import { Alert } from './Alert';
 import { buttonClassName } from './button';
 
 interface QueryStateProps<T> {
@@ -51,23 +51,17 @@ function LoadError({
   onRetry: () => void;
 }) {
   return (
-    <div
-      role="alert"
-      className="flex items-start gap-3 rounded border border-line-strong bg-surface p-4"
-    >
-      <CircleAlert aria-hidden="true" size={24} className="shrink-0 text-high" />
-      <div className="flex flex-col items-start gap-3">
-        <p>{error instanceof ApiError ? error.message : 'Något gick fel.'}</p>
-        {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
-        <button
-          type="button"
-          aria-disabled={retrying}
-          className={`${buttonClassName('secondary')} aria-disabled:cursor-wait aria-disabled:opacity-50`}
-          onClick={retrying ? undefined : onRetry}
-        >
-          {retrying ? 'Försöker igen' : 'Försök igen'}
-        </button>
-      </div>
-    </div>
+    <Alert>
+      <p>{error instanceof ApiError ? error.message : 'Något gick fel.'}</p>
+      {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
+      <button
+        type="button"
+        aria-disabled={retrying}
+        className={`${buttonClassName('secondary')} aria-disabled:cursor-wait aria-disabled:opacity-50`}
+        onClick={retrying ? undefined : onRetry}
+      >
+        {retrying ? 'Försöker igen' : 'Försök igen'}
+      </button>
+    </Alert>
   );
 }
