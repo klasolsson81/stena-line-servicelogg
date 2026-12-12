@@ -26,6 +26,7 @@ builder.Services.AddAuthorizationPolicies();
 builder.Services.AddRateLimits();
 builder.Services.AddProblems();
 builder.Services.AddRecurringProblems();
+builder.Services.AddArchive();
 builder.Services.AddSingleton(TimeProvider.System);
 
 var app = builder.Build();
