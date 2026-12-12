@@ -6,6 +6,7 @@ export const handoverCardTexts = {
   title: 'Överlämning från förra skiftet',
   write: 'Skriv ny',
   empty: 'Ingen anteckning ännu.',
+  unavailable: 'Anteckningen kan inte visas just nu.',
   saved: 'Anteckningen är sparad och visas överst för nästa skift.',
   // The author is always a shift leader, since only they write notes.
   by: (authorName: string, time: string) => `${authorName}, skiftledare · ${time}`,

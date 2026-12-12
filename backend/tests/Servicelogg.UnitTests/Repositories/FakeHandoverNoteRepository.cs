@@ -33,9 +33,7 @@ public class FakeHandoverNoteRepository : IHandoverNoteRepository
 
     public Task<HandoverNote?> FindLatestAsync(Unit unit, CancellationToken cancellationToken) =>
         Task.FromResult(WithAuthor(Saved
-            .Where(n => (unit.Type == UnitType.Ship ? n.ShipId : n.TerminalId) == unit.Id)
-            .OrderByDescending(n => n.CreatedAt)
-            .FirstOrDefault()));
+            .LastOrDefault(n => (unit.Type == UnitType.Ship ? n.ShipId : n.TerminalId) == unit.Id)));
 
     public Task<bool> UnitExistsAsync(Unit unit, CancellationToken cancellationToken) =>
         Task.FromResult(Units.Contains(unit));

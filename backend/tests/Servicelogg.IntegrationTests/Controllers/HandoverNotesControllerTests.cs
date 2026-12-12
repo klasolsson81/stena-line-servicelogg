@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -289,9 +290,14 @@ public class HandoverNotesControllerTests(PostgresFixture postgres)
         var withShip = await GetLatestAsync(client, $"?shipId={otherId}");
         var withTerminal = await GetLatestAsync(client, $"?terminalId={terminalId}");
         var withBoth = await GetLatestAsync(client, $"?shipId={otherId}&terminalId={terminalId}");
+        using var withHeaders = new HttpRequestMessage(HttpMethod.Get, "/api/handover-notes/latest");
+        withHeaders.Headers.Add("X-Ship-Id", otherId.ToString(CultureInfo.InvariantCulture));
+        withHeaders.Headers.Add("unit_type", "Ship");
+        withHeaders.Headers.Add("unit_id", otherId.ToString(CultureInfo.InvariantCulture));
+        var withHeader = await client.SendAsync(withHeaders, TestContext.Current.CancellationToken);
 
         var expected = await api.LatestNoteTextAsync(ownShip);
-        foreach (var response in new[] { withShip, withTerminal, withBoth })
+        foreach (var response in new[] { withShip, withTerminal, withBoth, withHeader })
         {
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Equal(expected, Text(await ReadBodyAsync(response), "text"));
@@ -369,11 +375,12 @@ public class HandoverNotesControllerTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    // The ship's open problem from AVG-101 is not copied or moved when AVG-102 becomes the current departure, so any
-    // user on the ship still reads the same problem. The list in V-2 that shows it is tested with US-1.2 (#75).
+    // The ship's open problem from the first departure (AVG-101 in AK-2.2.1) is not copied or moved when the next (AVG-102) becomes the current departure, so any
+    // user on the ship still reads the same problem in the list in V-2, under the new departure. The behaviour was
+    // there before the handover note and passed before this code was written.
     [Fact]
     [Trait("Krav", "AK-2.2.1")]
-    public async Task An_open_problem_stays_the_same_problem_when_the_next_departure_becomes_current()
+    public async Task An_open_problem_stays_in_the_list_when_the_next_departure_becomes_current()
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
         var reporter = await api.LoggedInAs(SeedAccounts.MalinLind);
@@ -386,18 +393,19 @@ public class HandoverNotesControllerTests(PostgresFixture postgres)
             TestContext.Current.CancellationToken);
         var problem = await ReadBodyAsync(created);
         var id = problem["id"]!.GetValue<Guid>();
+        var firstDeparture = Text(problem["reportedDeparture"], "code");
         var before = await api.CountProblemsAsync();
 
         // 10:45 in Stockholm: AVG-101 has arrived and AVG-102 is the ship's current departure.
         api.Time.Advance(TimeSpan.FromHours(2));
         var nextShift = await api.LoggedInAs(SeedAccounts.SaraEk);
-        var response = await nextShift.GetAsync($"/api/problems/{id}", TestContext.Current.CancellationToken);
+        var response = await nextShift.GetAsync("/api/problems", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var read = await ReadBodyAsync(response);
-        Assert.Equal(
-            (Text(problem["reportedDeparture"], "code"), "Open"),
-            (Text(read["reportedDeparture"], "code"), Text(read, "status")));
+        var overview = await ReadBodyAsync(response);
+        Assert.NotEqual(firstDeparture, Text(overview["currentDeparture"], "code"));
+        var listed = Assert.Single(overview["problems"]!.AsArray(), p => p!["id"]!.GetValue<Guid>() == id);
+        Assert.Equal((firstDeparture, "Open"), (Text(listed!["reportedDeparture"], "code"), Text(listed, "status")));
         Assert.Equal(before, await api.CountProblemsAsync());
     }
 

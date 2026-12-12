@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { signInAs } from '../test/accounts';
@@ -32,8 +32,9 @@ function problemDetails(status: number, body: object = {}) {
 }
 
 async function openForm() {
-  renderAt('/handover-notes/new');
+  const router = renderAt('/handover-notes/new');
   await screen.findByRole('heading', { level: 1, name: 'Skriv överlämningsanteckning' });
+  return router;
 }
 
 async function write(user: UserEvent, note = text) {
@@ -81,6 +82,30 @@ describe('Skriv överlämningsanteckning (V-6)', () => {
       screen.getByRole('region', { name: 'Överlämning från förra skiftet' }),
     ).toHaveTextContent(text);
     expect(screen.getByText('Henrik Berg, skiftledare · 9 dec. 14:32')).toBeVisible();
+  });
+
+  it('AK-2.2.2: visar bekräftelsen en gång, inte igen när man går tillbaka i historiken', async () => {
+    stubApi({
+      [latest]: jsonResponse(200, previous),
+      [create]: jsonResponse(201, saved),
+    });
+    signInAs('Skiftledare');
+    const user = userEvent.setup();
+    const router = await openForm();
+    await write(user);
+    await save(user);
+    await screen.findByText('Anteckningen är sparad och visas överst för nästa skift.');
+
+    await user.click(screen.getByRole('link', { name: 'Skriv ny' }));
+    await screen.findByRole('heading', { level: 1, name: 'Skriv överlämningsanteckning' });
+    await act(() => router.navigate(-1));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByText('Anteckningen är sparad och visas överst för nästa skift.'),
+    ).not.toBeInTheDocument();
   });
 
   it('AK-2.2.2: visar den nya anteckningen i översikten, inte den gamla, utan att hämta igen', async () => {

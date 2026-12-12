@@ -14,8 +14,45 @@ const note = {
   createdAt: '2026-12-09T13:32:00Z',
 };
 
+const openProblem = {
+  id: '0b6f1c2e-1111-4a5b-8c6d-000000000001',
+  unitType: 'Ship',
+  unitId: 1,
+  unitName: 'M/S Nordvind',
+  reportedDeparture: null,
+  resolvedDeparture: null,
+  category: 'Cabin',
+  location: 'Hytt 7312',
+  severity: 'High',
+  description: 'Beskrivning av Hytt 7312',
+  status: 'Open',
+  closingNote: null,
+  assigneeName: null,
+  createdByName: 'Malin Lind',
+  createdAt: '2026-12-09T08:00:00Z',
+  closedByName: null,
+  closedAt: null,
+};
+
+const overview = (unitType: string, unitName: string, problems: unknown[]) => ({
+  unitType,
+  unitId: 1,
+  unitName,
+  currentDeparture: null,
+  problems,
+});
+
+const withProblems = overview('Ship', 'M/S Nordvind', [openProblem]);
+const withoutProblems = overview('Ship', 'M/S Nordvind', []);
+
+function isBefore(first: HTMLElement, second: HTMLElement) {
+  return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
+const cardName = 'Överlämning från förra skiftet';
+
 async function findCard() {
-  return within(await screen.findByRole('region', { name: 'Överlämning från förra skiftet' }));
+  return within(await screen.findByRole('region', { name: cardName }));
 }
 
 describe('Överlämningskortet i översikten (V-2)', () => {
@@ -33,15 +70,51 @@ describe('Överlämningskortet i översikten (V-2)', () => {
     expect(heading.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('AK-2.2.3: visar anteckningen också för personal i en terminal', async () => {
+  it('AK-2.2.2: ligger ovanför listan med öppna problem', async () => {
     stubApi({
-      'GET /api/handover-notes/latest': jsonResponse(200, { ...note, text: 'Skylten är lagad.' }),
+      'GET /api/handover-notes/latest': jsonResponse(200, note),
+      'GET /api/problems': jsonResponse(200, withProblems),
     });
-    signInAs('Skiftledare');
+    signInAs('Personal');
 
     renderAt('/');
 
-    expect(await (await findCard()).findByText('Skylten är lagad.')).toBeVisible();
+    const list = await screen.findByRole('list', { name: /Öppna problem/ });
+    expect(isBefore(await screen.findByRole('region', { name: cardName }), list)).toBe(true);
+  });
+
+  it('AK-2.2.2: ligger ovanför texten om att inga problem är öppna', async () => {
+    stubApi({
+      'GET /api/handover-notes/latest': jsonResponse(200, note),
+      'GET /api/problems': jsonResponse(200, withoutProblems),
+    });
+    signInAs('Personal');
+
+    renderAt('/');
+
+    const empty = await screen.findByText('Inga öppna problem på enheten.');
+    expect(isBefore(await screen.findByRole('region', { name: cardName }), empty)).toBe(true);
+  });
+
+  it('AK-2.2.3: visar anteckningen överst, ovanför listan, i en terminals översikt', async () => {
+    stubApi({
+      'GET /api/handover-notes/latest': jsonResponse(200, { ...note, text: 'Skylten är lagad.' }),
+      'GET /api/problems': jsonResponse(
+        200,
+        overview('Terminal', 'Terminal Göteborg', [
+          { ...openProblem, unitType: 'Terminal', unitName: 'Terminal Göteborg' },
+        ]),
+      ),
+    });
+    signInAs('Personal');
+
+    renderAt('/');
+
+    const card = await findCard();
+    expect(await card.findByText('Skylten är lagad.')).toBeVisible();
+    const list = await screen.findByRole('list', { name: /Öppna problem/ });
+    expect(isBefore(screen.getByRole('region', { name: cardName }), list)).toBe(true);
+    expect(screen.getByRole('heading', { level: 1, name: 'Terminal Göteborg' })).toBeVisible();
   });
 
   it('AK-2.2.2: skickar inget enhets-id, eftersom enheten läses ur token', async () => {
@@ -113,6 +186,7 @@ describe('Överlämningskortet i översikten (V-2)', () => {
         { status },
         'application/problem+json',
       ),
+      'GET /api/problems': jsonResponse(200, withoutProblems),
     });
     signInAs('Personal');
 
@@ -121,13 +195,16 @@ describe('Överlämningskortet i översikten (V-2)', () => {
     const card = await findCard();
     expect(await card.findByRole('alert')).toHaveTextContent(message);
     expect(card.getByRole('button', { name: 'Försök igen' })).toBeVisible();
-    expect(screen.getByRole('heading', { level: 1, name: 'Översikt för enheten' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'M/S Nordvind' })).toBeVisible();
   });
 
   it('visar felet när servern inte går att nå, och hämtar igen med Försök igen', async () => {
     let answer: () => Response | Promise<Response> = () =>
       Promise.reject(new TypeError('Failed to fetch'));
-    stubApi({ 'GET /api/handover-notes/latest': () => answer() });
+    stubApi({
+      'GET /api/handover-notes/latest': () => answer(),
+      'GET /api/problems': jsonResponse(200, withoutProblems),
+    });
     signInAs('Personal');
     const user = userEvent.setup();
     renderAt('/');
@@ -138,6 +215,26 @@ describe('Överlämningskortet i översikten (V-2)', () => {
     await user.click(card.getByRole('button', { name: 'Försök igen' }));
 
     expect(await card.findByText(note.text)).toBeVisible();
+  });
+
+  it('visar ett gemensamt fel i stället för två Försök igen när både kortet och listan misslyckas', async () => {
+    stubApi({
+      'GET /api/handover-notes/latest': jsonResponse(
+        500,
+        { status: 500 },
+        'application/problem+json',
+      ),
+      'GET /api/problems': jsonResponse(500, { status: 500 }, 'application/problem+json'),
+    });
+    signInAs('Personal');
+
+    renderAt('/');
+
+    const card = await findCard();
+    expect(await card.findByText('Anteckningen kan inte visas just nu.')).toBeVisible();
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Försök igen' })).toHaveLength(1);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
   it('AK-2.2.3: visar för Ruttansvarig anteckningen för den valda enheten, utan Skriv ny', async () => {

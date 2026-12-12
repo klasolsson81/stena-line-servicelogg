@@ -1,23 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Alert } from '../components/Alert';
 import { BottomActions } from '../components/BottomActions';
 import { buttonClassName } from '../components/button';
-import { MessageText, type Message } from '../components/MessageText';
+import { MessageText } from '../components/MessageText';
 import { Page } from '../components/Page';
 import { QueryState } from '../components/QueryState';
 import { Skeleton } from '../components/Skeleton';
 import { TextArea } from '../components/TextArea';
-import { ApiError } from '../lib/apiClient';
+import { apiErrorMessage } from '../lib/apiErrorMessage';
 import { focusInView } from '../lib/focus';
 import { rejectedFields } from '../lib/rejectedFields';
 import { createHandoverNote } from '../handover/handoverNoteApi';
-import {
-  latestHandoverNoteKey,
-  maxLength,
-  type SavedHandoverNoteState,
-} from '../handover/handoverNote';
+import { latestHandoverNoteKey, maxLength, savedHandoverNoteKey } from '../handover/handoverNote';
 import { HandoverNoteText } from '../handover/HandoverNoteText';
 import { handoverNoteTexts as texts } from '../handover/texts';
 import { useLatestHandoverNote } from '../handover/useLatestHandoverNote';
@@ -27,6 +23,7 @@ import { paths } from '../paths';
 export function HandoverNotePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const formId = useId();
   const create = useMutation({ mutationFn: createHandoverNote });
   const previous = useLatestHandoverNote();
   const [text, setText] = useState('');
@@ -46,7 +43,12 @@ export function HandoverNotePage() {
 
   const rejected = rejectedFields(create.error, { text: texts.required });
   const error = missing ? texts.required : rejected.text;
-  const message = missing ? texts.errors.invalidFields : errorMessage(create.error);
+  const message = missing
+    ? texts.errors.invalidFields
+    : apiErrorMessage(create.error, texts.errors, {
+        400: texts.errors.invalidFields,
+        403: texts.errors.forbidden,
+      });
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -69,10 +71,8 @@ export function HandoverNotePage() {
       {
         onSuccess: (saved) => {
           queryClient.setQueryData(latestHandoverNoteKey(), saved);
-          void navigate(paths.overview, {
-            replace: true,
-            state: { savedHandoverNote: true } satisfies SavedHandoverNoteState,
-          });
+          queryClient.setQueryData(savedHandoverNoteKey, true);
+          void navigate(paths.overview, { replace: true });
         },
       },
     );
@@ -87,7 +87,7 @@ export function HandoverNotePage() {
             <MessageText message={message} />
           </Alert>
         )}
-        <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
+        <form id={formId} noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
           <TextArea
             ref={textRef}
             label={texts.label}
@@ -100,16 +100,6 @@ export function HandoverNotePage() {
             onChange={(event) => setText(event.target.value)}
             error={error}
           />
-          <BottomActions>
-            {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
-            <button
-              type="submit"
-              aria-disabled={create.isPending}
-              className={`${buttonClassName('primary')} w-full aria-disabled:cursor-wait md:w-auto`}
-            >
-              {create.isPending ? texts.submitting : texts.submit}
-            </button>
-          </BottomActions>
         </form>
         <QueryState query={previous} skeleton={<Skeleton className="h-16" />}>
           {(note) => (
@@ -123,22 +113,18 @@ export function HandoverNotePage() {
             </section>
           )}
         </QueryState>
+        <BottomActions>
+          {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
+          <button
+            type="submit"
+            form={formId}
+            aria-disabled={create.isPending}
+            className={`${buttonClassName('primary')} w-full aria-disabled:cursor-wait md:w-auto`}
+          >
+            {create.isPending ? texts.submitting : texts.submit}
+          </button>
+        </BottomActions>
       </Page>
     </div>
   );
-}
-
-function errorMessage(error: Error | null): Message | null {
-  if (!error) return null;
-  if (!(error instanceof ApiError)) return texts.errors.other;
-  if (error.kind === 'timeout') return texts.errors.timeout;
-  if (error.kind === 'network') return texts.errors.network;
-  switch (error.status) {
-    case 400:
-      return texts.errors.invalidFields;
-    case 403:
-      return texts.errors.forbidden;
-    default:
-      return texts.errors.other;
-  }
 }

@@ -1,4 +1,4 @@
-import type { UnitType } from '../auth/session';
+import type { UnitRef } from '../units/units';
 
 // HandoverNoteDto in the API. The time is UTC and is shown in Europe/Stockholm.
 export interface HandoverNote {
@@ -18,17 +18,11 @@ export interface NewHandoverNote {
 // too long, also without the spaces around it.
 export const maxLength = 1000;
 
-// A unit that the route manager has chosen. For everyone else the API reads the unit from the token.
-export interface ChosenUnit {
-  type: UnitType;
-  id: number;
-}
-
 // The query cache's key for the latest note. The cache is emptied when the session ends (lib/queryClient.ts).
-export const latestHandoverNoteKey = (unit?: ChosenUnit) =>
+export const latestHandoverNoteKey = (unit?: UnitRef) =>
   ['handover-notes', 'latest', unit ?? 'own'] as const;
 
-// What V-6 passes to the overview after a save, so that the overview confirms it once.
-export interface SavedHandoverNoteState {
-  savedHandoverNote: true;
-}
+// V-6 sets this when a note is saved, and the overview takes it away when it shows the confirmation. It is not
+// in the history entry, so Back never shows the confirmation again. It is in the query cache, which is emptied when
+// the session ends.
+export const savedHandoverNoteKey = ['handover-notes', 'saved'] as const;

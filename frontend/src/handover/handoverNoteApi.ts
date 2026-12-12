@@ -1,12 +1,13 @@
 import { apiFetch } from '../lib/apiClient';
-import type { ChosenUnit, HandoverNote, NewHandoverNote } from './handoverNote';
+import { unitSearch, type UnitRef } from '../units/units';
+import type { HandoverNote, NewHandoverNote } from './handoverNote';
 
 // Null when the unit has no note yet (204).
 export function fetchLatestHandoverNote(
-  unit?: ChosenUnit,
+  unit?: UnitRef,
   signal?: AbortSignal,
 ): Promise<HandoverNote | null> {
-  const query = unit ? `?${unit.type === 'Ship' ? 'shipId' : 'terminalId'}=${unit.id}` : '';
+  const query = unit ? unitSearch(unit) : '';
   return apiFetch<HandoverNote | null>(`/api/handover-notes/latest${query}`, { signal });
 }
 

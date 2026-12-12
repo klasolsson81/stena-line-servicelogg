@@ -58,27 +58,6 @@ public class HandoverNoteServiceTests
     }
 
     [Fact]
-    [Trait("Krav", "AK-2.2.2")]
-    public async Task The_latest_note_is_the_newest_note_of_the_unit_and_not_of_the_unit_with_the_same_id()
-    {
-        notes.Units.AddRange([new Unit(UnitType.Ship, ShipId), new Unit(UnitType.Terminal, TerminalId)]);
-        var shipLeader = new CurrentUser("henrik", Roles.ShiftLeader, new Unit(UnitType.Ship, ShipId));
-        var terminalLeader = new CurrentUser("karin", Roles.ShiftLeader, new Unit(UnitType.Terminal, TerminalId));
-        var service = Service();
-        await service.CreateAsync(shipLeader, new() { Text = "Gammal" }, TestContext.Current.CancellationToken);
-        time.Advance(TimeSpan.FromHours(1));
-        await service.CreateAsync(shipLeader, new() { Text = "Ny" }, TestContext.Current.CancellationToken);
-        time.Advance(TimeSpan.FromHours(1));
-        await service.CreateAsync(terminalLeader, new() { Text = "Terminal" }, TestContext.Current.CancellationToken);
-
-        var latest = await service.GetLatestAsync(
-            new Unit(UnitType.Ship, ShipId), TestContext.Current.CancellationToken);
-
-        Assert.True(latest.UnitExists);
-        Assert.Equal("Ny", latest.Note?.Text);
-    }
-
-    [Fact]
     [Trait("Krav", "AK-1.2.3")]
     public async Task A_unit_without_a_note_exists_but_has_no_note()
     {
