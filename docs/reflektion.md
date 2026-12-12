@@ -174,16 +174,17 @@ framåt.
 
 ### 1.9 Mätvärdena räknas fram i API:t
 
-- **Valdes:** appen räknar fram M-1 själv och Ruttansvarig hämtar den med `GET /api/metrics` ([#134]; M-1 i
-  [06, Mätvärden](06-teknisk-plan.md#mätvärden)). Mätvärdet använder samma `ShiftRule` som rättning och markering.
+- **Valdes:** appen räknar fram M-1 och M-2 själv och Ruttansvarig hämtar dem med `GET /api/metrics` ([#134] för M-1,
+  [#136] för M-2; [06, Mätvärden](06-teknisk-plan.md#mätvärden)). Mätvärdet använder samma `ShiftRule` som rättning och markering.
   Är nämnaren 0 svarar API:t `noDataYet` och inte 0 %.
 - **Valdes bort:** *Obs.* Alternativet (att räkna för hand eller i ett externt verktyg) står inte uttryckligen i
   källorna. Skriv det om du vill ha det med.
 - **Varför:** den som ska följa upp får siffran ur samma data och samma regler som appen använder, och "ingen data än"
   skiljs från 0 % (06, M-1 Mätmetod).
 - **Kostade/begränsningar:**
-  - M-2 hämtas ur `GET /api/recurring-problems`, men jämförelsen mot föregående 30 dagar räknas med en fråga mot
-    databasen (06, M-2 Mätmetod). [SIFFRA: hur M-2 räknades i mätningen, från #16]
+  - M-2 jämför de senaste 30 dygnen med de 30 dygnen före, per fartyg och för hela rutten, och räknar alla
+    kombinationer, inte bara topp fem (06, M-2 Mätmetod; [#136]). Först var planen att jämförelsen mot föregående period
+    skulle räknas med en fråga direkt mot databasen. Det ändrades i [#136]. [SIFFRA: hur M-2 räknades i mätningen, från #16]
   - Målen (minst 80 % åtgärdade inom ett skift, högst 5 % Hög öppna mer än ett skift, minst 50 % färre upprepade
     anmälningar) gäller skarp drift efter 30–90 dagar. Mot påhittad data verifieras bara mätmetoden (06, M-1 och M-2,
     Tidsram).
@@ -577,6 +578,7 @@ Hur arbetet följde planen och tidsramen.
 [#132]: https://github.com/klasolsson81/stena-line-servicelogg/pull/132
 [#133]: https://github.com/klasolsson81/stena-line-servicelogg/pull/133
 [#134]: https://github.com/klasolsson81/stena-line-servicelogg/pull/134
+[#136]: https://github.com/klasolsson81/stena-line-servicelogg/pull/136
 [#138]: https://github.com/klasolsson81/stena-line-servicelogg/issues/138
 [#139]: https://github.com/klasolsson81/stena-line-servicelogg/issues/139
 [#140]: https://github.com/klasolsson81/stena-line-servicelogg/issues/140
