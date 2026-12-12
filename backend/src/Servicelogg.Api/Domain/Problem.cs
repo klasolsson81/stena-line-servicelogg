@@ -32,8 +32,20 @@ public class Problem
     public AppUser? ClosedBy { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
 
+    // Who is responsible for the problem. Only an open problem has someone to work on it, and the status stays (US-2.4).
     public void Assign(string assigneeName)
     {
+        if (Status != ProblemStatus.Open)
+        {
+            throw new InvalidOperationException("Only an open problem can be assigned.");
+        }
+
+        if (string.IsNullOrWhiteSpace(assigneeName))
+        {
+            throw new ArgumentException("An assignee has a name (AK-2.4.1).", nameof(assigneeName));
+        }
+
+        AssigneeName = assigneeName.Trim();
     }
 
     // Closed is archived: the problem keeps what was reported and gets the status, the note, who closed it, when and,

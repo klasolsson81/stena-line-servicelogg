@@ -20,6 +20,7 @@ import { formatDateTime } from '../lib/time';
 import { paths } from '../paths';
 import { fetchProblem } from '../problems/fetchProblem';
 import { problemKey, type Problem } from '../problems/problem';
+import { AssigneeSection } from '../problems/AssigneeSection';
 import { ProblemNotFound } from '../problems/ProblemNotFound';
 import { ProblemFieldset } from '../problems/ProblemFieldset';
 import {
@@ -162,6 +163,7 @@ function ProblemEditor({ problem }: { problem: Problem }) {
           {texts.close}
         </Link>
       )}
+      {!gone && <AssigneeSection problem={problem} canAssign={can(role, 'assignProblem')} />}
       <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
         {/* A locked form shows the problem as the server has it, never a draft that was not saved. */}
         <ProblemFieldset

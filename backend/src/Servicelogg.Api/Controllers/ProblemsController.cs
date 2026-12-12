@@ -84,7 +84,10 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
         };
     }
 
+    // The policy gives 403 to staff and the route manager before the body is read (MB-2.1). A problem on another unit or
+    // a closed one gives 404 (MB-1.2).
     [HttpPut("{id:guid}/assignee")]
+    [Authorize(Policy = Policies.ShiftLeader)]
     public async Task<ActionResult<ProblemDto>> Assign(
         Guid id, AssignProblemRequest request, CancellationToken cancellationToken)
     {
