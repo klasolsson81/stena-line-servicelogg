@@ -7,7 +7,8 @@ using Servicelogg.Api.Data.Seed;
 namespace Servicelogg.IntegrationTests.Controllers;
 
 // The free text fields of every request DTO: location and description of a problem, the closing note and the text of
-// a handover note. PostgreSQL refuses NUL in text, so without a rule in the DTO it became a 500 (#17, MB-6.1).
+// a handover note, and the e-mail at login. PostgreSQL refuses NUL in text, so without a rule in the DTO it became a
+// 500 (#17, MB-6.1, MB-6.2).
 [Collection(DatabaseCollection.Name)]
 public class FreeTextTests(PostgresFixture postgres)
 {
@@ -74,6 +75,20 @@ public class FreeTextTests(PostgresFixture postgres)
             henrik, HttpMethod.Post, "/api/handover-notes", new JsonObject { ["text"] = text }.ToJsonString());
 
         await AssertBadRequestForAsync(response, "text");
+    }
+
+    // The login is open without a token, so anyone on the internet could make it fail.
+    [Theory]
+    [MemberData(nameof(ControlCharacters))]
+    [Trait("Abuse", "MB-6.2")]
+    public async Task A_control_character_in_the_login_email_gives_400(string text)
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var json = new JsonObject { ["email"] = text, ["password"] = SeedAccounts.Password }.ToJsonString();
+
+        var response = await SendAsync(api.CreateClient(), HttpMethod.Post, "/api/auth/login", json);
+
+        await AssertBadRequestForAsync(response, "email");
     }
 
     // A text area gives line breaks, and a pasted text can have a tab, so they are not control characters here.
