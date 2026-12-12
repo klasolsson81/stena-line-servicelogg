@@ -31,4 +31,9 @@ public class Problem
     public string? ClosedById { get; set; }
     public AppUser? ClosedBy { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
+
+    public void Close(
+        ProblemStatus status, string closingNote, string closedById, DateTimeOffset closedAt, int? resolvedDepartureId)
+    {
+    }
 }

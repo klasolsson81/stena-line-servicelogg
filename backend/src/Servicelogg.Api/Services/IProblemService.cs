@@ -14,4 +14,7 @@ public interface IProblemService
     // problem but not change it.
     Task<ProblemResult> UpdateAsync(
         CurrentUser user, Guid id, UpdateProblemRequest request, CancellationToken cancellationToken);
+
+    Task<ProblemResult> CloseAsync(
+        CurrentUser user, Guid id, CloseProblemRequest request, CancellationToken cancellationToken);
 }

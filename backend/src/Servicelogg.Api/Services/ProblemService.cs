@@ -84,6 +84,10 @@ public class ProblemService(IProblemRepository problems, IDepartureRepository de
         return ProblemResult.Done(ProblemDto.From(problem, canEdit: true));
     }
 
+    public Task<ProblemResult> CloseAsync(
+        CurrentUser user, Guid id, CloseProblemRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult(ProblemResult.NotFound);
+
     // An open problem may be changed by a shift leader, and by the staff member who created it until the shift has
     // ended (US-1.3, KF-6, KF-11). Staff and shift leaders only ever get the open problems on their own unit, and the
     // route manager changes nothing.

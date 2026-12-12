@@ -7,6 +7,7 @@ public enum ProblemOutcome
     Done,
     NotFound,
     Forbidden,
+    Conflict,
 }
 
 // What a change to a problem led to. The controller turns the outcome into a status code: 200 with the problem,
