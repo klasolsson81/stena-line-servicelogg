@@ -83,12 +83,12 @@ function New-Body([string] $Name, [string] $Content) {
 }
 
 # Calls an auth endpoint, and waits once for as many seconds as Retry-After says if the limit is reached (#45).
-function Invoke-Auth([string] $Path, [string] $BodyFile) {
-    $response = Invoke-Api -Method POST -Path $Path -BodyFile $BodyFile
+function Invoke-Auth([string] $Path, [string] $BodyFile, [string[]] $Headers = @()) {
+    $response = Invoke-Api -Method POST -Path $Path -BodyFile $BodyFile -Headers $Headers
     if ($response.Status -eq 429) {
         Write-Host "Taket för inloggningen är nått. Väntar $($response.RetryAfter) sekunder (Retry-After)."
         Start-Sleep -Seconds $response.RetryAfter
-        $response = Invoke-Api -Method POST -Path $Path -BodyFile $BodyFile
+        $response = Invoke-Api -Method POST -Path $Path -BodyFile $BodyFile -Headers $Headers
     }
     $response
 }
@@ -416,6 +416,12 @@ Test-Call 'NUL i stängningen' 400 POST "/api/problems/$($sydvind.id)/close" -To
     -Body (New-Body 'nul-close.json' '{ "status": "Fixed", "closingNote": "a\u0000b" }') | Out-Null
 Test-Call 'NUL i överlämningen' 400 POST '/api/handover-notes' -Token $lena `
     -Body (New-Body 'nul-note.json' '{ "text": "a\u0000b" }') | Out-Null
+# Without a token (MB-6.2). Locally the own X-Forwarded-For gives the call a window of its own, so the limit on login
+# is not used up. Deployed, the platform's addresses count, and Invoke-Auth waits if the limit is reached.
+$nulLogin = Invoke-Auth '/api/auth/login' `
+    (New-Body 'nul-login.json' "{ ""email"": ""a\u0000b"", ""password"": ""$Password"" }") `
+    -Headers @('X-Forwarded-For: 198.51.100.17')
+Add-Result 'POST /api/auth/login' 'NUL i e-posten, utan token' 400 $nulLogin.Status
 Test-Call 'Negativt fartygs-id (ruttansvarig)' 404 GET '/api/problems?shipId=-1' -Token $eva | Out-Null
 Test-Call 'Fartygs-id över int.MaxValue' 400 GET '/api/problems?shipId=99999999999' -Token $eva | Out-Null
 Test-Call 'Fartygs-id som text' 400 GET '/api/problems?shipId=abc' -Token $eva | Out-Null

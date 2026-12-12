@@ -104,7 +104,7 @@ Basadressen är `http://localhost:5080`. Mot en annan adress:
   `<script>` i beskrivningen. Kör det mot en databas som får ändras. Med `-SkipWrites` hoppar det över anropen som ska
   lyckas och skriva, och läser i stället seedens öppna problem. Då skickar det bara läsande anrop och skrivande anrop som
   ska nekas. Varje inloggning sparar ändå en refresh token.
-- **Taket för inloggningen.** Skriptet loggar in nio gånger och förnyar tre gånger, och en klient får fem anrop per
+- **Taket för inloggningen.** Skriptet loggar in tio gånger, en av dem med NUL i e-posten, och förnyar tre gånger, och en klient får fem anrop per
   fönster på en minut mot login, refresh och logout
   ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). När det får 429 väntar skriptet så många
   sekunder som `Retry-After` säger, en minut, och försöker en gång till. Taket självt prövas sist, med en e-post som
@@ -178,8 +178,10 @@ enheten och en token som är signerad med API:ts nyckel men har claim som `Token
 
 ## Granskningen i drift (#17)
 
-Granskningen följer [Omfattning](#omfattning). Varje fynd är bevisat med curl innan det räknades, och varje lagning
-har ett test som var rött i CI innan lagningen pushades.
+Granskningen följer [Omfattning](#omfattning). F-1–F-3 är bevisade med curl innan de räknades som fynd. F-4 är en
+lucka mot kravet i #17 på loggning och mot hotmodellens G-1 Repudiation: curl kan inte visa loggen, så luckan är bevisad
+med ett integrationstest som är rött utan loggraden och grönt med den. Varje lagning har ett test som var rött i CI
+innan lagningen pushades.
 
 ### Verktygen
 
@@ -197,12 +199,23 @@ Körda den 12 december 2026 på grenen `fix/17-sakerhetsgranskning`, före lagni
 
 | Fynd | OWASP API Security Top 10 (2023) | Curl som visar det | Rött test | Lagning | Missbruksberättelse |
 |---|---|---|---|---|---|
-| F-1: NUL i `location`, `description`, `closingNote` och `text` gav 500, och andra kontrolltecken sparades | API8 Security Misconfiguration (indata som inte valideras ger serverfel) | `curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary '{"category":"Cabin","location":"Hytt 7312","severity":"Low","description":"a\u0000b"}' <api>/api/problems` gav 500 | `FreeTextTests` (16 fall röda, `f9f6081`) | `[NoControlCharacters]` på de fyra fälten, radbrytning och tabb tillåtna (`e6d4bec`) | MB-6.1 (#138) |
+| F-1: NUL i `location`, `description`, `closingNote` och `text` gav 500, och andra kontrolltecken sparades. I granskningen av #137 hittades samma fel i `email` vid inloggningen, utan token | API8 Security Misconfiguration (indata som inte valideras ger serverfel) | `curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary '{"category":"Cabin","location":"Hytt 7312","severity":"Low","description":"a\u0000b"}' <api>/api/problems` gav 500. Inloggningen: `{"email":"a\u0000b","password":"x"}` mot `/api/auth/login` gav 500 (`PostgresException 22021` från `LoginLock`) | `FreeTextTests` (16 fall röda, `f9f6081`; inloggningen 4 fall röda, `04e74b4`) | `[NoControlCharacters]` på de fyra fälten, radbrytning och tabb tillåtna (`e6d4bec`), och på `LoginRequest.Email` (`4ed210d`) | MB-6.1, MB-6.2 (#138) |
 | F-2: API:t skickade inga säkerhetsheaders (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS) | API8 Security Misconfiguration | `curl -s -D - -o /dev/null <api>/health` visade ingen av headrarna | `SecurityHeadersTests.Every_answer_has_the_security_headers` (`fb0048a`) | `UseSecurityHeaders` sätter headrarna när svaret startar, också på fel, och HSTS utanför Development (`708a002`) | MB-7.1 (#139) |
 | F-3: `Server: Kestrel` i varje svar | API8 Security Misconfiguration | Samma curl visade `Server: Kestrel` | `SecurityHeadersTests.Kestrel_sends_no_server_header` (`fb0048a`) | `AddServerHeader = false` i Kestrels inställningar (`708a002`) | MB-7.2 (#139) |
-| F-4: Ingen loggrad visade vem som rättade ett problem eller försökte nå en annan enhets problem | API8 Security Misconfiguration (bristande loggning, hotmodellens G-1 Repudiation) | Curl kan inte visa loggen. Luckan kommer från hotmodellen, och testet visar att raden saknades | `AuditLogTests` (`be4761e`) | `AuditLog` skriver användarens id (`sub`), handlingen, problemets id och tiden (`ad434a2`) | MB-8.1, MB-8.2 (#140) |
+| F-4 (lucka): Ingen loggrad visade vem som rättade ett problem eller försökte nå en annan enhets problem | API8 Security Misconfiguration (bristande loggning, hotmodellens G-1 Repudiation) | Inte med curl, eftersom curl inte kan visa loggen. Luckan kommer från kravet i #17 och hotmodellen, och testet var rött utan loggraden | `AuditLogTests` (`be4761e`) | `AuditLog` skriver användarens id (`sub`), handlingen, problemets id och tiden (`ad434a2`) | MB-8.1, MB-8.2 (#140) |
 
 F-1–F-3 bevisades med curl mot API:t lokalt den 12 december 2026 och i drift i [före-körningen](#före-körningen-i-drift).
+Felet i inloggningen hittades i granskningen av #137, inte i före-körningen, och prövas i drift i efter-körningen.
+
+**Request-DTO:er med strängfält**, genomgångna efter fyndet i inloggningen:
+
+| Fält | Regel | Varför |
+|---|---|---|
+| `ProblemFormRequest.Location`, `.Description`, `CloseProblemRequest.ClosingNote`, `CreateHandoverNoteRequest.Text` | `[NoControlCharacters]` | Fritext som sparas i PostgreSQL. Radbrytning och tabb är tillåtna |
+| `LoginRequest.Email` | `[NoControlCharacters]` | Söks i databasen (`LoginLock` och Identity) |
+| `LoginRequest.Password` | Ingen | Jämförs bara med hashen och når aldrig databasen som text |
+| `RefreshRequest.RefreshToken` | Ingen | Hashas med SHA-256 till hex innan den söks i databasen |
+| `ArchiveQuery.Q` | Inga kontrolltecken alls, i `Validate` | Avsiktligt strängare än attributet: en söktext har varken radbrytningar eller tabbar |
 
 **HSTS utan `X-Forwarded-Proto`.** #17 föreslog att API:t tar emot `X-Forwarded-Proto`, så att `UseHsts` ser att
 anropet kom över HTTPS. Det gjordes inte. `ForwardedHeaders` läser då proto-listan med samma `ForwardLimit` som
@@ -228,6 +241,9 @@ Körd i Windows PowerShell 5.1 den 12 december 2026 mot API:t lokalt (`http://lo
 API:t på commit `58d5eae` (alla lagningar, och `main` med arkivet från #125 inmergat), en egen PostgreSQL 17 i Docker och
 en slumpad signeringsnyckel i en miljövariabel. Utan `-SkipWrites` och `-ExpiredToken`. Alla 106 rader gav förväntat
 resultat. Kategorierna i OWASP API Security Top 10 står i tabellen för driften.
+
+Porten var 5180 och inte 5080 som i omfattningen. Det är samma API och samma skript, kört med
+`-BaseUrl http://localhost:5180`.
 
 <details>
 <summary>Tabellen, 106 rader</summary>
@@ -377,8 +393,9 @@ Improper Inventory Management. SQL-injektion och XSS finns inte som egna kategor
 - **Taket med en ny `X-Forwarded-For`** gav 429 vid anrop 6 (rad 110), så en påhittad adress i headern ger inget nytt
   tak. Kontrollen att en annan klient från en annan publik IP-adress samtidigt får 401 gjordes inte: den kräver en andra
   publik adress eller en loggrad med `RemoteIpAddress`, och loggen i Render lästes inte.
-- **Injektionen i arkivet** (rad 38) blockerades av Cloudflares brandvägg med en 403-sida innan den nådde API:t.
-  Lokalt (rad 38–39 i den lokala tabellen) gav samma sökning 200 och 0 träffar, eftersom söktexten är en parameter.
+- **Injektionen i arkivet** (rad 38) gav en HTML-sida med 403, titeln "Blocked" och `Server: cloudflare`, men utan
+  `rndr-id` och `x-render-origin-server` (observerat igen 23:10 UTC). Svaret kom troligen från Cloudflares brandvägg,
+  och anropet nådde varken Render eller API:t. Lokalt (rad 38–39 i den lokala tabellen) gav samma sökning 200 och 0 träffar, eftersom söktexten är en parameter.
 - Raderna "Personal i terminal" och "Skiftledare i terminal" (201) kördes bara lokalt, eftersom de skapar ett problem
   på en annan enhet än M/S Sydvind.
 
@@ -434,7 +451,7 @@ Improper Inventory Management. SQL-injektion och XSS finns inte som egna kategor
 | 35 | `POST /api/handover-notes` | Personal sparar överlämning | 403 | 403 | ja | API5 |  |
 | 36 | `GET /api/archive` | Personal söker i arkivet | 403 | 403 | ja | API5 |  |
 | 37 | `GET /api/archive` | Ruttansvarig söker i arkivet | 200 | 200 | ja | API5 |  |
-| 38 | `GET /api/archive?q=' OR 1=1 --` | Injektion i sökningen (blockerad av Cloudflare med 403) | ingen träff | ingen träff | ja | API8 |  |
+| 38 | `GET /api/archive?q=' OR 1=1 --` | Injektion i sökningen (blockerad av Cloudflare med 403) | ingen träff | ingen träff | ja | API8 | Plattformen (observerat): 403-sidan "Blocked" hade `Server: cloudflare` men varken `rndr-id` eller `x-render-origin-server`, så den kom troligen från Cloudflares brandvägg innan API:t. Injektionen är bevisad lokalt (rad 38–39 där) |
 | 39 | `GET /api/archive` | Arkivet utan sökning har problem (jämförelse) | fler än 0 | fler än 0 | ja | API8 |  |
 | 40 | `GET /api/archive?q=a%00b` | NUL i sökningen | 400 | 400 | ja | API8 |  |
 | 41 | `GET /api/archive?page=0` | Sida 0 | 400 | 400 | ja | API8 |  |
@@ -501,7 +518,7 @@ Improper Inventory Management. SQL-injektion och XSS finns inte som egna kategor
 | 102 | `GET https://servicelogg-demo-web.onrender.com/` | Header X-Content-Type-Options | nosniff | nosniff | ja | API8 |  |
 | 103 | `GET https://servicelogg-demo-web.onrender.com/` | Header X-Frame-Options | DENY | DENY | ja | API8 |  |
 | 104 | `GET https://servicelogg-demo-web.onrender.com/` | Header Referrer-Policy | no-referrer | no-referrer | ja | API8 |  |
-| 105 | `GET https://servicelogg-demo-web.onrender.com/` | Header Strict-Transport-Security | max-age=31536000 | max-age=315360000; includeSubdomains; preload | NEJ | API8 | Plattformen: Render sätter en egen, längre HSTS på Static Site i stället för värdet i `render.yaml`. Inget fynd |
+| 105 | `GET https://servicelogg-demo-web.onrender.com/` | Header Strict-Transport-Security | max-age=31536000 | max-age=315360000; includeSubdomains; preload | NEJ | API8 | Plattformen (observerat): svaret hade `rndr-id` och `max-age=315360000; includeSubdomains; preload` i stället för `max-age=31536000` från `render.yaml`, så HSTS sätts troligen av Render för Static Site. Längre än ett år, inget fynd |
 | 106 | `GET https://servicelogg-demo-web.onrender.com/` | Content-Security-Policy finns | ja | ja | ja | API8 |  |
 | 107 | `POST /api/auth/refresh` | Förnyelse med giltig refresh token | 200 | 200 | ja | API2 |  |
 | 108 | `POST /api/auth/refresh` | Refresh token som redan har använts | 401 | 401 | ja | API2 |  |
