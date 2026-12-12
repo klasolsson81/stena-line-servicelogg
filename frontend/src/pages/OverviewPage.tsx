@@ -35,11 +35,12 @@ function UnitOverview() {
   const { role } = useSignedInSession();
   const savedProblem = useSavedProblem();
   const overview = useOpenProblems();
+  const mayLog = can(role, 'logProblem');
   return (
     <Page title={overview.data?.unitName ?? texts.title}>
       {savedProblem && <SavedProblemNotice problem={savedProblem} />}
       <HandoverCard listFailed={overview.data === undefined && overview.error !== null} />
-      {can(role, 'logProblem') && (
+      {mayLog && (
         <BottomActions spacer={false}>
           <Link to={paths.logProblem} className={`${buttonClassName('primary')} w-full md:w-auto`}>
             <Plus aria-hidden="true" size={24} />
@@ -48,7 +49,7 @@ function UnitOverview() {
         </BottomActions>
       )}
       <UnitProblemsState query={overview} />
-      {can(role, 'logProblem') && <BottomActionsSpacer />}
+      {mayLog && <BottomActionsSpacer />}
     </Page>
   );
 }

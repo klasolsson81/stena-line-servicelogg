@@ -15,4 +15,9 @@ public static class ShiftRule
         problem.ShipId is null
             ? now - problem.CreatedAt >= TerminalShift
             : problem.ReportedDepartureId != currentDepartureId;
+
+    // An open problem with High is flagged in V-2 once its shift has ended (US-2.3, KF-11, 1 dec 4).
+    public static bool IsFlagged(Problem problem, int? currentDepartureId, DateTimeOffset now) =>
+        problem is { Status: ProblemStatus.Open, Severity: ProblemSeverity.High }
+        && HasEnded(problem, currentDepartureId, now);
 }
