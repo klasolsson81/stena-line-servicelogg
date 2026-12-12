@@ -34,6 +34,10 @@ public class FakeProblemRepository : IProblemRepository
             && p.Status == ProblemStatus.Open
             && (unit.Type == UnitType.Ship ? p.ShipId : p.TerminalId) == unit.Id)));
 
+    // The list holds the problems themselves, so a change to the problem that is found is saved at once.
+    public Task<Problem?> FindOpenOnUnitToChangeAsync(Guid id, Unit unit, CancellationToken cancellationToken) =>
+        FindOpenOnUnitAsync(id, unit, cancellationToken);
+
     private static Problem? WithDetails(Problem? problem)
     {
         if (problem is null)

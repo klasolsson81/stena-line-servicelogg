@@ -1,12 +1,5 @@
-using Servicelogg.Api.Domain;
-
 namespace Servicelogg.Api.Dtos;
 
-// Stub so that the tests of US-1.3 compile.
-public sealed record UpdateProblemRequest
-{
-    public ProblemCategory? Category { get; init; }
-    public string? Location { get; init; }
-    public ProblemSeverity? Severity { get; init; }
-    public string? Description { get; init; }
-}
+// PUT /api/problems/{id}: the same four fields and rules as when the problem was logged. The status changes only
+// when a shift leader closes the problem.
+public sealed record UpdateProblemRequest : ProblemFormRequest;

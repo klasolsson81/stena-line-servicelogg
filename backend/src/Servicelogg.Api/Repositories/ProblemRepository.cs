@@ -16,10 +16,14 @@ public class ProblemRepository(AppDbContext db) : IProblemRepository
 
     // The unit and the status are part of the WHERE clause, so a problem outside them is never read (#42).
     public Task<Problem?> FindOpenOnUnitAsync(Guid id, Unit unit, CancellationToken cancellationToken) =>
-        WithDetails()
-            .Where(p => p.Status == ProblemStatus.Open)
-            .Where(OnUnit(unit))
-            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+        OpenOnUnit(WithDetails(), unit).FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+    // AsTracking after WithDetails' AsNoTracking: the last of them decides.
+    public Task<Problem?> FindOpenOnUnitToChangeAsync(Guid id, Unit unit, CancellationToken cancellationToken) =>
+        OpenOnUnit(WithDetails().AsTracking(), unit).FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+    private static IQueryable<Problem> OpenOnUnit(IQueryable<Problem> problems, Unit unit) =>
+        problems.Where(p => p.Status == ProblemStatus.Open).Where(OnUnit(unit));
 
     // Ships and terminals have ids of their own, so the unit's type decides which column its id is compared with.
     private static Expression<Func<Problem, bool>> OnUnit(Unit unit) => unit.Type switch

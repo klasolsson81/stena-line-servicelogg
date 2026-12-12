@@ -52,13 +52,64 @@ public class ProblemService(IProblemRepository problems, IDepartureRepository de
     public async Task<ProblemDto?> GetAsync(CurrentUser user, Guid id, CancellationToken cancellationToken)
     {
         var problem = await FindVisibleAsync(user, id, cancellationToken);
-        return problem is null ? null : ProblemDto.From(problem);
+        return problem is null
+            ? null
+            : ProblemDto.From(problem, await CanEditAsync(user, problem, cancellationToken));
     }
 
-    // Stub so that the tests of US-1.3 compile.
-    public Task<ProblemResult> UpdateAsync(
-        CurrentUser user, Guid id, UpdateProblemRequest request, CancellationToken cancellationToken) =>
-        Task.FromResult(new ProblemResult(ProblemOutcome.NotFound));
+    // Only the four fields of the form change. The unit, the departure, the creator, the time and the status stay
+    // (MB-2.3).
+    public async Task<ProblemResult> UpdateAsync(
+        CurrentUser user, Guid id, UpdateProblemRequest request, CancellationToken cancellationToken)
+    {
+        var unit = user.Unit
+            ?? throw new InvalidOperationException("The UnitStaff policy lets only users with a unit in.");
+        var problem = await problems.FindOpenOnUnitToChangeAsync(id, unit, cancellationToken);
+        if (problem is null)
+        {
+            return ProblemResult.NotFound;
+        }
+
+        if (!await CanEditAsync(user, problem, cancellationToken))
+        {
+            return ProblemResult.Forbidden;
+        }
+
+        // [ApiController] has validated the request, so all four fields are set.
+        problem.Category = request.Category!.Value;
+        problem.Location = request.Location!;
+        problem.Severity = request.Severity!.Value;
+        problem.Description = request.Description!;
+        await problems.SaveChangesAsync(cancellationToken);
+        return ProblemResult.Done(ProblemDto.From(problem, canEdit: true));
+    }
+
+    // An open problem may be changed by a shift leader, and by the staff member who created it until the shift has
+    // ended (US-1.3, KF-6, KF-11). Staff and shift leaders only ever get the open problems on their own unit, and the
+    // route manager changes nothing.
+    private async Task<bool> CanEditAsync(CurrentUser user, Problem problem, CancellationToken cancellationToken)
+    {
+        if (problem.Status != ProblemStatus.Open || user.Role == Roles.RouteManager)
+        {
+            return false;
+        }
+
+        if (user.Role == Roles.ShiftLeader)
+        {
+            return true;
+        }
+
+        if (problem.CreatedById != user.Id)
+        {
+            return false;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var currentDepartureId = problem.ShipId is { } shipId
+            ? await departures.FindCurrentIdAsync(shipId, now, cancellationToken)
+            : null;
+        return !ShiftRule.HasEnded(problem, currentDepartureId, now);
+    }
 
     // The route manager sees the whole route, also the closed problems. Staff and shift leaders see the open problems
     // on their own unit (#33). A user who is neither sees nothing.
