@@ -5,9 +5,9 @@ import { useSignedInSession } from '../auth/session';
 import { Alert } from '../components/Alert';
 import { BottomActions } from '../components/BottomActions';
 import { buttonClassName } from '../components/button';
-import { MessageText, type Message } from '../components/MessageText';
+import { MessageText } from '../components/MessageText';
 import { Page } from '../components/Page';
-import { ApiError } from '../lib/apiClient';
+import { apiErrorMessage } from '../lib/apiErrorMessage';
 import { focusInView } from '../lib/focus';
 import { rejectedFields } from '../lib/rejectedFields';
 import { paths } from '../paths';
@@ -51,7 +51,13 @@ export function LogProblemPage() {
     ...missing,
   };
   const message =
-    Object.keys(missing).length > 0 ? texts.errors.invalidFields : errorMessage(create.error);
+    Object.keys(missing).length > 0
+      ? texts.errors.invalidFields
+      : apiErrorMessage(create.error, texts.errors, {
+          400: texts.errors.invalidFields,
+          403: texts.errors.forbidden,
+          409: texts.errors.noOngoingDeparture,
+        });
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,21 +115,4 @@ export function LogProblemPage() {
       </Page>
     </div>
   );
-}
-
-function errorMessage(error: Error | null): Message | null {
-  if (!error) return null;
-  if (!(error instanceof ApiError)) return texts.errors.other;
-  if (error.kind === 'timeout') return texts.errors.timeout;
-  if (error.kind === 'network') return texts.errors.network;
-  switch (error.status) {
-    case 400:
-      return texts.errors.invalidFields;
-    case 403:
-      return texts.errors.forbidden;
-    case 409:
-      return texts.errors.noOngoingDeparture;
-    default:
-      return texts.errors.other;
-  }
 }
