@@ -321,9 +321,9 @@ alla fel skickas som ProblemDetails och all tid läses från `TimeProvider` (#37
 ### Refresh token och utloggning
 
 En access token går inte att återkalla innan den går ut, och därför gäller den bara 15 minuter. En refresh token låter
-användaren få ett nytt par utan att logga in igen, och den går att återkalla (#44). Klienten förnyar inte med den i
-version 1 (#43): en utgången access token leder till inloggningssidan. Klienten skickar den bara till logout, så att
-kedjan återkallas när användaren loggar ut.
+användaren få ett nytt par utan att logga in igen, och den går att återkalla (#44). Klienten förnyar med den när API:t
+svarar 401 på ett anrop med access token (#114), se [Tokenlagringen](#tokenlagringen), och skickar den till logout, så
+att kedjan återkallas när användaren loggar ut.
 
 - **Tokenen** är 32 slumpade byte (`RandomNumberGenerator`) i Base64Url. Bara SHA-256-hashen sparas, som hex med 64
   tecken. SHA-256 räcker utan salt och långsam hashning, eftersom 32 slumpade byte inte går att gissa som ett
@@ -367,7 +367,7 @@ kedjan återkallas när användaren loggar ut.
 
 Byggd i #43. React-appen håller access token och refresh token **i minnet**, i sessionsmodulen
 `frontend/src/auth/session.ts`, och aldrig i `localStorage`, `sessionStorage` eller en cookie. Refresh token används
-bara när användaren loggar ut (#44). Inget av alternativen är helt säkert, så valet är en avvägning:
+för att förnya access token (#114) och när användaren loggar ut (#44). Inget av alternativen är helt säkert, så valet är en avvägning:
 
 | Var tokenen ligger | Skyddar mot | Skyddar inte mot | När sidan laddas om |
 |---|---|---|---|
@@ -381,7 +381,7 @@ bara när användaren loggar ut (#44). Inget av alternativen är helt säkert, s
   utloggad.
 - En stulen access token gäller bara i 15 minuter (#41). En HttpOnly-cookie skyddar bättre mot XSS, men kräver att
   API:t sätter och läser cookien och har CSRF-skydd, och #41 skickar tokenen som JSON. Refresh token kommer i
-  bodyn (#44), och klienten håller den bara i minnet och skickar den bara till logout, se
+  bodyn (#44), och klienten håller den bara i minnet och skickar den bara till refresh och logout, se
   [Refresh token och utloggning](#refresh-token-och-utloggning).
 
 **Vad minnet inte skyddar mot:** ett skript som körs på sidan. Det kan lägga sig runt `fetch` och läsa båda tokenerna
@@ -395,8 +395,18 @@ efterhand. XSS måste därför stoppas av andra lager, se [G-3](hotmodell.md#g-3
 **Vad det betyder för användaren:**
 - **Omladdning och ny flik:** sessionen är tom. `RequireSession` skickar till inloggningen, och efter inloggningen
   kommer användaren till rollens startvy.
-- **Utgången token:** nästa anrop får 401. `apiFetch` tömmer sessionen, och inloggningen visar *Du har loggats ut.
-  Logga in igen.* Inloggningsanropet skickas utan token, så ett misslyckat försök tömmer ingenting.
+- **Utgången token (#114):** nästa anrop får 401. `apiFetch` förnyar då en gång med refresh token via
+  `POST /api/auth/refresh`, sparar det nya paret bara i minnet och gör om anropet med samma body. Användaren märker
+  ingenting, och det som skrivits i V-3 sparas. Förnyelsen sker bara när API:t svarar 401, aldrig i förväg eller med
+  en timer.
+  - **En förnyelse i taget.** Anrop som får 401 samtidigt delar på samma förnyelse. Varje refresh token fungerar en
+    gång, så två förnyelser med samma token ser ut som en återanvändning och återkallar kedjan (#44). Ett anrop som
+    får sitt 401 först när förnyelsen är klar, med den gamla tokenen, görs om med det nya paret utan en ny förnyelse.
+  - **När förnyelsen misslyckas:** ett 401, 429 eller nätverksfel från förnyelsen, eller ett nytt 401 på det
+    omgjorda anropet, tömmer sessionen. Inloggningen visar *Du har loggats ut. Logga in igen.* Anropet görs aldrig
+    om mer än en gång. Har användaren hunnit logga ut under förnyelsen kastas det nya paret bort.
+  - **Auth-anropen förnyas aldrig.** Inloggningen, förnyelsen och utloggningen skickas utan access token, och ett 401
+    därifrån (fel lösenord, en refresh token som inte gäller) tömmer ingenting.
 - **Logga ut:** sessionen töms direkt, också när anropet misslyckas, så att nästa person på enheten börjar
   utloggad. Sedan skickar klienten refresh token till `POST /api/auth/logout`, utan access token, och API:t
   återkallar hela kedjan. Misslyckas anropet gäller kedjan tills den går ut, i högst 7 dagar från inloggningen, och
