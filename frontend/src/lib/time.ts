@@ -11,3 +11,26 @@ const dateTime = new Intl.DateTimeFormat('sv-SE', {
 export function formatDateTime(utc: string): string {
   return dateTime.format(new Date(utc));
 }
+
+const day = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Stockholm',
+  day: 'numeric',
+  month: 'short',
+});
+
+const dayWithYear = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Stockholm',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
+// "9 dec." for a UTC time from the API, or for a Date.
+export function formatDay(utc: string | Date): string {
+  return day.format(new Date(utc));
+}
+
+// "9 dec. 2026".
+export function formatDayWithYear(utc: string | Date): string {
+  return dayWithYear.format(new Date(utc));
+}

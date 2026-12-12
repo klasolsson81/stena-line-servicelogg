@@ -1,7 +1,7 @@
 import type { UnitType } from '../auth/session';
 import type { Message } from '../components/MessageText';
 import { apiErrorTitles } from '../lib/apiClient';
-import type { NewProblem, ProblemCategory } from './problem';
+import type { NewProblem, ProblemCategory, ProblemStatus } from './problem';
 
 export const categoryLabels: Record<ProblemCategory, string> = {
   Cabin: 'Hytt',
@@ -75,4 +75,10 @@ export const savedProblemTexts = {
     departure
       ? `Loggat ${time} på ${unitName}, avgången ${departure.time} från ${departure.from} till ${departure.to}.`
       : `Loggat ${time} på ${unitName}.`,
+};
+
+export const statusLabels: Record<ProblemStatus, string> = {
+  Open: 'Öppen',
+  Fixed: 'Åtgärdad',
+  CannotBeFixedOnboard: 'Kan inte åtgärdas ombord',
 };
