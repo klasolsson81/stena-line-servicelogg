@@ -18,7 +18,7 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
     {
         var problem = await problemService.CreateAsync(CurrentUser.From(User), request, cancellationToken);
         return problem is null
-            ? Problem(title: "Fartyget har ingen pågående avgång.", statusCode: StatusCodes.Status409Conflict)
+            ? NoCurrentDeparture()
             : CreatedAtAction(nameof(Get), new { id = problem.Id }, problem);
     }
 
@@ -29,6 +29,26 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
     {
         var problem = await problemService.GetAsync(CurrentUser.From(User), id, cancellationToken);
         return problem is null ? NotFound() : Ok(problem);
+    }
+
+    // Every role sees an overview, so the fallback policy is enough. UnitChoice decides the unit (MB-1.3), and a
+    // unit that does not exist gives 404.
+    [HttpGet]
+    public async Task<ActionResult<UnitProblemsDto>> GetOpen(
+        [FromQuery] UnitQuery query, CancellationToken cancellationToken)
+    {
+        var user = CurrentUser.From(User);
+        var choice = UnitChoice.For(user, query);
+        if (!choice.IsValid)
+        {
+            ModelState.AddModelError("unit", UnitChoice.Error);
+            return ValidationProblem(ModelState);
+        }
+
+        var overview = choice.Unit is { } unit
+            ? await problemService.GetOpenAsync(user, unit, cancellationToken)
+            : null;
+        return overview is null ? NotFound() : Ok(overview);
     }
 
     // Staff correct their own open problem during the shift, shift leaders every open problem on their unit (US-1.3).
@@ -47,4 +67,23 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
             _ => NotFound(),
         };
     }
+
+    // The policy gives 403 to staff and the route manager before the body is read (AK-2.1.4, MB-2.1). There is no
+    // DELETE, so a problem is never deleted and DELETE gives 405 (KF-6).
+    [HttpPost("{id:guid}/close")]
+    [Authorize(Policy = Policies.ShiftLeader)]
+    public async Task<ActionResult<ProblemDto>> Close(
+        Guid id, CloseProblemRequest request, CancellationToken cancellationToken)
+    {
+        var result = await problemService.CloseAsync(CurrentUser.From(User), id, request, cancellationToken);
+        return result.Outcome switch
+        {
+            ProblemOutcome.Done => Ok(result.Problem),
+            ProblemOutcome.Conflict => NoCurrentDeparture(),
+            _ => NotFound(),
+        };
+    }
+
+    private ObjectResult NoCurrentDeparture() =>
+        Problem(title: "Fartyget har ingen pågående avgång.", statusCode: StatusCodes.Status409Conflict);
 }

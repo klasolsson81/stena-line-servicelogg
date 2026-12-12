@@ -1,16 +1,17 @@
-import type { UseQueryResult } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../lib/apiClient';
 import { Alert } from './Alert';
 import { buttonClassName } from './button';
 
-// What QueryState reads from a query, so that a query with several pages fits as well as an ordinary one.
-type QueryLike<T> = Pick<UseQueryResult<T>, 'data' | 'error'> & {
+// What QueryState reads of a query. A UseQueryResult fits, and so do several queries shown as one.
+export interface Loadable<T> {
+  data: T | undefined;
+  error: Error | null;
   refetch: () => Promise<unknown>;
-};
+}
 
 interface QueryStateProps<T> {
-  query: QueryLike<T>;
+  query: Loadable<T>;
   skeleton: ReactNode;
   isEmpty?: (data: NonNullable<T>) => boolean;
   empty?: ReactNode;
