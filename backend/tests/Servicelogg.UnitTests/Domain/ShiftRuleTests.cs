@@ -79,6 +79,57 @@ public class ShiftRuleTests
         Assert.Equal(ended, ShiftRule.HasEnded(problem, currentDepartureId: null, at));
     }
 
+    // A high problem that is still open after its shift is flagged in V-2 (US-2.3, KF-11).
+    [Fact]
+    [Trait("Krav", "AK-2.3.1")]
+    public void On_a_ship_a_high_problem_is_flagged_once_the_next_departure_is_current()
+    {
+        var problem = OnShip();
+        problem.Severity = ProblemSeverity.High;
+
+        Assert.False(ShiftRule.IsFlagged(problem, ReportedDepartureId, CreatedAt.AddHours(1)));
+        Assert.True(ShiftRule.IsFlagged(problem, NextDepartureId, CreatedAt.AddHours(1)));
+    }
+
+    // Created at 08:00:00 in Stockholm: not flagged at 15:59:59, flagged from 16:00:00.
+    [Theory]
+    [Trait("Krav", "AK-2.3.2")]
+    [InlineData("07:59:59", false)]
+    [InlineData("08:00:00", true)]
+    [InlineData("1.00:00:00", true)]
+    public void In_a_terminal_a_high_problem_is_flagged_from_eight_hours_after_it_was_created(
+        string elapsed, bool flagged)
+    {
+        var problem = InTerminal();
+        problem.Severity = ProblemSeverity.High;
+        var now = CreatedAt + TimeSpan.Parse(elapsed, CultureInfo.InvariantCulture);
+
+        Assert.Equal(flagged, ShiftRule.IsFlagged(problem, currentDepartureId: null, now));
+    }
+
+    [Theory]
+    [InlineData(ProblemSeverity.Medium)]
+    [InlineData(ProblemSeverity.Low)]
+    public void Only_a_high_problem_is_flagged(ProblemSeverity severity)
+    {
+        var problem = OnShip();
+        problem.Severity = severity;
+
+        Assert.False(ShiftRule.IsFlagged(problem, NextDepartureId, CreatedAt.AddHours(1)));
+    }
+
+    [Theory]
+    [InlineData(ProblemStatus.Fixed)]
+    [InlineData(ProblemStatus.CannotBeFixedOnboard)]
+    public void A_closed_problem_is_not_flagged(ProblemStatus status)
+    {
+        var problem = OnShip();
+        problem.Severity = ProblemSeverity.High;
+        problem.Status = status;
+
+        Assert.False(ShiftRule.IsFlagged(problem, NextDepartureId, CreatedAt.AddHours(1)));
+    }
+
     private static Problem OnShip() => new()
     {
         ShipId = 1,

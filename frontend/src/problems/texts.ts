@@ -95,6 +95,8 @@ export const overviewTexts = {
   to: 'till',
   listTitle: 'Öppna problem',
   order: 'Hög först',
+  // B Fält: a High problem that has been open for more than one shift (US-2.3).
+  overdue: 'Öppen mer än ett skift',
   empty: 'Inga öppna problem på enheten.',
   assignee: (name: string) => `Ansvarig: ${name}`,
   readOnly:

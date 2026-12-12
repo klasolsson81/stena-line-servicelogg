@@ -194,6 +194,51 @@ public class OpenProblemsTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    // A high problem logged on the current departure is flagged when the ship's next departure is current, in the
+    // list and in the problem itself. A medium problem from the same departure is not.
+    [Fact]
+    [Trait("Krav", "AK-2.3.1")]
+    public async Task On_a_ship_a_high_problem_is_flagged_when_the_next_departure_is_current()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        await DeleteOpenProblemsAsync(api, Nordvind);
+        var high = await AddOpenProblemAsync(api, ProblemSeverity.High, "08:30");
+        await AddOpenProblemAsync(api, ProblemSeverity.Medium, "08:45");
+        var during = await GetAsync(await api.LoggedInAs(SeedAccounts.HenrikBerg));
+
+        api.Time.Advance(await UntilCurrentDepartureArrivesAsync(api));
+        var henrik = await api.LoggedInAs(SeedAccounts.HenrikBerg);
+        var after = await GetAsync(henrik);
+        var single = await henrik.GetAsync($"/api/problems/{high}", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, during.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, after.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, single.StatusCode);
+        Assert.Equal([false, false], Flags(await ReadBodyAsync(during)));
+        Assert.Equal([true, false], Flags(await ReadBodyAsync(after)));
+        Assert.True((await ReadBodyAsync(single))["isFlagged"]?.GetValue<bool>());
+    }
+
+    // Logged at 08:00:00 in Stockholm: not flagged at 15:59:59, flagged at 16:00:00.
+    [Theory]
+    [Trait("Krav", "AK-2.3.2")]
+    [InlineData("15:59:59", false)]
+    [InlineData("16:00:00", true)]
+    public async Task In_a_terminal_a_high_problem_is_flagged_from_eight_hours_after_it_was_logged(
+        string stockholmTime, bool flagged)
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        await DeleteOpenProblemsAsync(api, Gothenburg);
+        await AddHighProblemInGothenburgAsync(api, "08:00:00");
+
+        // ApiFactory.StartTime is 09:00 in Stockholm.
+        api.Time.Advance(TimeSpan.Parse(stockholmTime, CultureInfo.InvariantCulture) - TimeSpan.FromHours(9));
+        var response = await GetAsync(await api.LoggedInAs(SeedAccounts.KarinSjo));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal([flagged], Flags(await ReadBodyAsync(response)));
+    }
+
     // The open problems on the unit in the order of AK-1.2.1, computed here from the database.
     private static async Task<List<Guid>> ExpectedIdsAsync(ApiFactory api, string unit)
     {
@@ -205,9 +250,9 @@ public class OpenProblemsTests(PostgresFixture postgres)
         return open.OrderByDescending(p => p.Severity).ThenBy(p => p.CreatedAt).Select(p => p.Id).ToList();
     }
 
-    private static Task DeleteOpenProblemsAsync(ApiFactory api, string ship) =>
+    private static Task DeleteOpenProblemsAsync(ApiFactory api, string unit) =>
         api.QueryDatabaseAsync(db => db.Problems
-            .Where(p => p.Ship!.Name == ship && p.Status == ProblemStatus.Open)
+            .Where(p => (p.Ship!.Name == unit || p.Terminal!.Name == unit) && p.Status == ProblemStatus.Open)
             .ExecuteDeleteAsync(TestContext.Current.CancellationToken));
 
     // An open problem on M/S Nordvind's current departure, logged by Malin Lind at the time in Stockholm that day.
@@ -240,6 +285,42 @@ public class OpenProblemsTests(PostgresFixture postgres)
             return problem.Id;
         });
 
+    // From now until M/S Nordvind's current departure arrives, when the next departure becomes current.
+    private static async Task<TimeSpan> UntilCurrentDepartureArrivesAsync(ApiFactory api)
+    {
+        var now = api.Time.GetUtcNow();
+        var arrivesAt = await api.QueryDatabaseAsync(db => db.Departures
+            .Where(d => d.Ship.Name == Nordvind && d.ArrivesAt > now)
+            .OrderBy(d => d.ArrivesAt)
+            .Select(d => d.ArrivesAt)
+            .FirstAsync(TestContext.Current.CancellationToken));
+        return arrivesAt - now;
+    }
+
+    // An open problem with High in Terminal Göteborg, logged by Patrik Holm at the time in Stockholm that day.
+    private static Task<Guid> AddHighProblemInGothenburgAsync(ApiFactory api, string stockholmTime) =>
+        api.QueryDatabaseAsync(async db =>
+        {
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var gothenburg = await db.Terminals.SingleAsync(t => t.Name == Gothenburg, cancellationToken);
+            var patrik = await db.Users.SingleAsync(u => u.Email == SeedAccounts.PatrikHolm, cancellationToken);
+            var problem = new Problem
+            {
+                TerminalId = gothenburg.Id,
+                Category = ProblemCategory.SignageAndWayfinding,
+                Location = "Incheckningen",
+                Severity = ProblemSeverity.High,
+                Description = "Ett problem i AK-2.3.2",
+                Status = ProblemStatus.Open,
+                CreatedById = patrik.Id,
+                CreatedAt = api.Time.GetUtcNow()
+                    + TimeSpan.Parse(stockholmTime, CultureInfo.InvariantCulture) - TimeSpan.FromHours(9),
+            };
+            db.Problems.Add(problem);
+            await db.SaveChangesAsync(cancellationToken);
+            return problem.Id;
+        });
+
     private static Task<HttpResponseMessage> GetAsync(HttpClient client, string query = "") =>
         client.GetAsync($"/api/problems{query}", TestContext.Current.CancellationToken);
 
@@ -248,6 +329,9 @@ public class OpenProblemsTests(PostgresFixture postgres)
 
     private static List<Guid> Ids(JsonObject body) =>
         body["problems"]!.AsArray().Select(p => p!["id"]!.GetValue<Guid>()).ToList();
+
+    private static List<bool> Flags(JsonObject body) =>
+        body["problems"]!.AsArray().Select(p => p!["isFlagged"]!.GetValue<bool>()).ToList();
 
     private static string? Text(JsonNode? node, string field) => node?[field]?.GetValue<string>();
 }

@@ -29,6 +29,8 @@ function problem(id: string, severity: string, location: string, createdAt: stri
     createdAt,
     closedByName: null,
     closedAt: null,
+    isFlagged: false,
+    canEdit: false,
   };
 }
 
@@ -101,6 +103,13 @@ function requestedPaths(fetchMock: ReturnType<typeof respondByPath>) {
   });
 }
 
+const newHigh = problem(
+  '0b6f1c2e-1111-4a5b-8c6d-000000000004',
+  'High',
+  'Wifi däck 8',
+  '2026-11-16T07:40:00Z',
+);
+
 function problemRows() {
   return within(screen.getByRole('list', { name: /Öppna problem/ })).getAllByRole('listitem');
 }
@@ -120,6 +129,27 @@ describe('Översikt för enheten (V-2)', () => {
     ]);
     expect(screen.getByRole('heading', { level: 2, name: /Öppna problem 3/ })).toBeVisible();
     expect(screen.getByText('Hög först')).toBeVisible();
+  });
+
+  it('AK-2.3.1: markerar ett Hög-problem som varit öppet mer än ett skift, och bara det', async () => {
+    signInAs('Skiftledare');
+    respondByPath({
+      '/api/problems': () =>
+        jsonResponse(200, {
+          ...nordvind,
+          problems: [{ ...high, isFlagged: true }, newHigh, medium, low],
+        }),
+    });
+    // A High problem from the current shift has no mark: the mark comes from isFlagged, not from the severity.
+
+    renderAt('/');
+
+    await screen.findByRole('heading', { level: 1, name: 'M/S Nordvind' });
+    const [flagged, ...others] = problemRows();
+    expect(within(flagged).getByText('Öppen mer än ett skift')).toBeVisible();
+    for (const row of others) {
+      expect(within(row).queryByText('Öppen mer än ett skift')).not.toBeInTheDocument();
+    }
   });
 
   it('visar plats, beskrivning, kategori, tid och vem som loggade problemet på raden', async () => {
@@ -223,6 +253,20 @@ describe('Översikt för enheten (V-2)', () => {
     expect(
       logProblem.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  // In a phone the bar is fixed at the bottom. The space that keeps the end of the list above it
+  // must come after the list, not between the heading and the list.
+  it('lämnar plats för knappraden efter listan, inte ovanför den', async () => {
+    signInAs('Personal');
+    respondByPath({ '/api/problems': () => jsonResponse(200, nordvind) });
+
+    renderAt('/');
+
+    const list = await screen.findByRole('list', { name: /Öppna problem/ });
+    const spacer = document.querySelector('[data-dock-spacer]');
+    expect(spacer).not.toBeNull();
+    expect(list.compareDocumentPosition(spacer!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('MB-1.3: frågar inte efter fartyg och terminaler för personal, eftersom API:t läser enheten ur tokenen', async () => {

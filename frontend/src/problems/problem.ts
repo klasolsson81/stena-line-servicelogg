@@ -45,6 +45,8 @@ export interface Problem {
   createdAt: string;
   closedByName: string | null;
   closedAt: string | null;
+  // An open problem with High that has been open for more than one shift (US-2.3, KF-11).
+  isFlagged: boolean;
   // Whether the signed-in user may change the problem, as the API decides it (US-1.3).
   canEdit: boolean;
 }
