@@ -7,4 +7,6 @@ export const paths = {
   newHandoverNote: '/handover-notes/new',
   recurringProblems: '/recurring-problems',
   archive: '/archive',
+  publicDepartures: '/departures',
+  publicDeparture: (id: string) => `/departures/${id}`,
 };

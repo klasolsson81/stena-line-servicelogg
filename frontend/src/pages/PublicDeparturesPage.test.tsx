@@ -56,7 +56,11 @@ describe('Publik avgångssida (V-10)', () => {
     ).toBeVisible();
     expect(screen.getByText('Välj din avgång för att se meddelandena.')).toBeVisible();
 
-    await user.click(await within(departures()).findByRole('link', { name: /14:00/ }));
+    await user.click(
+      within(await screen.findByRole('list', { name: /Välj avgång i dag/ })).getByRole('link', {
+        name: /14:00/,
+      }),
+    );
     expect(await screen.findByText(restaurant.text)).toBeVisible();
     expect(within(departures()).getByRole('link', { name: /14:00/ })).toHaveAttribute(
       'aria-current',

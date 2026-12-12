@@ -10,6 +10,8 @@ export const loginTexts = {
   submit: 'Logga in',
   submitting: 'Loggar in …',
   noAccount: 'Inget konto? Kontot läggs upp åt dig. Det går inte att registrera sig här.',
+  passenger: 'Är du passagerare?',
+  publicDepartures: 'Se meddelanden för din avgång',
   signedOutAfter401: 'Du har loggats ut. Logga in igen.',
   serverStarting: {
     title: 'Servern startar …',
