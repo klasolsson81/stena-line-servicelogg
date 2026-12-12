@@ -1,5 +1,6 @@
 using Servicelogg.Api.Domain;
 using Servicelogg.Api.Dtos;
+using Servicelogg.Api.Repositories;
 
 namespace Servicelogg.Api.Services;
 
@@ -11,18 +12,22 @@ public static class RecurringProblemRanking
     private const int MinOccurrences = 2;
 
     // The problems are the ones in the window. A closed problem counts like an open one, also one that cannot be
-    // fixed on board (AK-3.1.1).
-    public static IReadOnlyList<RecurringProblemDto> TopFive(IEnumerable<Problem> problems) =>
+    // fixed on board (AK-3.1.1). Equal count and time are ordered by the combination itself, so that the order does
+    // not depend on the order that the database returned the problems in.
+    public static IReadOnlyList<RecurringProblemDto> TopFive(IEnumerable<ProblemOccurrence> problems) =>
         problems
             .GroupBy(problem => (problem.Category, Location: ProblemLocation.Normalize(problem.Location)))
             .Where(group => group.Count() >= MinOccurrences)
-            .Select(ToDto)
-            .OrderByDescending(recurring => recurring.Count)
-            .ThenByDescending(recurring => recurring.LastReportedAt)
+            .Select(group => (group.Key, Recurring: ToDto(group)))
+            .OrderByDescending(entry => entry.Recurring.Count)
+            .ThenByDescending(entry => entry.Recurring.LastReportedAt)
+            .ThenBy(entry => entry.Key.Category)
+            .ThenBy(entry => entry.Key.Location, StringComparer.Ordinal)
+            .Select(entry => entry.Recurring)
             .Take(MaxShown)
             .ToList();
 
-    private static RecurringProblemDto ToDto(IGrouping<(ProblemCategory Category, string Location), Problem> group)
+    private static RecurringProblemDto ToDto(IGrouping<(ProblemCategory Category, string Location), ProblemOccurrence> group)
     {
         var newestFirst = group.OrderByDescending(problem => problem.CreatedAt).ToList();
         var latest = newestFirst[0];
