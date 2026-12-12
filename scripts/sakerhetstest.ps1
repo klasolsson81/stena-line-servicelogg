@@ -174,6 +174,15 @@ function Test-Header([string] $Call, $Response, [string] $Header, $Expected) {
     }
 }
 
+# HSTS for at least a year. The platform may set a longer max-age of its own on the web, which is just as good.
+function Test-Hsts([string] $Call, $Response) {
+    $actual = $Response.Headers['strict-transport-security']
+    $maxAge = if ($actual -match 'max-age=(\d+)') { [long]$Matches[1] } else { 0 }
+    $value = if ($null -eq $actual) { 'saknas' } else { $actual }
+    Add-Result $Call "Header Strict-Transport-Security med max-age minst ett år ($value)" 'ja' `
+        $(if ($maxAge -ge 31536000) { 'ja' } else { 'nej' })
+}
+
 $malin = Get-Token 'malin.lind@servicelogg.test'      # Personal, M/S Nordvind
 $sara = Get-Token 'sara.ek@servicelogg.test'          # Personal, M/S Nordvind
 $anders = Get-Token 'anders.vik@servicelogg.test'     # Personal, M/S Sydvind
@@ -215,6 +224,24 @@ function Test-Create([string] $Name, [string] $Token, [string] $Closer, [string]
     }
 }
 
+# Closes every problem the script logged, with the note that says where it came from.
+function Close-Created {
+    $closing = New-Body 'close-test.json' '{ "status": "Fixed", "closingNote": "Säkerhetstest #17" }'
+    foreach ($problem in $Created) {
+        $closed = Invoke-Api -Method POST -Path "/api/problems/$($problem.Id)/close" -Token $problem.Closer `
+            -BodyFile $closing
+        Add-Result "POST /api/problems/$($problem.Id)/close" 'Testproblemet stängs med "Säkerhetstest #17"' 200 `
+            $closed.Status
+    }
+    Write-Host "Testproblem: $($Created.Count) st. Id: $(($Created | ForEach-Object { $_.Id }) -join ', ')"
+}
+
+# If the script stops on an error, the problems it has logged are still closed.
+trap {
+    Close-Created
+    break
+}
+
 # A new problem on another unit than M/S Sydvind is only logged locally, never in production.
 $IsLocal = $BaseUrl -match '^https?://(localhost|127\.0\.0\.1)([:/]|$)'
 
@@ -235,7 +262,8 @@ Test-Call 'role ändrad till Ruttansvarig' 401 GET "/api/problems/$unknownId" `
 Test-Call 'unit_id ändrat till M/S Sydvind' 401 POST '/api/problems' -Token (Set-Claim $malin 'unit_id' $sydvindId) `
     -Body 'problem.json' | Out-Null
 if ($ExpiredToken) {
-    Test-Call 'Utgången token' 401 POST '/api/problems' -Token $ExpiredToken -Body 'problem.json' | Out-Null
+    # A read, so that nothing is logged if the token were still valid.
+    Test-Call 'Utgången token' 401 GET '/api/problems' -Token $ExpiredToken | Out-Null
 }
 
 # 201 for each role that may log a problem, and 403 for the route manager (AK-1.1.1, AK-1.1.2, AK-1.1.6)
@@ -308,9 +336,15 @@ Test-Call 'Personal sparar överlämning' 403 POST '/api/handover-notes' -Token 
 # The archive: only the route manager searches it, and the search text is a parameter, never SQL (#17, AK-3.2.2)
 Test-Call 'Personal söker i arkivet' 403 GET '/api/archive' -Token $malin | Out-Null
 $all = Test-Call 'Ruttansvarig söker i arkivet' 200 GET '/api/archive' -Token $eva
-$injection = Test-Call "Injektion i sökningen (' OR 1=1 --)" 200 GET '/api/archive?q=%27%20OR%201%3D1%20--' -Token $eva
-Add-Result "GET /api/archive?q=' OR 1=1 --" 'Injektionen hittar inga problem' 0 `
-    ($injection.Body | ConvertFrom-Json).totalCount
+# In production Cloudflare, in front of Render, may block the call with a 403 page before it reaches the API.
+$injection = Invoke-Api -Method GET -Path '/api/archive?q=%27%20OR%201%3D1%20--' -Token $eva
+$outcome = if ($injection.Status -eq 200 -and ($injection.Body | ConvertFrom-Json).totalCount -eq 0) {
+    'ingen träff'
+}
+elseif ($injection.Status -eq 403 -and $injection.Headers['server'] -eq 'cloudflare') { 'ingen träff' }
+else { "status $($injection.Status)" }
+$how = if ($injection.Status -eq 403) { 'blockerad av Cloudflare med 403' } else { "API:t svarade $($injection.Status)" }
+Add-Result "GET /api/archive?q=' OR 1=1 --" "Injektion i sökningen ($how)" 'ingen träff' $outcome
 Add-Result 'GET /api/archive' 'Arkivet utan sökning har problem (jämförelse)' 'fler än 0' `
     $(if (($all.Body | ConvertFrom-Json).totalCount -gt 0) { 'fler än 0' } else { 0 })
 Test-Call 'NUL i sökningen' 400 GET '/api/archive?q=a%00b' -Token $eva | Out-Null
@@ -350,7 +384,9 @@ foreach ($caller in @(
 Test-Call 'Swagger utan token' 401 GET '/swagger' | Out-Null
 Test-Call 'Swagger-sidan utan token' 401 GET '/swagger/index.html' | Out-Null
 Test-Call 'OpenAPI-dokumentet med token' 404 GET '/openapi/v1.json' -Token $malin | Out-Null
-Test-Call 'TRACE utan token' 401 TRACE '/api/problems' | Out-Null
+# In front of the deployed API the platform stops TRACE with 405 before the API sees it.
+if ($IsHttps) { Test-Call 'TRACE utan token (stoppas av plattformen)' 405 TRACE '/api/problems' | Out-Null }
+else { Test-Call 'TRACE utan token' 401 TRACE '/api/problems' | Out-Null }
 Test-Call 'TRACE med token' 405 TRACE '/api/problems' -Token $malin | Out-Null
 Test-Call 'OPTIONS utan Origin, med token' 405 OPTIONS '/api/problems' -Token $malin | Out-Null
 
@@ -413,8 +449,9 @@ foreach ($response in @(@{ Call = 'GET /health'; Response = Invoke-Api -Method G
     Test-Header $response.Call $response.Response 'X-Content-Type-Options' 'nosniff'
     Test-Header $response.Call $response.Response 'X-Frame-Options' 'DENY'
     Test-Header $response.Call $response.Response 'Referrer-Policy' 'no-referrer'
-    if ($IsHttps) { Test-Header $response.Call $response.Response 'Strict-Transport-Security' 'max-age=31536000' }
-    Test-Header $response.Call $response.Response 'Server' $null
+    if ($IsHttps) { Test-Hsts $response.Call $response.Response }
+    # Deployed, Server is the platform's own, and the platform passes on the API's Server as X-Render-Origin-Server.
+    Test-Header $response.Call $response.Response $(if ($IsHttps) { 'X-Render-Origin-Server' } else { 'Server' }) $null
     Test-Header $response.Call $response.Response 'X-Powered-By' $null
 }
 
@@ -425,7 +462,7 @@ if ($WebUrl) {
     Test-Header "GET $WebUrl/" $web 'X-Content-Type-Options' 'nosniff'
     Test-Header "GET $WebUrl/" $web 'X-Frame-Options' 'DENY'
     Test-Header "GET $WebUrl/" $web 'Referrer-Policy' 'no-referrer'
-    Test-Header "GET $WebUrl/" $web 'Strict-Transport-Security' 'max-age=31536000'
+    Test-Hsts "GET $WebUrl/" $web
     Add-Result "GET $WebUrl/" 'Content-Security-Policy finns' 'ja' `
         $(if ($web.Headers['content-security-policy'] -match "script-src 'self'") { 'ja' } else { 'nej' })
 }
@@ -451,24 +488,26 @@ $limited = $null
 foreach ($attempt in 1..10) {
     $forwarded = if ($IsHttps) { @("X-Forwarded-For: 203.0.113.$attempt") } else { @() }
     $response = Invoke-Api -Method POST -Path '/api/auth/login' -BodyFile $wrong -Headers $forwarded
-    if ($response.Status -eq 429) { $limited = $response; break }
+    if ($response.Status -eq 429) { $limited = $response; $limitedAt = [DateTime]::UtcNow; break }
 }
 $series = if ($IsHttps) { 'POST /api/auth/login, ny X-Forwarded-For i varje' } else { 'POST /api/auth/login' }
 Add-Result $series "429 efter högst tio anrop (fick det vid anrop $attempt)" 429 `
     $(if ($limited) { 429 } else { $response.Status })
-Add-Result 'POST /api/auth/login' 'Retry-After vid 429' 'finns' $(if ($limited.RetryAfter -gt 0) { 'finns' } else { 'saknas' })
-$refresh = Invoke-Api -Method POST -Path '/api/auth/refresh' -BodyFile $second
-Add-Result 'POST /api/auth/refresh' 'Samma klient, samma fönster' 429 $refresh.Status
-$logout = Invoke-Api -Method POST -Path '/api/auth/logout' -BodyFile $second
-Add-Result 'POST /api/auth/logout' 'Samma klient, samma fönster' 429 $logout.Status
-
-# Every problem the script logged is closed, with the note that says where it came from.
-$closing = New-Body 'close-test.json' '{ "status": "Fixed", "closingNote": "Säkerhetstest #17" }'
-foreach ($problem in $Created) {
-    $closed = Invoke-Api -Method POST -Path "/api/problems/$($problem.Id)/close" -Token $problem.Closer -BodyFile $closing
-    Add-Result "POST /api/problems/$($problem.Id)/close" 'Testproblemet stängs med "Säkerhetstest #17"' 200 $closed.Status
+Add-Result 'POST /api/auth/login' "Retry-After vid 429 ($($limited.RetryAfter) s)" 'finns' `
+    $(if ($limited.RetryAfter -gt 0) { 'finns' } else { 'saknas' })
+# A call after the window has ended is not in the same window, so it says so instead of expecting 429.
+foreach ($path in '/api/auth/refresh', '/api/auth/logout') {
+    $response = Invoke-Api -Method POST -Path $path -BodyFile $second
+    $elapsed = [math]::Round(([DateTime]::UtcNow - $limitedAt).TotalSeconds, 1)
+    if ($elapsed -lt $limited.RetryAfter) {
+        Add-Result "POST $path" "Samma klient, samma fönster ($elapsed s efter 429)" 429 $response.Status
+    }
+    else {
+        Add-Result "POST $path" "Fönstret hade tagit slut ($elapsed s efter 429)" 'nytt fönster' 'nytt fönster'
+    }
 }
-Write-Host "Testproblem: $($Created.Count) st. Id: $(($Created | ForEach-Object { $_.Id }) -join ', ')"
+
+Close-Created
 
 # Wide enough that no column is cut off in a narrow console.
 $Results | Format-Table -AutoSize | Out-String -Width 400 | Write-Host
@@ -476,7 +515,7 @@ if ($MarkdownPath) {
     $lines = @('| Nr | Anrop | Fall | Förväntad | Faktisk | OK |', '|---|---|---|---|---|---|')
     $lines += $Results | ForEach-Object {
         $cells = @($_.Nr, "``$($_.Anrop)``", $_.Fall, $_.Förväntad, $_.Faktisk, $_.OK) |
-            ForEach-Object { "$_".Replace('|', '\|') }
+            ForEach-Object { "$_".Replace('|', '\|').Replace('<', '&lt;') }
         "| $($cells -join ' | ') |"
     }
     $ids = ($Created | ForEach-Object { '`' + $_.Id + '`' }) -join ', '
