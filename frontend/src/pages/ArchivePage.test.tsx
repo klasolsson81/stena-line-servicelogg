@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signInAs } from '../test/accounts';
@@ -425,6 +425,42 @@ describe('V-8 Arkiv: stängda problem', () => {
         period: 'all',
       }),
     );
+  });
+
+  it('AK-3.2.1: fokus ligger kvar på Sök efter en sökning, så att tangentbordet inte börjar om', async () => {
+    const user = userEvent.setup();
+    const fetchMock = await openView();
+    await screen.findByRole('table');
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Kategori' }), 'Städ');
+    await user.click(screen.getByRole('button', { name: 'Sök' }));
+
+    await waitFor(() => expect(lastRequest(fetchMock).get('category')).toBe('Cleaning'));
+    await screen.findByRole('table');
+    expect(screen.getByRole('button', { name: 'Sök' })).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'Kategori' })).toHaveDisplayValue('Städ');
+  });
+
+  it('AK-3.2.1: Bakåt ger tillbaka filtren från förra sökningen, även i formuläret', async () => {
+    const user = userEvent.setup();
+    const fetchMock = await openView();
+    await screen.findByRole('table');
+    await user.type(screen.getByRole('searchbox'), 'hytt');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Kategori' }), 'Städ');
+    await user.click(screen.getByRole('button', { name: 'Sök' }));
+    await waitFor(() => expect(lastRequest(fetchMock).get('category')).toBe('Cleaning'));
+
+    await act(() => fetchMock.router.navigate(-1));
+
+    await waitFor(() => expect(lastRequest(fetchMock).has('category')).toBe(false));
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: 'Kategori' })).toHaveDisplayValue('Alla');
+
+    await act(() => fetchMock.router.navigate(1));
+
+    await waitFor(() => expect(lastRequest(fetchMock).get('category')).toBe('Cleaning'));
+    expect(screen.getByRole('searchbox')).toHaveValue('hytt');
+    expect(screen.getByRole('combobox', { name: 'Kategori' })).toHaveDisplayValue('Städ');
   });
 
   it('AK-3.2.1: filtren i adressen fyller formuläret och styr sökningen', async () => {
