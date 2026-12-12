@@ -184,7 +184,7 @@ framåt.
 - **Kostade/begränsningar:**
   - M-2 jämför de senaste 30 dygnen med de 30 dygnen före, per fartyg och för hela rutten, och räknar alla
     kombinationer, inte bara topp fem (06, M-2 Mätmetod; [#136]). Först var planen att jämförelsen mot föregående period
-    skulle räknas med en fråga direkt mot databasen. Det ändrades i [#136]. [SIFFRA: hur M-2 räknades i mätningen, från #16]
+    skulle räknas med en fråga direkt mot databasen. Det ändrades i [#136]. Mätningen i [#16] använde den (källa: `docs/matning.md` i [#144]).
   - Målen (minst 80 % åtgärdade inom ett skift, högst 5 % Hög öppna mer än ett skift, minst 50 % färre upprepade
     anmälningar) gäller skarp drift efter 30–90 dagar. Mot påhittad data verifieras bara mätmetoden (06, M-1 och M-2,
     Tidsram).
@@ -256,7 +256,7 @@ testet. Svar som inte ändrade något (till exempel 4 dec 3, 4 dec 5 och 4 dec 8
 
 - **Hur kedjan går från fråga till test (ett exempel att följa):** KF-11 (ett skift är en avgång) → `ShiftRule`
   ([#120]) → AK-1.3.1–1.3.3 och AK-2.3.1 med tester märkta `[Trait("Krav", "AK-…")]` → markeringen i V-2
-  ([#132]) → M-1 räknas med samma regel ([#134]) → [SIFFRA: M-1 i den driftsatta appen, från #16].
+  ([#132]) → M-1 räknas med samma regel ([#134]) → 15 av 40 problem åtgärdade inom skiftet, 37,5 % (mätt 12 dec 21:15 UTC, `docs/matning.md` i [#144]).
 - **Svar som kunden aldrig gav och som ändå styrde:** terminalens skiftlängd och hur *Kan inte åtgärdas ombord*
   ska räknas i listan och statistiken. De är antaganden och står i
   [02, Frågor som saknar svar](02-kundfragor.md#frågor-som-saknar-svar).
@@ -335,8 +335,9 @@ Underlaget nedan är kandidater med källa. Prioriteringen och motiveringen är 
 - **Fynden från säkerhetsgenomgången:** [FYND: lista med lagade och kvarvarande fynd, från #17]. Kandidater som redan
   står i backloggen är MB-6 (kontrolltecken i fritext, [#138]), MB-7 (säkerhetsheaders, [#139]) och MB-8 (spårbarhet av
   ändringar, [#140]).
-- **Mätresultatet:** [SIFFRA: M-1 åtgärdade inom ett skift och Hög öppna mer än ett skift, från #16]. [SIFFRA: M-2
-  återkommande kombinationer, från #16]. Vad siffrorna säger om vad som ska göras härnäst är din bedömning.
+- **Mätresultatet** (12 dec 21:15 UTC, driftsatta appen, [#144]): ingen av siffrorna nådde målet. M-1 åtgärdade inom ett
+  skift var 37,5 % (mål minst 80 %), Hög öppna mer än ett skift var 75,0 % (mål högst 5 %) och M-2 minskade med 28,0 %
+  (mål minst 50 %). Vad siffrorna säger om vad som ska göras härnäst är din bedömning, se frågorna nedan.
 - **Frågor som kunden aldrig besvarade** och som bör ställas före nästa version: skiftets längd i terminalen och hur
   *Kan inte åtgärdas ombord* ska räknas ([02, Frågor som saknar svar](02-kundfragor.md#frågor-som-saknar-svar)).
 - **Det som kunden uttryckligen lämnade utanför v1** och som kan bli aktuellt: foton, offline-läge, e-postnotiser,
@@ -484,17 +485,32 @@ Hur arbetet följde planen och tidsramen.
   Could-storyerna inte. Senast räknade totaler: 70 enhetstester och 175 integrationstester (9 dec, [#45], kommentaren).
   [SIFFRA: antal tester och CI-körning vid v1.0]
 - **Mätt med M-1 och M-2 ([#16]):**
-  - M-1 Andel problem som åtgärdas inom ett skift: mål minst 80 %, och högst 5 % av Hög öppna mer än ett skift.
-    [SIFFRA: M-1 åtgärdade inom ett skift, från #16] [SIFFRA: M-1 Hög öppna mer än ett skift, från #16]
-  - M-2 Återkommande problemkombinationer per fartyg: mål minst 50 % minskning av upprepade anmälningar.
-    [SIFFRA: M-2 från #16]
+  - Mätt 12 december 2026 klockan 21:15 UTC som Ruttansvarig mot den driftsatta appen (merge-commit 2aecfb2), med
+    `GET /api/metrics`. Källa: `docs/matning.md` och `scripts/mata.ps1` i [#144]. [STATUS: #144 är inte mergad 12 dec]
+  - Datan är seedens påhittade data plus ett problem (Hytt 5104, Låg) som skapades för hand i driften samma kväll. Utan
+    det är M-1 15 av 39, 38,5 % (matning.md).
+
+    | Mått | Täljare | Nämnare | Uppmätt | Mål |
+    |---|---|---|---|---|
+    | M-1 åtgärdade inom ett skift | 15 | 40 | 37,5 % | Minst 80 % |
+    | M-1 Hög öppna mer än ett skift | 6 | 8 | 75,0 % | Högst 5 % |
+    | M-2 minskning av upprepade anmälningar, hela rutten | 25 före, 18 nu | 25 | 28,0 % | Minst 50 % |
+    | M-2 M/S Sydvind | 0 före, 0 nu | 0 | ingen data än | Minst 50 % |
+
+  - Av de 40 problemen var 13 öppna vid mätningen, och tre av dem hade ett skift som ännu pågick. De räknas i nämnaren
+    men inte i täljaren (matning.md).
   - Källa till målen och mätmetoden: [06, Mätvärden](06-teknisk-plan.md#mätvärden).
   - **Vad siffrorna kan säga:** mot påhittad data i den driftsatta appen verifieras bara att mätmetoden fungerar. Målen
     gäller skarp drift efter 30–90 dagar. De säger alltså inte att kunden har nytta av lösningen än (06, M-1 och M-2,
     Tidsram).
   - **Om det inte ens finns data att mäta:** API:t svarar "ingen data än" och inte 0 % (06, M-1 Mätmetod).
-- **Jämfört med problemet i en mening ([#30]):** [SIFFRA: vad M-1 och M-2 säger om varje del av meningen, från #16].
-  Kundens egen definition av framgång efter en månad är att inget olöst problem försvinner vid skiftbytet och att samma
+- **Jämfört med problemet i en mening ([#30]):**
+  - M-1 följer upp att olösta problem inte glöms bort och blir liggande över flera skift. Där var 6 av 8 Hög-problem
+    öppna mer än ett skift.
+  - M-2 följer upp att samma fel inte anmäls upprepade gånger utan åtgärd. Där minskade upprepade anmälningar med
+    28,0 % på rutten, och M/S Sydvind hade "ingen data än".
+  - Källa för vilken del av meningen varje mått följer upp: 06, M-1 och M-2, *Följer upp del av problemet*.
+  - Kundens egen definition av framgång efter en månad är att inget olöst problem försvinner vid skiftbytet och att samma
   hytt inte anmäls tio gånger utan åtgärd (KF-10).
 - **Demon:** [#19] är inte klar, och demovideon visar huvudflödet för varje roll och ett nekat missbruk. [STATUS: länk
   till videon när den finns]
@@ -503,7 +519,11 @@ Hur arbetet följde planen och tidsramen.
 
 ### Frågor till dig om avsnitt 7
 
-- Vad kan du säga om resultatet och vad kan du inte säga med påhittad data?
+- Vad kan du säga om resultatet och vad kan du inte säga med påhittad data? `docs/matning.md` i [#144] föreslår att
+  siffrorna visar att mätmetoden fungerar och att målen bedöms i skarp drift. Håller du med, och hur vill du säga det
+  med egna ord?
+- Ingen siffra nådde målet. Hur vill du förklara det för kunden: som ett fel i lösningen, som ett resultat av
+  demodatan, eller något annat?
 - Löser lösningen problemet i en mening? Vilken del löser den bäst, och vilken delvis?
 - Vad skulle kunden säga efter en månad med appen om de svarade på KF-10 igen?
 - Vad är du mest stolt över, och vad skulle du visa först i kodintervjun?
@@ -579,6 +599,7 @@ Hur arbetet följde planen och tidsramen.
 [#133]: https://github.com/klasolsson81/stena-line-servicelogg/pull/133
 [#134]: https://github.com/klasolsson81/stena-line-servicelogg/pull/134
 [#136]: https://github.com/klasolsson81/stena-line-servicelogg/pull/136
+[#144]: https://github.com/klasolsson81/stena-line-servicelogg/pull/144
 [#138]: https://github.com/klasolsson81/stena-line-servicelogg/issues/138
 [#139]: https://github.com/klasolsson81/stena-line-servicelogg/issues/139
 [#140]: https://github.com/klasolsson81/stena-line-servicelogg/issues/140
