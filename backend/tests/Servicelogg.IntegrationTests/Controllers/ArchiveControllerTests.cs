@@ -350,6 +350,25 @@ public partial class ArchiveControllerTests(PostgresFixture postgres)
         Assert.False(item["isFlagged"]!.GetValue<bool>());
     }
 
+    // A High problem that was open too long is flagged in the list of open problems. Once it is closed it is in the
+    // archive, where nothing can be changed and nothing is flagged.
+    [Fact]
+    [Trait("Krav", "AK-3.2.2")]
+    public async Task A_closed_High_problem_is_neither_flagged_nor_editable()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var client = await api.LoggedInAs(SeedAccounts.EvaNyman);
+        await AddClosedAsync(
+            api, Nordvind, "Hög och gammal", api.Time.GetUtcNow().AddDays(-20), "Klart", ProblemSeverity.High);
+
+        var page = await SearchAsync(client, "?q=Hög%20och%20gammal");
+
+        var item = Assert.Single(Items(page));
+        Assert.Equal("High", Text(item, "severity"));
+        Assert.False(item["isFlagged"]!.GetValue<bool>());
+        Assert.False(item["canEdit"]!.GetValue<bool>());
+    }
+
     [Theory]
     [InlineData(SeedAccounts.MalinLind)]
     [InlineData(SeedAccounts.PatrikHolm)]
@@ -520,7 +539,12 @@ public partial class ArchiveControllerTests(PostgresFixture postgres)
 
     // A closed cabin problem on the ship. It was closed two hours after it was created, by Henrik Berg.
     private static Task AddClosedAsync(
-        ApiFactory api, string shipName, string location, DateTimeOffset createdAt, string closingNote) =>
+        ApiFactory api,
+        string shipName,
+        string location,
+        DateTimeOffset createdAt,
+        string closingNote,
+        ProblemSeverity severity = ProblemSeverity.Low) =>
         api.QueryDatabaseAsync(async db =>
         {
             var ship = await db.Ships.SingleAsync(s => s.Name == shipName, TestContext.Current.CancellationToken);
@@ -542,7 +566,7 @@ public partial class ArchiveControllerTests(PostgresFixture postgres)
                 ReportedDepartureId = departureId,
                 Category = ProblemCategory.Cabin,
                 Location = location,
-                Severity = ProblemSeverity.Low,
+                Severity = severity,
                 Description = "Testproblem",
                 Status = ProblemStatus.Fixed,
                 ClosingNote = closingNote,
