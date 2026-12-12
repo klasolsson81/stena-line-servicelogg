@@ -9,7 +9,7 @@ namespace Servicelogg.Api.Services;
 public static class RecurringProblemRanking
 {
     public const int MaxShown = 5;
-    private const int MinOccurrences = 2;
+    public const int MinOccurrences = 2;
 
     // The problems are the ones in the window. A closed problem counts like an open one, also one that cannot be
     // fixed on board (AK-3.1.1). Equal count and time are ordered by the combination itself, so that the order does

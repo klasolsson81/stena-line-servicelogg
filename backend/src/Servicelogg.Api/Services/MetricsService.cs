@@ -25,7 +25,29 @@ public class MetricsService(
             now,
             new RatioDto(logged.Count(WasFixedWithinShift), logged.Count),
             new RatioDto(high.Count(p => WasOpenOverShift(p, currentDepartures, now)), high.Count),
-            new RecurrenceDto(from - Period, new ReductionDto(0, 0), []));
+            await RecurrenceAsync(logged, from, cancellationToken));
+    }
+
+    // M-2: the ships' problems of the period against those of the 30 days before it, which end where the period starts.
+    private async Task<RecurrenceDto> RecurrenceAsync(
+        List<Problem> logged, DateTimeOffset from, CancellationToken cancellationToken)
+    {
+        var previousFrom = from - Period;
+        var previous = await metrics.ListShipProblemsCreatedBetweenAsync(previousFrom, from, cancellationToken);
+        var ships = await units.ListShipsAsync(cancellationToken);
+
+        var perShip = ships
+            .Select(ship => (Ship: ship, Counts: RecurrenceCounts.Of(
+                previous.Where(p => p.ShipId == ship.Id), logged.Where(p => p.ShipId == ship.Id))))
+            .ToList();
+
+        return new RecurrenceDto(
+            previousFrom,
+            new ReductionDto(perShip.Sum(s => s.Counts.Before), perShip.Sum(s => s.Counts.Now)),
+            perShip
+                .Select(s => new ShipRecurrenceDto(
+                    s.Ship.Id, s.Ship.Name, s.Counts.Combinations, new ReductionDto(s.Counts.Before, s.Counts.Now)))
+                .ToList());
     }
 
     // Closed as fixed while the shift of the problem was still running when it was closed.

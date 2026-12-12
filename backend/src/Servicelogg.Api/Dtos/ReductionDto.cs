@@ -5,7 +5,8 @@ namespace Servicelogg.Api.Dtos;
 // is a negative percent (#16, M-2).
 public sealed record ReductionDto(int Before, int Now)
 {
-    public double? Percent => 0;
+    public bool NoDataYet => Before == 0;
 
-    public bool NoDataYet => false;
+    public double? Percent =>
+        NoDataYet ? null : Math.Round(100.0 * (Before - Now) / Before, 1, MidpointRounding.AwayFromZero);
 }
