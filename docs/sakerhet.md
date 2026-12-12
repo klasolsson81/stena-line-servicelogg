@@ -40,6 +40,19 @@ lagningarna är driftsatta, inom samma fönster.
 - **Läsande anrop och ZAP körs först.** Anrop som skriver till databasen i drift, till exempel att logga ett problem,
   körs först när Klas har godkänt dem, eftersom demon och mätningen i
   [#16](https://github.com/klasolsson81/stena-line-servicelogg/issues/16) använder samma databas.
+- **Skrivande anrop i drift**, enligt Klas beslut den 12 december 2026 (tillagt samma dag, före den första körningen):
+  - M-1/M-2-mätningen i #16 görs före alla skrivande anrop, och de skrivande anropen väntar tills orkestratorn har sagt
+    att den är klar.
+  - Det skrivs bara på M/S Sydvind, med Sydvinds konton i seeden (Anders Vik och Lena Strand).
+  - Varje testproblem får en egen plats (`Säkerhetstest <tid>-<nr>`), så att ingen kombination av kategori och plats
+    förekommer två gånger och topp fem inte påverkas.
+  - Alla testproblem stängs när körningen är klar, med noteringen "Säkerhetstest #17". Antalet och id:na redovisas här.
+  - Läsningar av annans data görs med problem som redan finns i seeden på M/S Nordvind och Terminal Göteborg, och id:na
+    läses med respektive enhets token genom `GET /api/problems`.
+  - Rader som kräver ett nytt problem på en annan enhet än M/S Sydvind, till exempel 201 i en terminal, körs bara
+    lokalt och är märkta "bara lokalt" i tabellen.
+  - Inloggningen, förnyelsen, kedjan med refresh token och utloggningen körs i drift, eftersom de inte ändrar
+    problemdatan.
 - **Taket för inloggningen** ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)) prövas med så få
   anrop som behövs för att få 429, också med en ny `X-Forwarded-For` i varje anrop.
 - **Ett hål räknas som fynd först när det är bevisat med curl**, också när ett AI-verktyg har föreslagit det.

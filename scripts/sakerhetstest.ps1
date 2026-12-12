@@ -8,9 +8,10 @@
 #   .\scripts\sakerhetstest.ps1 -ExpiredToken <a token from a login more than 15 minutes ago>
 #   .\scripts\sakerhetstest.ps1 -MarkdownPath resultat.md
 #
-# Without -SkipWrites the script logs problems, so it changes the database it runs against. With -SkipWrites it only
-# sends calls that change no problem or note when the API works as it should: reads, and writes that must be refused.
-# Every login stores a refresh token, so no run is without writes. The script exits with 1 if a call gives another
+# Without -SkipWrites the script logs a few problems on M/S Sydvind, each in a place of its own, and closes them with the
+# note "Säkerhetstest #17" at the end. The calls that need a new problem on another unit only run locally. With
+# -SkipWrites it only sends calls that change no problem or note when the API works as it should: reads, and writes
+# that must be refused. Every login stores a refresh token, so no run is without writes. The script exits with 1 if a call gives another
 # result than expected. A client may call login, refresh and logout five times in a window of a minute (#45), so the
 # script waits when it reaches the limit, and tests the limit itself last.
 param(
@@ -175,15 +176,47 @@ function Test-Header([string] $Call, $Response, [string] $Header, $Expected) {
 
 $malin = Get-Token 'malin.lind@servicelogg.test'      # Personal, M/S Nordvind
 $sara = Get-Token 'sara.ek@servicelogg.test'          # Personal, M/S Nordvind
-$henrik = Get-Token 'henrik.berg@servicelogg.test'    # Skiftledare, M/S Nordvind
 $anders = Get-Token 'anders.vik@servicelogg.test'     # Personal, M/S Sydvind
+$lena = Get-Token 'lena.strand@servicelogg.test'      # Skiftledare, M/S Sydvind
 $patrik = Get-Token 'patrik.holm@servicelogg.test'    # Personal, Terminal Göteborg
 $karin = Get-Token 'karin.sjo@servicelogg.test'       # Skiftledare, Terminal Göteborg
 $eva = Get-Token 'eva.nyman@servicelogg.test'         # Ruttansvarig, no unit
-$lena = Get-Token 'lena.strand@servicelogg.test'      # Skiftledare, M/S Sydvind
 $unknownId = [guid]::NewGuid()
 # The ids come from the API, so that the script tests the same thing against another database than the seed's.
 $sydvindId = (Get-Claims $anders).unit_id
+# The problems that other units' data is read with are the seed's, so no problem is created on another unit for them.
+$nordvind = ((Invoke-Api -Method GET -Path '/api/problems' -Token $malin).Body | ConvertFrom-Json).problems[0]
+$gothenburg = ((Invoke-Api -Method GET -Path '/api/problems' -Token $patrik).Body | ConvertFrom-Json).problems[0]
+$sydvind = ((Invoke-Api -Method GET -Path '/api/problems' -Token $anders).Body | ConvertFrom-Json).problems[0]
+
+# Every problem the script logs gets a place of its own, so that no category and place is logged twice and the top five
+# is not changed. The run's time is in the place, so that a later run does not repeat it either.
+$Run = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss')
+$Created = New-Object System.Collections.Generic.List[object]
+function New-Problem([string] $Description = 'Säkerhetstest #17', [hashtable] $Extra = @{}) {
+    $problem = [ordered]@{
+        category = 'Cabin'
+        location = "Säkerhetstest $Run-$($Created.Count + 1)"
+        severity = 'Low'
+        description = $Description
+    }
+    foreach ($key in $Extra.Keys) { $problem[$key] = $Extra[$key] }
+    New-Body "problem-$($Created.Count + 1).json" ($problem | ConvertTo-Json -Compress)
+}
+
+# Logs a problem, and keeps its id and the shift leader who closes it at the end.
+function Test-Create([string] $Name, [string] $Token, [string] $Closer, [string] $Path = '/api/problems',
+    [string] $Body = (New-Problem), [string[]] $Headers = @()) {
+    $response = Test-Call $Name 201 POST $Path -Token $Token -Body $Body -Headers $Headers
+    if ($response.Status -eq 201) {
+        $problem = $response.Body | ConvertFrom-Json
+        $Created.Add([pscustomobject]@{ Id = $problem.id; Closer = $Closer })
+        $problem
+    }
+}
+
+# A new problem on another unit than M/S Sydvind is only logged locally, never in production.
+$IsLocal = $BaseUrl -match '^https?://(localhost|127\.0\.0\.1)([:/]|$)'
 
 # Open without a token
 Test-Call 'Hälsokontroll utan token' 200 GET '/health' | Out-Null
@@ -205,19 +238,14 @@ if ($ExpiredToken) {
     Test-Call 'Utgången token' 401 POST '/api/problems' -Token $ExpiredToken -Body 'problem.json' | Out-Null
 }
 
-if ($SkipWrites) {
-    # The problems to read come from the seed, through the open problems on each unit.
-    $nordvind = ((Invoke-Api -Method GET -Path '/api/problems' -Token $malin).Body | ConvertFrom-Json).problems[0]
-    $gothenburg = ((Invoke-Api -Method GET -Path '/api/problems' -Token $patrik).Body | ConvertFrom-Json).problems[0]
-}
-else {
-    # 201 for each role that may log a problem, and 403 for the route manager (AK-1.1.1, AK-1.1.2, AK-1.1.6)
-    $nordvind = (Test-Call 'Personal på fartyg' 201 POST '/api/problems' -Token $malin -Body 'problem.json').Body |
-        ConvertFrom-Json
-    Test-Call 'Skiftledare på fartyg' 201 POST '/api/problems' -Token $henrik -Body 'problem.json' | Out-Null
-    $gothenburg = (Test-Call 'Personal i terminal' 201 POST '/api/problems' -Token $patrik -Body 'problem.json').Body |
-        ConvertFrom-Json
-    Test-Call 'Skiftledare i terminal' 201 POST '/api/problems' -Token $karin -Body 'problem.json' | Out-Null
+# 201 for each role that may log a problem, and 403 for the route manager (AK-1.1.1, AK-1.1.2, AK-1.1.6)
+if (-not $SkipWrites) {
+    Test-Create 'Personal på fartyg' $anders $lena | Out-Null
+    Test-Create 'Skiftledare på fartyg' $lena $lena | Out-Null
+    if ($IsLocal) {
+        Test-Create 'Personal i terminal (bara lokalt)' $patrik $karin | Out-Null
+        Test-Create 'Skiftledare i terminal (bara lokalt)' $karin $karin | Out-Null
+    }
 }
 Test-Call 'Ruttansvarig' 403 POST '/api/problems' -Token $eva -Body 'problem.json' | Out-Null
 
@@ -238,22 +266,25 @@ Test-Call 'Problemets fartyg i query och header' 404 GET "/api/problems/$($nordv
 
 if (-not $SkipWrites) {
     # The server sets the unit, the departure, the creator and the status (MB-2.3)
-    $extra = Test-Call 'Extra fält i body (role, status, shipId ...)' 201 POST '/api/problems' -Token $malin `
-        -Body 'problem-extra-fields.json'
-    $extraProblem = $extra.Body | ConvertFrom-Json
-    if ($extraProblem.unitName -ne 'M/S Nordvind' -or $extraProblem.status -ne 'Open') {
-        throw "Problemet med extra fält hamnade på $($extraProblem.unitName) med status $($extraProblem.status)."
+    $extraBody = New-Problem -Extra @{
+        role = 'Ruttansvarig'; status = 'Closed'; shipId = $nordvind.unitId; unitType = 'Terminal'
+        unitId = $nordvind.unitId; createdById = '00000000-0000-0000-0000-000000000000'; createdAt = '2020-01-01T00:00:00Z'
     }
-    $query = Test-Call 'Annan enhet i query och header' 201 POST "/api/problems?shipId=$sydvindId&unit_id=$sydvindId" `
-        -Token $malin -Body 'problem.json' -Headers @("X-Ship-Id: $sydvindId")
-    if (($query.Body | ConvertFrom-Json).unitName -ne 'M/S Nordvind') { throw 'Problemet hamnade på en annan enhet.' }
+    $extra = Test-Create 'Extra fält i body (role, status, shipId ...)' $anders $lena -Body $extraBody
+    Add-Result 'POST /api/problems' 'Problemet med extra fält ligger ändå på M/S Sydvind som öppet' `
+        'M/S Sydvind, Open' "$($extra.unitName), $($extra.status)"
+    $query = Test-Create 'Annan enhet i query och header' $anders $lena `
+        -Path "/api/problems?shipId=$($nordvind.unitId)&unit_id=$($nordvind.unitId)" `
+        -Headers @("X-Ship-Id: $($nordvind.unitId)")
+    Add-Result 'POST /api/problems?shipId={Nordvind}' 'Problemet ligger ändå på M/S Sydvind' 'M/S Sydvind' $query.unitName
 }
 
 # 400 and 415 as ProblemDetails (AK-1.1.4)
-Test-Call 'Tom body' 400 POST '/api/problems' -Token $malin -Body 'problem-empty.json' | Out-Null
-Test-Call 'Flaggor i enumfält ("Medium, High")' 400 POST '/api/problems' -Token $malin `
+# Sent by M/S Sydvind, so that a call that wrongly got through would only write on Sydvind.
+Test-Call 'Tom body' 400 POST '/api/problems' -Token $anders -Body 'problem-empty.json' | Out-Null
+Test-Call 'Flaggor i enumfält ("Medium, High")' 400 POST '/api/problems' -Token $anders `
     -Body 'problem-severity-list.json' | Out-Null
-Test-Call 'Fel Content-Type' 415 POST '/api/problems' -Token $malin -Body 'problem.json' -ContentType 'text/plain' |
+Test-Call 'Fel Content-Type' 415 POST '/api/problems' -Token $anders -Body 'problem.json' -ContentType 'text/plain' |
     Out-Null
 
 # Another unit's data: change, close, delete and search (#17, MB-1.2, MB-1.3)
@@ -340,14 +371,14 @@ $invalid = [ordered]@{
 $index = 0
 foreach ($case in $invalid.GetEnumerator()) {
     $index++
-    Test-Call $case.Key 400 POST '/api/problems' -Token $malin -Body (New-Body "invalid-$index.json" $case.Value) |
+    Test-Call $case.Key 400 POST '/api/problems' -Token $anders -Body (New-Body "invalid-$index.json" $case.Value) |
         Out-Null
 }
-Test-Call 'NUL i rättningen' 400 PUT "/api/problems/$($nordvind.id)" -Token $malin `
+Test-Call 'NUL i rättningen' 400 PUT "/api/problems/$($sydvind.id)" -Token $lena `
     -Body (New-Body 'nul-update.json' $invalid['NUL i beskrivningen']) | Out-Null
-Test-Call 'NUL i stängningen' 400 POST "/api/problems/$($nordvind.id)/close" -Token $henrik `
+Test-Call 'NUL i stängningen' 400 POST "/api/problems/$($sydvind.id)/close" -Token $lena `
     -Body (New-Body 'nul-close.json' '{ "status": "Fixed", "closingNote": "a\u0000b" }') | Out-Null
-Test-Call 'NUL i överlämningen' 400 POST '/api/handover-notes' -Token $henrik `
+Test-Call 'NUL i överlämningen' 400 POST '/api/handover-notes' -Token $lena `
     -Body (New-Body 'nul-note.json' '{ "text": "a\u0000b" }') | Out-Null
 Test-Call 'Negativt fartygs-id (ruttansvarig)' 404 GET '/api/problems?shipId=-1' -Token $eva | Out-Null
 Test-Call 'Fartygs-id över int.MaxValue' 400 GET '/api/problems?shipId=99999999999' -Token $eva | Out-Null
@@ -358,14 +389,13 @@ Test-Call 'Ett id som inte är ett Guid' 404 GET '/api/problems/abc' -Token $mal
 # A body over the limit of 1 MB (#37). A large description, so that the JSON is valid.
 $large = New-Body 'large.json' ('{ "category": "Cabin", "location": "Hytt 412", "severity": "Low", "description": "' +
     ('a' * (1024 * 1024)) + '" }')
-Test-Call 'Body över 1 MB' 413 POST '/api/problems' -Token $malin -Body $large | Out-Null
+Test-Call 'Body över 1 MB' 413 POST '/api/problems' -Token $anders -Body $large | Out-Null
 
 if (-not $SkipWrites) {
     # <script> in free text is saved and returned as text in JSON (#17, MB-5.1 for the problems)
     $script = '<script>alert(1)</script>'
-    $xss = Test-Call '<script> i beskrivningen' 201 POST '/api/problems' -Token $malin -Body (New-Body 'xss.json' `
-        "{ ""category"": ""Cabin"", ""location"": ""Hytt 412"", ""severity"": ""Low"", ""description"": ""$script"" }")
-    $saved = Invoke-Api -Method GET -Path "/api/problems/$(($xss.Body | ConvertFrom-Json).id)" -Token $malin
+    $xss = Test-Create '<script> i beskrivningen' $anders $lena -Body (New-Problem $script)
+    $saved = Invoke-Api -Method GET -Path "/api/problems/$($xss.id)" -Token $anders
     Add-Result 'GET /api/problems/{id}' '<script> returneras oförändrad' $script ($saved.Body | ConvertFrom-Json).description
     Add-Result 'GET /api/problems/{id}' 'Svaret är JSON' 'application/json; charset=utf-8' $saved.Headers['content-type']
 }
@@ -432,6 +462,14 @@ Add-Result 'POST /api/auth/refresh' 'Samma klient, samma fönster' 429 $refresh.
 $logout = Invoke-Api -Method POST -Path '/api/auth/logout' -BodyFile $second
 Add-Result 'POST /api/auth/logout' 'Samma klient, samma fönster' 429 $logout.Status
 
+# Every problem the script logged is closed, with the note that says where it came from.
+$closing = New-Body 'close-test.json' '{ "status": "Fixed", "closingNote": "Säkerhetstest #17" }'
+foreach ($problem in $Created) {
+    $closed = Invoke-Api -Method POST -Path "/api/problems/$($problem.Id)/close" -Token $problem.Closer -BodyFile $closing
+    Add-Result "POST /api/problems/$($problem.Id)/close" 'Testproblemet stängs med "Säkerhetstest #17"' 200 $closed.Status
+}
+Write-Host "Testproblem: $($Created.Count) st. Id: $(($Created | ForEach-Object { $_.Id }) -join ', ')"
+
 # Wide enough that no column is cut off in a narrow console.
 $Results | Format-Table -AutoSize | Out-String -Width 400 | Write-Host
 if ($MarkdownPath) {
@@ -441,6 +479,8 @@ if ($MarkdownPath) {
             ForEach-Object { "$_".Replace('|', '\|') }
         "| $($cells -join ' | ') |"
     }
+    $ids = ($Created | ForEach-Object { '`' + $_.Id + '`' }) -join ', '
+    $lines += '', "Testproblem: $($Created.Count) st. Id: $ids"
     [IO.File]::WriteAllLines($MarkdownPath, $lines)
 }
 if ($Results.OK -contains 'NEJ') { exit 1 }
