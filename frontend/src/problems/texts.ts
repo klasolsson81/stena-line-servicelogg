@@ -221,3 +221,14 @@ export const closedProblemTexts = {
   // "Åtgärdad: Bytt trasig säkring"
   outcome: (status: string, note: string | null) => (note ? `${status}: ${note}` : status),
 };
+
+// The warning in V-3 when an open problem with the same category and place exists (UC-1.A3), with the
+// microcopy from the prototype (docs/05-design/prototyp).
+export const similarProblemTexts = {
+  title: 'Liknande öppet problem finns',
+  what: (category: string, location: string) => `${category}, ${location}`,
+  loggedBy: (time: string, createdBy: string) => `Loggat ${time} av ${createdBy}`,
+  question: 'Vill du ändå spara ett nytt problem?',
+  submitAnyway: 'Spara ändå',
+  cancel: 'Avbryt',
+};

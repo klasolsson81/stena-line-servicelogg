@@ -84,7 +84,9 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
         };
     }
 
+    // The policy gives 403 to the route manager, who logs no problems and so has no form to warn in (UC-1.A3).
     [HttpGet("similar")]
+    [Authorize(Policy = Policies.UnitStaff)]
     public async Task<ActionResult<List<ProblemDto>>> GetSimilar(
         [FromQuery] SimilarProblemsQuery query, CancellationToken cancellationToken) =>
         Ok(await problemService.GetSimilarAsync(CurrentUser.From(User), query, cancellationToken));

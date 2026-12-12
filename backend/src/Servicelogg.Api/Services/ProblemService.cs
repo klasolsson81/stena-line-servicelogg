@@ -197,7 +197,26 @@ public class ProblemService(
                 .ToList());
     }
 
-    public Task<List<ProblemDto>> GetSimilarAsync(
-        CurrentUser user, SimilarProblemsQuery query, CancellationToken cancellationToken) =>
-        Task.FromResult(new List<ProblemDto>());
+    // The comparison is made here and not in the database, with the same normalization as the top five (KF-12), so that
+    // the case of å, ä and ö does not depend on the database's collation. A unit has few open problems, as in
+    // GetOpenAsync. [ApiController] has validated the query, so both fields are set.
+    public async Task<List<ProblemDto>> GetSimilarAsync(
+        CurrentUser user, SimilarProblemsQuery query, CancellationToken cancellationToken)
+    {
+        var unit = user.Unit
+            ?? throw new InvalidOperationException("The UnitStaff policy lets only users with a unit in.");
+        var now = timeProvider.GetUtcNow();
+        var departureId = unit.Type == UnitType.Ship
+            ? await departures.FindCurrentIdAsync(unit.Id, now, cancellationToken)
+            : null;
+        var location = ProblemLocation.Normalize(query.Location!);
+        var open = await problems.ListOpenOnUnitAsync(unit, cancellationToken);
+
+        return open
+            .Where(p => p.Category == query.Category && ProblemLocation.Normalize(p.Location) == location)
+            .OrderBy(p => p.CreatedAt)
+            .Select(p => ProblemDto.From(
+                p, CanEdit(user, p, departureId, now), ShiftRule.IsFlagged(p, departureId, now)))
+            .ToList();
+    }
 }
