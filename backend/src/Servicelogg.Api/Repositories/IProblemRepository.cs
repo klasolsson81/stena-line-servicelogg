@@ -18,6 +18,9 @@ public interface IProblemRepository
     // Only an open problem on the unit, with its unit, departures and people. The filter is part of the query.
     Task<Problem?> FindOpenOnUnitAsync(Guid id, Unit unit, CancellationToken cancellationToken);
 
+    // The open problems on the unit, with their unit, departures and people. The filter is part of the query.
+    Task<List<Problem>> ListOpenOnUnitAsync(Unit unit, CancellationToken cancellationToken);
+
     // As FindOpenOnUnitAsync, but tracked, so that SaveChangesAsync saves what the service changes.
     Task<Problem?> FindOpenOnUnitToChangeAsync(Guid id, Unit unit, CancellationToken cancellationToken);
 }

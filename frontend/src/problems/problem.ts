@@ -60,7 +60,7 @@ export interface ProblemFields {
 
 // The longest texts that the API accepts. The fields stop there, so the text is never too
 // long, also without the spaces around it.
-export const maxLengths = { location: 100, description: 500 };
+export const maxLengths = { location: 100, description: 500, closingNote: 500 };
 
 // The query cache's key for one problem. The cache is emptied when the session ends (lib/queryClient.ts).
 export const problemKey = (id: string) => ['problems', id] as const;

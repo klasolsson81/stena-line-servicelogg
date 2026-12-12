@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { getSession, type Role } from './auth/session';
 import { apiFetch } from './lib/apiClient';
 import { signInAs, testRefreshToken } from './test/accounts';
-import { jsonResponse } from './test/http';
+import { jsonResponse, neverResponds } from './test/http';
 import { renderAt } from './test/renderAt';
 
 const problemId = '3f2b8c1e-6a4d-4f5e-9b7a-2c1d0e9f8a7b';
@@ -18,6 +18,15 @@ const internalPaths = [
   '/recurring-problems',
   '/archive',
 ];
+
+// The overview fetches its list (US-1.2), so the tests of Logga ut look only at the call to logout.
+function isLogout(url: string) {
+  return url.endsWith('/api/auth/logout');
+}
+
+function logoutCalls(fetchMock: ReturnType<typeof vi.fn>) {
+  return fetchMock.mock.calls.filter(([url]) => isLogout(url as string));
+}
 
 describe('routes', () => {
   it.each([
@@ -111,8 +120,8 @@ describe('inloggningen i routerna', () => {
     await user.click(await screen.findByRole('button', { name: 'Logga ut' }));
 
     await screen.findByRole('heading', { level: 1, name: 'Logga in' });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(logoutCalls(fetchMock)).toHaveLength(1);
+    const [url, init] = logoutCalls(fetchMock)[0] as [string, RequestInit];
     expect(url).toBe('http://localhost:5080/api/auth/logout');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toEqual({ refreshToken: testRefreshToken });
@@ -124,7 +133,9 @@ describe('inloggningen i routerna', () => {
 
   it('visar inte Du har loggats ut när logout svarar 401, eftersom anropet saknar access token', async () => {
     signInAs('Personal');
-    const fetchMock = vi.fn().mockResolvedValue(unauthorized());
+    const fetchMock = vi.fn((url: string, init: RequestInit) =>
+      isLogout(url) ? Promise.resolve(unauthorized()) : neverResponds(url, init),
+    );
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
     renderAt('/');
@@ -134,7 +145,7 @@ describe('inloggningen i routerna', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Logga in' })).toHaveFocus();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(logoutCalls(fetchMock)).toHaveLength(1);
     expect(getSession()).toBeNull();
   });
 
@@ -143,7 +154,11 @@ describe('inloggningen i routerna', () => {
     let respond: (response: Response) => void = () => undefined;
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => new Promise<Response>((resolve) => (respond = resolve))),
+      vi.fn((url: string, init: RequestInit) =>
+        isLogout(url)
+          ? new Promise<Response>((resolve) => (respond = resolve))
+          : neverResponds(url, init),
+      ),
     );
     const user = userEvent.setup();
     renderAt('/');

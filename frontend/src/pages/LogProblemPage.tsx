@@ -5,13 +5,14 @@ import { useSignedInSession } from '../auth/session';
 import { Alert } from '../components/Alert';
 import { BottomActions } from '../components/BottomActions';
 import { buttonClassName } from '../components/button';
-import { MessageText, type Message } from '../components/MessageText';
+import { MessageText } from '../components/MessageText';
 import { Page } from '../components/Page';
-import { ApiError } from '../lib/apiClient';
+import { apiErrorMessage } from '../lib/apiErrorMessage';
 import { focusInView } from '../lib/focus';
 import { rejectedFields } from '../lib/rejectedFields';
 import { paths } from '../paths';
 import { createProblem } from '../problems/createProblem';
+import { openProblemsKey } from '../problems/openProblems';
 import { problemKey } from '../problems/problem';
 import { ProblemFieldset } from '../problems/ProblemFieldset';
 import {
@@ -51,7 +52,13 @@ export function LogProblemPage() {
     ...missing,
   };
   const message =
-    Object.keys(missing).length > 0 ? texts.errors.invalidFields : errorMessage(create.error);
+    Object.keys(missing).length > 0
+      ? texts.errors.invalidFields
+      : apiErrorMessage(create.error, texts.errors, {
+          400: texts.errors.invalidFields,
+          403: texts.errors.forbidden,
+          409: texts.errors.noOngoingDeparture,
+        });
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -68,6 +75,8 @@ export function LogProblemPage() {
       create.mutate(fields, {
         onSuccess: (saved) => {
           queryClient.setQueryData(problemKey(saved.id), saved);
+          // The overview fetches the list again instead of showing it without the new problem.
+          void queryClient.resetQueries({ queryKey: openProblemsKey });
           void navigate(paths.overview, {
             replace: true,
             state: { savedProblemId: saved.id } satisfies SavedProblemState,
@@ -109,21 +118,4 @@ export function LogProblemPage() {
       </Page>
     </div>
   );
-}
-
-function errorMessage(error: Error | null): Message | null {
-  if (!error) return null;
-  if (!(error instanceof ApiError)) return texts.errors.other;
-  if (error.kind === 'timeout') return texts.errors.timeout;
-  if (error.kind === 'network') return texts.errors.network;
-  switch (error.status) {
-    case 400:
-      return texts.errors.invalidFields;
-    case 403:
-      return texts.errors.forbidden;
-    case 409:
-      return texts.errors.noOngoingDeparture;
-    default:
-      return texts.errors.other;
-  }
 }

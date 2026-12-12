@@ -33,6 +33,24 @@ updates:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
 
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+    labels: [infra]
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # The .NET images follow net10.0 in the project, and Node follows the major in frontend/.nvmrc.
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

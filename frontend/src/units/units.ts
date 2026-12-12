@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { UnitType } from '../auth/session';
+import type { Loadable } from '../components/QueryState';
 import { apiFetch } from '../lib/apiClient';
 
 // UnitDto in the API: a ship or a terminal on the route.
@@ -31,6 +32,23 @@ export function useTerminals() {
     queryFn: ({ signal }) => apiFetch<RouteUnit[]>('/api/terminals', { signal }),
     staleTime: Infinity,
   });
+}
+
+export interface RouteUnits {
+  ships: RouteUnit[];
+  terminals: RouteUnit[];
+}
+
+// The ships and the terminals as one, so that an error is shown once and Försök igen fetches both.
+export function useRouteUnits(): Loadable<RouteUnits> {
+  const ships = useShips();
+  const terminals = useTerminals();
+  return {
+    data:
+      ships.data && terminals.data ? { ships: ships.data, terminals: terminals.data } : undefined,
+    error: ships.error ?? terminals.error,
+    refetch: () => Promise.all([ships.refetch(), terminals.refetch()]),
+  };
 }
 
 // The unit in an address such as /?shipId=1. Null unless it names exactly one unit with a positive

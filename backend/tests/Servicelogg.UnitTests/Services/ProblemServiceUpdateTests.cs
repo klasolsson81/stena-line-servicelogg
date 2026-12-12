@@ -200,7 +200,7 @@ public class ProblemServiceUpdateTests
         Assert.False(read?.CanEdit);
     }
 
-    private ProblemService Service() => new(problems, departures, time);
+    private ProblemService Service() => new(problems, departures, new FakeUnitRepository(), time);
 
     private Problem OnShip(string createdBy, int shipId = ShipId) =>
         Saved(new Problem

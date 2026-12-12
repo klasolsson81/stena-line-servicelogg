@@ -45,8 +45,6 @@ public record ProblemDto(
         problem.ClosedAt,
         canEdit);
 
-    private static DepartureRefDto? RefOf(Departure? departure) => departure is null
-        ? null
-        : new(
-            departure.Id, departure.Code, departure.FromTerminal.Name, departure.ToTerminal.Name, departure.DepartsAt);
+    private static DepartureRefDto? RefOf(Departure? departure) =>
+        departure is null ? null : DepartureRefDto.Of(departure);
 }

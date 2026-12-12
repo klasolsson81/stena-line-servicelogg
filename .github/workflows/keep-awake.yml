@@ -1,0 +1,34 @@
+name: Keep awake
+
+# The free web service at Render spins down after 15 minutes without traffic, and the next call then waits about a
+# minute for it to start. A call to /health every 10 minutes keeps the API awake while the app is shown (#47).
+# docs/drift.md says what this costs in free hours and why it stops at the end of 2026.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+# The job reads a public address and needs nothing from the repository.
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # The course ends in 2026. A schedule would otherwise go on for as long as the repository exists.
+      - name: Check that the keep-awake period is still on
+        id: period
+        run: |
+          if [ "$(date -u +%Y%m%d)" -le 20261231 ]; then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "The keep-awake period ended on 2026-12-31. Nothing is called."
+          fi
+
+      # Fails the run if the API does not answer 2xx, so a stopped service shows as a red run. The wait is long
+      # because a service that has spun down needs about a minute to start.
+      - name: Call /health
+        if: steps.period.outputs.active == 'true'
+        run: curl --fail --silent --show-error --location --max-time 90 --retry 2 --retry-delay 10 https://servicelogg-demo-api.onrender.com/health

@@ -7,18 +7,20 @@ import { useSignedInSession, type Role } from '../auth/session';
 import { Alert } from '../components/Alert';
 import { BottomActions } from '../components/BottomActions';
 import { buttonClassName } from '../components/button';
-import { MessageText, type Message } from '../components/MessageText';
+import { MessageText } from '../components/MessageText';
 import { Notice } from '../components/Notice';
 import { Page } from '../components/Page';
 import { QueryState } from '../components/QueryState';
 import { Skeleton } from '../components/Skeleton';
 import { ApiError } from '../lib/apiClient';
+import { apiErrorMessage } from '../lib/apiErrorMessage';
 import { focusInView } from '../lib/focus';
 import { rejectedFields } from '../lib/rejectedFields';
 import { formatDateTime } from '../lib/time';
 import { paths } from '../paths';
 import { fetchProblem } from '../problems/fetchProblem';
 import { problemKey, type Problem } from '../problems/problem';
+import { ProblemNotFound } from '../problems/ProblemNotFound';
 import { ProblemFieldset } from '../problems/ProblemFieldset';
 import {
   answersOf,
@@ -45,20 +47,13 @@ export function ProblemPage() {
   // Focus moves to the heading when the view opens, so a screen reader says where the user is.
   useEffect(() => headingRef.current?.focus(), []);
 
-  // Another unit's problem, a closed one and one that does not exist all give 404 (MB-1.1). Trying
-  // again does not change that, so the view says so and leads back instead.
   const notFound = query.error instanceof ApiError && query.error.status === 404;
 
   return (
     <div className="max-w-2xl">
       <Page title={texts.title} headingRef={headingRef}>
         {notFound ? (
-          <Alert>
-            <MessageText message={texts.notFound} />
-            <Link to={paths.overview} className={buttonClassName('secondary')}>
-              {texts.toOverview}
-            </Link>
-          </Alert>
+          <ProblemNotFound />
         ) : (
           <QueryState query={query} skeleton={<ProblemSkeleton />}>
             {(problem) => <ProblemEditor key={problem.id} problem={problem} />}
@@ -92,7 +87,13 @@ function ProblemEditor({ problem }: { problem: Problem }) {
     ...missing,
   };
   const message =
-    Object.keys(missing).length > 0 ? texts.errors.invalidFields : errorMessage(update.error);
+    Object.keys(missing).length > 0
+      ? texts.errors.invalidFields
+      : apiErrorMessage(update.error, texts.errors, {
+          400: texts.errors.invalidFields,
+          403: texts.errors.forbidden,
+          404: texts.errors.notFound,
+        });
   const departure = problem.reportedDeparture;
   // A 404 when saving means that the problem has been closed or has left the unit since the view was
   // opened. The view stays, with the message, instead of turning into the one for a problem not found.
@@ -224,21 +225,4 @@ function ProblemSkeleton() {
       <Skeleton className="h-28" />
     </div>
   );
-}
-
-function errorMessage(error: Error | null): Message | null {
-  if (!error) return null;
-  if (!(error instanceof ApiError)) return texts.errors.other;
-  if (error.kind === 'timeout') return texts.errors.timeout;
-  if (error.kind === 'network') return texts.errors.network;
-  switch (error.status) {
-    case 400:
-      return texts.errors.invalidFields;
-    case 403:
-      return texts.errors.forbidden;
-    case 404:
-      return texts.errors.notFound;
-    default:
-      return texts.errors.other;
-  }
 }
