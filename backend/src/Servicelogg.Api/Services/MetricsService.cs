@@ -6,7 +6,8 @@ namespace Servicelogg.Api.Services;
 
 // The measures in docs/06 (Mätvärden), counted from the problems the app already keeps. What counts as a shift is
 // ShiftRule's: it is asked at the time the problem was closed, or now while the problem is open.
-public class MetricsService(IMetricsRepository metrics, IDepartureRepository departures, TimeProvider timeProvider)
+public class MetricsService(
+    IMetricsRepository metrics, IDepartureRepository departures, IUnitRepository units, TimeProvider timeProvider)
     : IMetricsService
 {
     public static readonly TimeSpan Period = TimeSpan.FromDays(30);
@@ -23,7 +24,8 @@ public class MetricsService(IMetricsRepository metrics, IDepartureRepository dep
             from,
             now,
             new RatioDto(logged.Count(WasFixedWithinShift), logged.Count),
-            new RatioDto(high.Count(p => WasOpenOverShift(p, currentDepartures, now)), high.Count));
+            new RatioDto(high.Count(p => WasOpenOverShift(p, currentDepartures, now)), high.Count),
+            new RecurrenceDto(from - Period, new ReductionDto(0, 0), []));
     }
 
     // Closed as fixed while the shift of the problem was still running when it was closed.
