@@ -6,6 +6,8 @@ obj/
 *.db-shm
 *.db-wal
 TestResults/
+BenchmarkDotNet.Artifacts/
+matning-utdata/
 
 # Node
 node_modules/
