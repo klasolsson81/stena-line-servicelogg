@@ -737,8 +737,10 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
   som senast rapporterades först, enligt `lastReportedAt` (AK-3.1.2). En tom lista visas som tomtillståndet i UC-4.A3
   (AK-3.1.3). Ett fartyg som inte finns ger 404.
 - **`GET /api/archive`** söker bland stängda problem, sorterade med det senast stängda först. Lika stängningstid avgörs av id, så en sida aldrig upprepar eller hoppar över ett problem. Status `Open` avvisas med 400, och felmeddelandet nämner bara de två stängda lägena.
-- **`GET /api/departures`** returnerar fartygets avgångar som inte har ankommit, med den pågående markerad
-  (`isCurrent`) och med avgångarnas meddelanden, även dolda.
+- **`GET /api/departures`** returnerar fartygets pågående avgång och de avgångar som går efter den samma dag i
+  `Europe/Stockholm`, med den pågående först och markerad (`isCurrent`), och med avgångarnas meddelanden, även dolda,
+  det senaste först. Dagen är den som den pågående avgången går på, så ett fartyg som har kommit in för natten får
+  morgondagens avgångar. Seeden har avgångar 90 dagar framåt, och V-9 behöver bara den pågående (#84).
 - **Avgångsmeddelanden** publiceras, redigeras och döljs bara på det egna fartygets pågående avgång (UC-5.H, UC-5.A1,
   AK-3.3.1). Skiftledaren ombord får redigera och dölja alla meddelanden på den avgången, även de som en annan
   skiftledare har skrivit (AK-3.3.2). Servicen sätter då `ChangedById` från `sub` och `ChangedAt` från `TimeProvider`,

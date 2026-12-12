@@ -12,7 +12,7 @@ import { TextArea } from '../components/TextArea';
 import { apiErrorMessage } from '../lib/apiErrorMessage';
 import { focusInView } from '../lib/focus';
 import { rejectedFields } from '../lib/rejectedFields';
-import { formatTime } from '../lib/time';
+import { formatDateTime, formatTime } from '../lib/time';
 import {
   maxLength,
   shipDeparturesKey,
@@ -215,7 +215,7 @@ function CurrentDepartureMessages({ departure }: { departure: ShipDeparture }) {
 function DepartureLine({ departure }: { departure: ShipDeparture }) {
   return (
     <p className="inline-flex flex-wrap items-center gap-x-2 text-text-muted">
-      {texts.departure(formatTime(departure.departsAt), departure.from)}{' '}
+      {texts.departure(formatDateTime(departure.departsAt), departure.from)}{' '}
       <ArrowRight aria-hidden="true" size={18} /> <span className="sr-only">{texts.to}</span>{' '}
       {departure.to}
     </p>

@@ -101,7 +101,7 @@ describe('Meddelanden till passagerare (V-9)', () => {
     await openMessages();
 
     expect(await screen.findByText(visible.text)).toBeVisible();
-    expect(screen.getByText(/07:30 Terminal Göteborg/)).toBeVisible();
+    expect(screen.getByText(/12 dec. 07:30 Terminal Göteborg/)).toBeVisible();
     expect(screen.queryByText(hidden.text)).not.toBeInTheDocument();
     expect(published()).toHaveAccessibleName('Publicerade på avgången (1)');
   });
