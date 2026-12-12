@@ -7,5 +7,10 @@ namespace Servicelogg.Api.Dtos;
 public record UnitQuery(int? ShipId, int? TerminalId)
 {
     // The unit when the query names exactly one, otherwise null.
-    public Unit? Chosen() => new(UnitType.Ship, 0);
+    public Unit? Chosen() => (ShipId, TerminalId) switch
+    {
+        ({ } shipId, null) => new Unit(UnitType.Ship, shipId),
+        (null, { } terminalId) => new Unit(UnitType.Terminal, terminalId),
+        _ => null,
+    };
 }
