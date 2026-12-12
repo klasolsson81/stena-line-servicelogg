@@ -24,17 +24,19 @@ interface Api {
 
 // A fake API: the problem endpoint answers 401 to the expired token and 201 to the renewed one.
 // `refresh` decides what POST /api/auth/refresh answers. A path in `held` answers only when its promise
-// is resolved, which lets a test make one call's 401 arrive late.
+// is resolved, which lets a test make one call's 401 arrive late. `answerToRenewedToken` is the status
+// that the repeated call gets.
 function fakeApi(
   refresh: () => Promise<Response> | Response,
   held: Record<string, Promise<void>> = {},
+  answerToRenewedToken = 201,
 ): Api {
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
     if (url.endsWith('/api/auth/refresh')) return refresh();
     await held[new URL(url).pathname];
     const authorization = new Headers(init.headers).get('Authorization');
     return authorization === `Bearer ${renewedPair.accessToken}`
-      ? jsonResponse(201, { id: '1' })
+      ? jsonResponse(answerToRenewedToken, { id: '1' })
       : jsonResponse(401, { status: 401 }, 'application/problem+json');
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -132,6 +134,99 @@ describe('apiFetch förnyar access token (#114)', () => {
     expect(authorizationOf(api.callsTo('/api/overview')[1])).toBe(
       `Bearer ${renewedPair.accessToken}`,
     );
+  });
+
+  it('förnyar en andra gång när den förnyade tokenen också går ut, med den senaste refresh token', async () => {
+    signInAs('Personal');
+    const secondPair = {
+      accessToken: fakeAccessToken({ ...claimsFor.Personal, jti: 'second' }),
+      expiresAt: '2026-12-12T12:30:00+00:00',
+      refreshToken: 'pahittad-tredje-refresh-token',
+    };
+    const pairs = [renewedPair, secondPair];
+    let issued = 0;
+    let validToken: string | null = null;
+    const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/api/auth/refresh')) {
+        const pair = pairs[issued++];
+        validToken = pair.accessToken;
+        return jsonResponse(200, pair);
+      }
+      return new Headers(init.headers).get('Authorization') === `Bearer ${validToken}`
+        ? jsonResponse(201, { id: '1' })
+        : jsonResponse(401, { status: 401 }, 'application/problem+json');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiFetch('/api/problems', { method: 'POST', body: problem });
+    validToken = null; // The renewed token has expired too.
+    await apiFetch('/api/problems', { method: 'POST', body: problem });
+
+    const refreshBodies = (fetchMock.mock.calls as FetchCall[])
+      .filter(([url]) => url.endsWith('/api/auth/refresh'))
+      .map(([, init]) => init.body);
+    expect(refreshBodies).toEqual([
+      JSON.stringify({ refreshToken: testRefreshToken }),
+      JSON.stringify({ refreshToken: renewedPair.refreshToken }),
+    ]);
+    expect(getSession()?.accessToken).toBe(secondPair.accessToken);
+  });
+
+  it('gör inte om ett sent 401 med nästa användares token när en annan har loggat in under tiden', async () => {
+    signInAs('Personal');
+    let releaseLate: () => void = () => undefined;
+    const lateMayAnswer = new Promise<void>((resolve) => (releaseLate = resolve));
+    const api = fakeApi(() => jsonResponse(200, renewedPair), { '/api/overview': lateMayAnswer });
+
+    const late = failureOf(apiFetch('/api/overview'));
+    await vi.waitFor(() => expect(api.callsTo('/api/overview')).toHaveLength(1));
+    endSession();
+    signInAs('Skiftledare');
+    releaseLate();
+    const error = await late;
+
+    expect(error.status).toBe(401);
+    expect(api.callsTo('/api/overview')).toHaveLength(1);
+    expect(api.callsTo('/api/auth/refresh')).toHaveLength(0);
+    expect(getSession()?.accessToken).toBe(tokenFor('Skiftledare'));
+  });
+
+  it.each([403, 500])('lämnar sessionen orörd när det omgjorda anropet får %i', async (status) => {
+    signInAs('Personal');
+    const api = fakeApi(() => jsonResponse(200, renewedPair), {}, status);
+
+    const error = await failureOf(apiFetch('/api/problems', { method: 'POST', body: problem }));
+
+    expect(error.status).toBe(status);
+    expect(getSession()?.accessToken).toBe(renewedPair.accessToken);
+    expect(api.callsTo('/api/problems')).toHaveLength(2);
+    expect(api.callsTo('/api/auth/refresh')).toHaveLength(1);
+  });
+
+  it('ger båda anropen 401 och ett enda refresh-anrop när en delad förnyelse misslyckas', async () => {
+    signInAs('Personal');
+    let releaseRefresh: () => void = () => undefined;
+    const refreshMayAnswer = new Promise<void>((resolve) => (releaseRefresh = resolve));
+    const api = fakeApi(async () => {
+      await refreshMayAnswer;
+      return jsonResponse(401, { status: 401 }, 'application/problem+json');
+    });
+
+    const first = failureOf(apiFetch('/api/problems', { method: 'POST', body: problem }));
+    const second = failureOf(apiFetch('/api/overview'));
+    await vi.waitFor(() => {
+      expect(api.callsTo('/api/problems')).toHaveLength(1);
+      expect(api.callsTo('/api/overview')).toHaveLength(1);
+      expect(api.callsTo('/api/auth/refresh')).toHaveLength(1);
+    });
+    releaseRefresh();
+    const errors = await Promise.all([first, second]);
+
+    expect(errors.map((error) => error.status)).toEqual([401, 401]);
+    expect(api.callsTo('/api/auth/refresh')).toHaveLength(1);
+    expect(api.callsTo('/api/problems')).toHaveLength(1);
+    expect(api.callsTo('/api/overview')).toHaveLength(1);
+    expect(getSession()).toBeNull();
   });
 
   describe.each([
