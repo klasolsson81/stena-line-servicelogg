@@ -25,6 +25,12 @@ public class FakeProblemRepository : IProblemRepository
         return Task.CompletedTask;
     }
 
+    // Set it to act as if someone else closed the problem after the service had read it.
+    public bool ClosedBeforeSave { get; set; }
+
+    public Task<bool> SaveIfStillOpenAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(!ClosedBeforeSave);
+
     public Task<Problem?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(WithDetails(Saved.SingleOrDefault(p => p.Id == id)));
 
@@ -33,6 +39,10 @@ public class FakeProblemRepository : IProblemRepository
             p.Id == id
             && p.Status == ProblemStatus.Open
             && (unit.Type == UnitType.Ship ? p.ShipId : p.TerminalId) == unit.Id)));
+
+    // The list holds the problems themselves, so a change to the problem that is found is saved at once.
+    public Task<Problem?> FindOpenOnUnitToChangeAsync(Guid id, Unit unit, CancellationToken cancellationToken) =>
+        FindOpenOnUnitAsync(id, unit, cancellationToken);
 
     private static Problem? WithDetails(Problem? problem)
     {

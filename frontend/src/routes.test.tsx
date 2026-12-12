@@ -23,7 +23,7 @@ describe('routes', () => {
   it.each([
     ['/', 'Översikt för enheten', 'Personal'],
     ['/problems/new', 'Logga problem', 'Personal'],
-    [`/problems/${problemId}`, 'Problemdetalj och redigera', 'Personal'],
+    [`/problems/${problemId}`, 'Problem', 'Personal'],
     [`/problems/${problemId}/close`, 'Stäng problem', 'Skiftledare'],
     ['/handover-notes/new', 'Skriv överlämningsanteckning', 'Skiftledare'],
     ['/recurring-problems', 'Topp fem återkommande per fartyg', 'Ruttansvarig'],
