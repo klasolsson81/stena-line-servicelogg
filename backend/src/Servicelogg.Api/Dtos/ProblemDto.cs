@@ -22,10 +22,11 @@ public record ProblemDto(
     DateTimeOffset CreatedAt,
     string? ClosedByName,
     DateTimeOffset? ClosedAt,
+    bool IsFlagged,
     bool CanEdit)
 {
     // The problem must come with its unit, departures and people, as the repository loads it.
-    public static ProblemDto From(Problem problem, bool canEdit) => new(
+    public static ProblemDto From(Problem problem, bool canEdit, bool isFlagged) => new(
         problem.Id,
         problem.Ship is null ? UnitType.Terminal : UnitType.Ship,
         problem.Ship?.Id ?? problem.Terminal!.Id,
@@ -43,6 +44,7 @@ public record ProblemDto(
         problem.CreatedAt,
         problem.ClosedBy?.DisplayName,
         problem.ClosedAt,
+        isFlagged,
         canEdit);
 
     private static DepartureRefDto? RefOf(Departure? departure) =>
