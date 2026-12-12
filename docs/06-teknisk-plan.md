@@ -212,8 +212,12 @@ Koden följer modellen ovan, med de här skillnaderna från #38 och #74:
   koderna i acceptanskriterierna, till exempel `AVG-101`.
 - **Rollerna** heter `Personal`, `Skiftledare` och `Ruttansvarig` i Identitys rolltabell och i claimet `role`. I koden
   nås de som `Roles.Staff`, `Roles.ShiftLeader` och `Roles.RouteManager`.
-- **`ProblemDto` saknar än så länge `isFlagged` och `canEdit`** (#74). Fälten kommer med reglerna de bygger på:
-  flaggan för Hög som varit öppet mer än ett skift med US-2.3, och regeln för vem som får rätta med US-1.3.
+- **`ProblemDto` saknar än så länge `isFlagged`** (#74). Fältet kommer med flaggan för Hög som varit öppet mer än ett
+  skift i US-2.3. `canEdit` kom med US-1.3 (#76).
+- **Skiftregeln är domänklassen `ShiftRule`** (#76). `ShiftRule.HasEnded(problem, currentDepartureId, now)` säger om
+  skiftet som problemet loggades under har slutat: ombord när `ReportedDepartureId` inte längre är fartygets pågående
+  avgång, i terminalen när 8 timmar eller mer har gått sedan `CreatedAt`. US-1.3 låter skaparen rätta problemet tills
+  dess, och US-2.3 markerar ett öppet problem med Hög efter det.
 
 ## Arkitektur
 
