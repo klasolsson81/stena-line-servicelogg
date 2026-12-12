@@ -70,6 +70,7 @@ describe('Publik avgångssida (V-10)', () => {
     await user.click(within(departures()).getByRole('link', { name: /08:00/ }));
     expect(await screen.findByText(payment.text)).toBeVisible();
     expect(screen.queryByText(restaurant.text)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Meddelanden för din avgång' })).toHaveFocus();
 
     // No token and no booking number: the calls carry no Authorization header.
     const headers = (fetchMock.mock.calls as [string, RequestInit | undefined][]).map(

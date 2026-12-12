@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { Alert } from '../components/Alert';
@@ -47,9 +48,7 @@ export function PublicDeparturesPage() {
           </Alert>
         ) : (
           <>
-            <QueryState query={departures} skeleton={<Skeleton className="h-40" />}>
-              {(list) => <DepartureList departures={list} selectedId={departureId} />}
-            </QueryState>
+            {/* The chosen departure's messages come first, so a phone does not have to scroll past the day. */}
             {departureId === undefined ? (
               <p className="text-text-muted">{texts.choose}</p>
             ) : (
@@ -57,6 +56,9 @@ export function PublicDeparturesPage() {
                 {(departure) => <Messages departure={departure} />}
               </QueryState>
             )}
+            <QueryState query={departures} skeleton={<Skeleton className="h-40" />}>
+              {(list) => <DepartureList departures={list} selectedId={departureId} />}
+            </QueryState>
           </>
         )}
         <p className="text-sm text-text-muted">{texts.questions}</p>
@@ -118,11 +120,20 @@ function Terminals({ departure }: { departure: PublicDeparture }) {
   );
 }
 
+// Focus moves to the heading when a departure is chosen, so a visitor who chose from further down the page
+// is taken to its messages and a screen reader says which departure they belong to.
 function Messages({ departure }: { departure: PublicDepartureDetail }) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => headingRef.current?.focus(), []);
   return (
     <section aria-labelledby="departure-messages" className="flex flex-col gap-3">
       <div>
-        <h2 id="departure-messages" className="text-lg font-bold">
+        <h2
+          id="departure-messages"
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-lg font-bold outline-none"
+        >
           {texts.messagesTitle}
         </h2>
         <p className="inline-flex flex-wrap items-center gap-x-2 text-text-muted">
