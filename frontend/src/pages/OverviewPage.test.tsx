@@ -276,7 +276,11 @@ describe('Översikt för enheten (V-2)', () => {
     renderAt('/?shipId=2');
 
     await screen.findByRole('heading', { level: 1, name: 'M/S Nordvind' });
-    expect(requestedPaths(fetchMock)).toEqual(['/api/problems']);
+    // The unit comes from the token for both calls, so no unit id is sent.
+    expect(requestedPaths(fetchMock).sort()).toEqual([
+      '/api/handover-notes/latest',
+      '/api/problems',
+    ]);
     expect(screen.queryByRole('navigation', { name: 'Enheter på rutten' })).not.toBeInTheDocument();
   });
 
