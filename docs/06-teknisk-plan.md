@@ -212,6 +212,9 @@ Koden följer modellen ovan, med de här skillnaderna från #38 och #74:
   koderna i acceptanskriterierna, till exempel `AVG-101`.
 - **Rollerna** heter `Personal`, `Skiftledare` och `Ruttansvarig` i Identitys rolltabell och i claimet `role`. I koden
   nås de som `Roles.Staff`, `Roles.ShiftLeader` och `Roles.RouteManager`.
+- **`shipId` eller `terminalId` som inte är ett heltal ger 400 för alla roller** i `GET /api/problems` (#75). Ramverket
+  läser queryn före controllern, så också Personal och Skiftledare får 400 för `?shipId=abc`. Ett heltal läses
+  aldrig för dem, och svaret är då 200 med den egna enheten (MB-1.3).
 - **`ProblemDto` saknar än så länge `isFlagged` och `canEdit`** (#74). Fälten kommer med reglerna de bygger på:
   flaggan för Hög som varit öppet mer än ett skift med US-2.3, och regeln för vem som får rätta med US-1.3.
 
