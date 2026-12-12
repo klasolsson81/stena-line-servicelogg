@@ -92,8 +92,8 @@ public class ProblemsControllerUpdateTests(PostgresFixture postgres)
     // within the eight hours, and 16:00:00 is not.
     [Theory]
     [Trait("Krav", "AK-1.3.2")]
-    [InlineData("05:59:59", HttpStatusCode.OK)]
-    [InlineData("06:00:00", HttpStatusCode.Forbidden)]
+    [InlineData("06:59:59", HttpStatusCode.OK)]
+    [InlineData("07:00:00", HttpStatusCode.Forbidden)]
     public async Task The_creator_in_a_terminal_corrects_the_problem_for_eight_hours(
         string later, HttpStatusCode expected)
     {

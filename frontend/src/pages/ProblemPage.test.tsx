@@ -95,7 +95,7 @@ describe('Problem (V-4)', () => {
     expect(screen.getByRole('textbox', { name: 'Beskrivning' })).toHaveValue('Trasig läslampa');
     expect(
       screen.getByText(
-        'Loggat 9 dec. 13:32 av Malin Lind på M/S Nordvind, avgången 9 dec. 13:00 från Göteborg till Frederikshavn.',
+        'Loggat 9 dec. 14:32 av Malin Lind på M/S Nordvind, avgången 9 dec. 14:00 från Göteborg till Frederikshavn.',
       ),
     ).toBeInTheDocument();
   });
