@@ -128,7 +128,8 @@ public class ProblemService(
             : Task.FromResult<Problem?>(null);
     }
 
-    public async Task<UnitProblemsDto?> GetOpenAsync(Unit unit, CancellationToken cancellationToken)
+    public async Task<UnitProblemsDto?> GetOpenAsync(
+        CurrentUser user, Unit unit, CancellationToken cancellationToken)
     {
         if (await units.FindNameAsync(unit, cancellationToken) is not { } name)
         {

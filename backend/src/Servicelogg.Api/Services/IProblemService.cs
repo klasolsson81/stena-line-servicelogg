@@ -12,7 +12,7 @@ public interface IProblemService
     Task<ProblemDto?> GetAsync(CurrentUser user, Guid id, CancellationToken cancellationToken);
 
     // The open problems on the unit that UnitChoice gave, High first (AK-1.2.1). Null when the unit does not exist.
-    Task<UnitProblemsDto?> GetOpenAsync(Unit unit, CancellationToken cancellationToken);
+    Task<UnitProblemsDto?> GetOpenAsync(CurrentUser user, Unit unit, CancellationToken cancellationToken);
 
     // Not found for a problem outside what the user may see, as in GetAsync. Forbidden when the user may see the
     // problem but not change it.

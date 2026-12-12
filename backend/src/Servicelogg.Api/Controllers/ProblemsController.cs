@@ -37,14 +37,17 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
     public async Task<ActionResult<UnitProblemsDto>> GetOpen(
         [FromQuery] UnitQuery query, CancellationToken cancellationToken)
     {
-        var choice = UnitChoice.For(CurrentUser.From(User), query);
+        var user = CurrentUser.From(User);
+        var choice = UnitChoice.For(user, query);
         if (!choice.IsValid)
         {
             ModelState.AddModelError("unit", UnitChoice.Error);
             return ValidationProblem(ModelState);
         }
 
-        var overview = choice.Unit is { } unit ? await problemService.GetOpenAsync(unit, cancellationToken) : null;
+        var overview = choice.Unit is { } unit
+            ? await problemService.GetOpenAsync(user, unit, cancellationToken)
+            : null;
         return overview is null ? NotFound() : Ok(overview);
     }
 
