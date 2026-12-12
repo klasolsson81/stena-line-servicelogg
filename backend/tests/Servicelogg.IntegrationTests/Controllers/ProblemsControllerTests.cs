@@ -28,8 +28,8 @@ public class ProblemsControllerTests(PostgresFixture postgres)
     private static readonly string[] ProblemFields =
     [
         "assigneeName", "canEdit", "category", "closedAt", "closedByName", "closingNote", "createdAt",
-        "createdByName", "description", "id", "location", "reportedDeparture", "resolvedDeparture", "severity",
-        "status", "unitId", "unitName", "unitType",
+        "createdByName", "description", "id", "isFlagged", "location", "reportedDeparture", "resolvedDeparture",
+        "severity", "status", "unitId", "unitName", "unitType",
     ];
 
     [Theory]
