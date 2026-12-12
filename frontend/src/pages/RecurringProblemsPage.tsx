@@ -16,50 +16,54 @@ const dayInMilliseconds = 24 * 60 * 60 * 1000;
 
 export function RecurringProblemsPage() {
   const ships = useShips();
+  const [search] = useSearchParams();
+  // The ship in the address, and the first ship when the address has none or has one that does not exist.
+  const selected =
+    ships.data?.find((ship) => String(ship.id) === search.get(shipParam)) ?? ships.data?.[0];
   const now = new Date();
   const from = new Date(now.getTime() - windowDays * dayInMilliseconds);
+
   return (
     <Page title={recurringTexts.title}>
       <ReadOnlyNotice>{recurringTexts.readOnly}</ReadOnlyNotice>
-      <p className="text-text-muted">
-        {recurringTexts.period(formatDay(from), formatDayWithYear(now))}
-      </p>
-      <QueryState
-        query={ships}
-        skeleton={<Skeleton className="h-48 w-full" />}
-        isEmpty={(list) => list.length === 0}
-        empty={
-          <Notice icon={<Info aria-hidden="true" size={24} />}>{recurringTexts.noShips}</Notice>
-        }
-      >
-        {(list) => <TopFive ships={list} />}
-      </QueryState>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <p className="text-text-muted">
+          {recurringTexts.period(formatDay(from), formatDayWithYear(now))}
+        </p>
+        <div className="min-w-0 max-sm:w-full">
+          <QueryState
+            query={ships}
+            skeleton={<Skeleton className="h-12 w-64" />}
+            isEmpty={(list) => list.length === 0}
+            empty={
+              <Notice icon={<Info aria-hidden="true" size={24} />}>{recurringTexts.noShips}</Notice>
+            }
+          >
+            {(list) => selected && <ShipChoice ships={list} selected={selected} />}
+          </QueryState>
+        </div>
+      </div>
+      {selected && <TopFive ship={selected} />}
       <p className="max-w-prose text-sm text-text-muted">{recurringTexts.explanation}</p>
     </Page>
   );
 }
 
-// The ship in the address, and the first ship when the address has none or has one that does not exist.
-function TopFive({ ships }: { ships: RouteUnit[] }) {
-  const [search] = useSearchParams();
-  const selected = ships.find((ship) => String(ship.id) === search.get(shipParam)) ?? ships[0]!;
-  const recurring = useRecurringProblems(selected.id);
+function TopFive({ ship }: { ship: RouteUnit }) {
+  const recurring = useRecurringProblems(ship.id);
   return (
-    <div className="flex flex-col gap-4">
-      <ShipChoice ships={ships} selected={selected} />
-      <QueryState
-        query={recurring}
-        skeleton={<Skeleton className="h-64 w-full" />}
-        isEmpty={(rows) => rows.length === 0}
-        empty={
-          <Notice icon={<Info aria-hidden="true" size={24} />}>
-            <p className="font-bold">{recurringTexts.empty.title(selected.name)}</p>
-            <p>{recurringTexts.empty.detail}</p>
-          </Notice>
-        }
-      >
-        {(rows) => <RecurringTable shipName={selected.name} rows={rows} />}
-      </QueryState>
-    </div>
+    <QueryState
+      query={recurring}
+      skeleton={<Skeleton className="h-64 w-full" />}
+      isEmpty={(rows) => rows.length === 0}
+      empty={
+        <Notice icon={<Info aria-hidden="true" size={24} />}>
+          <p className="font-bold">{recurringTexts.empty.title(ship.name)}</p>
+          <p>{recurringTexts.empty.detail}</p>
+        </Notice>
+      }
+    >
+      {(rows) => <RecurringTable shipName={ship.name} rows={rows} />}
+    </QueryState>
   );
 }

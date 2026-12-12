@@ -451,4 +451,76 @@ describe('V-7 Topp fem återkommande per fartyg', () => {
     expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
     expect(document.querySelector('img')).toBeNull();
   });
+
+  describe('på en smal skärm (under 1024 px)', () => {
+    // jsdom has no layout, so the width is the answer of matchMedia.
+    function narrowScreen() {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn(() => ({
+          matches: false,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        })),
+      );
+    }
+
+    it('AK-3.1.2: varje kombination är ett kort med plats, kategori, antal, öppna nu och senast loggad, och ingen tabell', async () => {
+      narrowScreen();
+      await openView();
+
+      const cards = within(
+        await screen.findByRole('list', { name: 'Topp fem återkommande problem på M/S Nordvind' }),
+      ).getAllByRole('listitem');
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(cards).toHaveLength(5);
+      expect(cards[0]).toHaveTextContent('1. Hytt 7312');
+      expect(cards[0]).toHaveTextContent('Hytt');
+      expect(
+        within(cards[0]!)
+          .getAllByRole('term')
+          .map((term) => term.textContent),
+      ).toEqual(['Antal senaste 30 dagarna', 'Öppna nu', 'Senast loggad']);
+      expect(
+        within(cards[0]!)
+          .getAllByRole('definition')
+          .map((value) => value.textContent),
+      ).toEqual(['9', '1', '7 dec.']);
+    });
+
+    it('UC-4.H steg 3: Visa detaljer staplar förekomsternas fält med etikett, så att inget scrollas i sidled', async () => {
+      narrowScreen();
+      const user = userEvent.setup();
+      await openView({
+        ...everything,
+        '/api/problems/a1': ok(problem('a1')),
+        '/api/problems/a2': ok(
+          problem('a2', { status: 'Fixed', closingNote: 'Bytte batteri i kortläsaren' }),
+        ),
+        '/api/problems/a3': ok(problem('a3')),
+      });
+      const cards = await screen.findByRole('list', {
+        name: 'Topp fem återkommande problem på M/S Nordvind',
+      });
+      const firstCard = within(cards).getAllByRole('listitem')[0]!;
+
+      await user.click(within(firstCard).getByRole('button', { name: 'Visa detaljer' }));
+
+      const occurrences = await within(firstCard).findByRole('list', {
+        name: 'Förekomster av Hytt 7312',
+      });
+      const second = within(occurrences).getAllByRole('listitem')[1]!;
+      expect(
+        within(second)
+          .getAllByRole('term')
+          .map((term) => term.textContent),
+      ).toEqual(['Avgång', 'Svårighetsgrad', 'Läge', 'Beskrivning eller stängningsnotering']);
+      expect(second).toHaveTextContent('Åtgärdad');
+      expect(second).toHaveTextContent('Bytte batteri i kortläsaren');
+      expect(within(firstCard).getByRole('button', { name: 'Dölj detaljer' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+    });
+  });
 });

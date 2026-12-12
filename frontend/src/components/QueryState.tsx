@@ -4,8 +4,13 @@ import { ApiError } from '../lib/apiClient';
 import { Alert } from './Alert';
 import { buttonClassName } from './button';
 
+// What QueryState reads from a query, so that a query with several pages fits as well as an ordinary one.
+type QueryLike<T> = Pick<UseQueryResult<T>, 'data' | 'error'> & {
+  refetch: () => Promise<unknown>;
+};
+
 interface QueryStateProps<T> {
-  query: UseQueryResult<T>;
+  query: QueryLike<T>;
   skeleton: ReactNode;
   isEmpty?: (data: NonNullable<T>) => boolean;
   empty?: ReactNode;
