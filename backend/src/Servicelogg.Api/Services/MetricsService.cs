@@ -6,7 +6,8 @@ namespace Servicelogg.Api.Services;
 
 // The measures in docs/06 (Mätvärden), counted from the problems the app already keeps. What counts as a shift is
 // ShiftRule's: it is asked at the time the problem was closed, or now while the problem is open.
-public class MetricsService(IMetricsRepository metrics, IDepartureRepository departures, TimeProvider timeProvider)
+public class MetricsService(
+    IMetricsRepository metrics, IDepartureRepository departures, IUnitRepository units, TimeProvider timeProvider)
     : IMetricsService
 {
     public static readonly TimeSpan Period = TimeSpan.FromDays(30);
@@ -23,7 +24,35 @@ public class MetricsService(IMetricsRepository metrics, IDepartureRepository dep
             from,
             now,
             new RatioDto(logged.Count(WasFixedWithinShift), logged.Count),
-            new RatioDto(high.Count(p => WasOpenOverShift(p, currentDepartures, now)), high.Count));
+            new RatioDto(high.Count(p => WasOpenOverShift(p, currentDepartures, now)), high.Count),
+            await RecurrenceAsync(logged, from, cancellationToken));
+    }
+
+    // M-2: the ships' problems of the period against those of the 30 days before it, which end where the period starts.
+    private async Task<RecurrenceDto> RecurrenceAsync(
+        List<Problem> logged, DateTimeOffset from, CancellationToken cancellationToken)
+    {
+        var previousFrom = from - Period;
+        var previous = await metrics.ListShipProblemsCreatedBetweenAsync(previousFrom, from, cancellationToken);
+        var ships = await units.ListShipsAsync(cancellationToken);
+
+        var perShip = ships
+            .Select(ship => (Ship: ship, Counts: RecurrenceCounts.Of(
+                previous.Where(p => p.ShipId == ship.Id).ToList(), logged.Where(p => p.ShipId == ship.Id).ToList())))
+            .ToList();
+
+        return new RecurrenceDto(
+            previousFrom,
+            new ReductionDto(perShip.Sum(s => s.Counts.Before), perShip.Sum(s => s.Counts.Now)),
+            perShip
+                .Select(s => new ShipRecurrenceDto(
+                    s.Ship.Id,
+                    s.Ship.Name,
+                    s.Counts.Combinations,
+                    new ReductionDto(s.Counts.Before, s.Counts.Now),
+                    s.Counts.CombinationsNow,
+                    s.Counts.TopFiveReports))
+                .ToList());
     }
 
     // Closed as fixed while the shift of the problem was still running when it was closed.

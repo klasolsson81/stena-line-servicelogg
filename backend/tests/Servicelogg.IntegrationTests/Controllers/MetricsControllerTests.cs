@@ -124,6 +124,74 @@ public class MetricsControllerTests(PostgresFixture postgres)
                 (int)metrics["highOpenOverShift"]!["total"]!));
     }
 
+    // M-2 reads the two periods from the real database: the earlier one starts exactly 60 days before now and ends where
+    // the period starts, and the place is normalized as in the top five list.
+    [Fact]
+    [Trait("Krav", "M-2")]
+    public async Task The_repeated_reports_are_counted_in_the_two_periods_of_the_real_database()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var client = await api.LoggedInAs(SeedAccounts.EvaNyman);
+        var now = ApiFactory.StartTime;
+        var periodStart = now.AddDays(-30);
+        var earlierStart = now.AddDays(-60);
+        await api.QueryDatabaseAsync(async db =>
+        {
+            await db.Problems.ExecuteDeleteAsync(TestContext.Current.CancellationToken);
+            var ships = await db.Ships.OrderBy(s => s.Name).ToListAsync(TestContext.Current.CancellationToken);
+            var terminal = await db.Terminals.FirstAsync(TestContext.Current.CancellationToken);
+            var departure = await db.Departures.FirstAsync(TestContext.Current.CancellationToken);
+            var user = await db.Users.FirstAsync(TestContext.Current.CancellationToken);
+
+            Problem Logged(Ship? ship, string location, DateTimeOffset createdAt) => new()
+            {
+                ShipId = ship?.Id,
+                TerminalId = ship is null ? terminal.Id : null,
+                ReportedDepartureId = ship is null ? null : departure.Id,
+                Category = ProblemCategory.Cabin,
+                Location = location,
+                Severity = ProblemSeverity.Medium,
+                Description = "Dörren går inte att låsa",
+                Status = ProblemStatus.Open,
+                CreatedById = user.Id,
+                CreatedAt = createdAt,
+            };
+
+            db.Problems.AddRange(
+                // The earlier period: the first moment of it, and the last moment before the period.
+                Logged(ships[0], "Hytt 7312", earlierStart),
+                Logged(ships[0], " hytt 7312", earlierStart.AddHours(1)),
+                Logged(ships[0], "HYTT 7312", periodStart.AddTicks(-10)),
+                // Not in the earlier period: a moment before it, and in a terminal.
+                Logged(ships[0], "Hytt 7312", earlierStart.AddTicks(-10)),
+                Logged(null, "Hytt 7312", earlierStart.AddHours(2)),
+                // The period: the first moment of it, and one later.
+                Logged(ships[0], "Hytt 7312", periodStart),
+                Logged(ships[0], "hytt 7312 ", now.AddDays(-1)));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            return 0;
+        });
+
+        var response = await client.GetAsync(Path, TestContext.Current.CancellationToken);
+
+        var metrics = (await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))!;
+        var recurrence = metrics["recurringProblems"]!;
+        var first = recurrence["ships"]![0]!;
+        var second = recurrence["ships"]![1]!;
+        Assert.Equal(
+            (3, 2, 33.3, 1, false, true),
+            (
+                (int)recurrence["reduction"]!["before"]!,
+                (int)recurrence["reduction"]!["now"]!,
+                (double)recurrence["reduction"]!["percent"]!,
+                (int)first["recurringCombinations"]!,
+                (bool)first["reduction"]!["noDataYet"]!,
+                (bool)second["reduction"]!["noDataYet"]!));
+        Assert.Equal(earlierStart, (DateTimeOffset)recurrence["previousFrom"]!);
+        Assert.Equal((1, 2), ((int)first["recurringCombinationsNow"]!, (int)first["topFiveReports"]!));
+        Assert.Equal((0, 0), ((int)second["recurringCombinationsNow"]!, (int)second["topFiveReports"]!));
+    }
+
     // The measures follow up the whole route, so they belong to the route manager (docs/06).
     [Theory]
     [Trait("Krav", "M-1")]

@@ -9,14 +9,14 @@ namespace Servicelogg.Api.Services;
 public static class RecurringProblemRanking
 {
     public const int MaxShown = 5;
-    private const int MinOccurrences = 2;
+    public const int MinOccurrences = 2;
 
     // The problems are the ones in the window. A closed problem counts like an open one, also one that cannot be
     // fixed on board (AK-3.1.1). Equal count and time are ordered by the combination itself, so that the order does
     // not depend on the order that the database returned the problems in.
     public static IReadOnlyList<RecurringProblemDto> TopFive(IEnumerable<ProblemOccurrence> problems) =>
         problems
-            .GroupBy(problem => (problem.Category, Location: ProblemLocation.Normalize(problem.Location)))
+            .GroupBy(problem => ProblemCombination.Of(problem.Category, problem.Location))
             .Where(group => group.Count() >= MinOccurrences)
             .Select(group => (group.Key, Recurring: ToDto(group)))
             .OrderByDescending(entry => entry.Recurring.Count)

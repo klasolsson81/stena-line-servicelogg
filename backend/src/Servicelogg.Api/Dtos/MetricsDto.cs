@@ -5,4 +5,5 @@ public sealed record MetricsDto(
     DateTimeOffset From,
     DateTimeOffset To,
     RatioDto FixedWithinShift,
-    RatioDto HighOpenOverShift);
+    RatioDto HighOpenOverShift,
+    RecurrenceDto RecurringProblems);
