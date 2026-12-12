@@ -6,7 +6,9 @@ name: Keep awake
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    # GitHub delays or skips scheduled runs when it is busy, most often on the minutes that many workflows share
+    # (:00, :10 and so on), so this uses minutes of its own. The schedule is best effort and gives no guarantee.
+    - cron: "4,14,24,34,44,54 * * * *"
   workflow_dispatch:
 
 # The job reads a public address and needs nothing from the repository.
