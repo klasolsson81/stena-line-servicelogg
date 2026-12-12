@@ -1,4 +1,10 @@
-import { expireSession, getSession } from '../auth/session';
+import {
+  expireSession,
+  getSession,
+  getSessionGeneration,
+  renewTokens,
+  type Tokens,
+} from '../auth/session';
 
 export type FieldErrors = Record<string, string[]>;
 
@@ -41,37 +47,125 @@ export const apiErrorTitles = {
 
 export const MISSING_API_URL = 'VITE_API_URL saknas. Kopiera frontend/.env.example till .env.';
 
+// Login, refresh and logout are open: they carry no access token, are never renewed and never end a
+// session. A 401 from them means wrong credentials or a refresh token that is no longer valid.
+const AUTH_PATH_PREFIX = '/api/auth/';
+const REFRESH_PATH = '/api/auth/refresh';
+
+interface Reply {
+  status: number;
+  ok: boolean;
+  text: string;
+}
+
 // An empty body, for example 204, gives null: TanStack Query does not accept undefined as data.
 // A caller that can get an empty answer types it as T | null.
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
-  const { method = 'GET', body, signal, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
   const url = apiUrl(path);
-  const accessToken = getSession()?.accessToken;
-  const timeout = AbortSignal.timeout(timeoutMs);
+  const accessToken = path.startsWith(AUTH_PATH_PREFIX) ? undefined : getSession()?.accessToken;
 
-  let response: Response;
-  let text: string;
+  const generation = getSessionGeneration();
+
+  let reply = await send(url, options, accessToken);
+  // A 401 to a call with the token means that the token has expired or is no longer valid.
+  if (reply.status === 401 && accessToken) {
+    reply = await repeatAfterRenewal(url, options, { accessToken, generation }, reply);
+  }
+
+  if (!reply.ok) throw new ApiError('http', reply.status, fieldErrorsFrom(parseJson(reply.text)));
+  return parseJson(reply.text) as T;
+}
+
+async function send(
+  url: string,
+  { method = 'GET', body, signal, timeoutMs = DEFAULT_TIMEOUT_MS }: ApiFetchOptions,
+  accessToken: string | undefined,
+): Promise<Reply> {
+  const timeout = AbortSignal.timeout(timeoutMs);
   try {
-    response = await fetch(url, {
+    const response = await fetch(url, {
       method,
       headers: createHeaders(body !== undefined, accessToken),
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
-    text = await response.text();
+    return { status: response.status, ok: response.ok, text: await response.text() };
   } catch (error) {
     // The caller cancelled, for example TanStack Query when the view closes. That is not an error to show.
     if (signal?.aborted) throw error;
     throw new ApiError(timeout.aborted ? 'timeout' : 'network');
   }
+}
 
-  if (!response.ok) {
-    // A 401 to a call with the token means that the token has expired or is no longer valid. The
-    // login call has no token, so a failed login does not end anything.
-    if (response.status === 401 && accessToken) expireSession();
-    throw new ApiError('http', response.status, fieldErrorsFrom(parseJson(text)));
+interface SentWith {
+  accessToken: string;
+  generation: number;
+}
+
+// The call is repeated once, with the same body, and then its answer counts: a second 401 ends the session.
+// When the renewal fails, the original 401 stands and the session has been ended.
+// If the session that sent the call has ended, for example the user logged out and someone else logged in
+// while the call was on its way, the 401 stands and the other session is left alone: the call is never
+// repeated with another user's token.
+async function repeatAfterRenewal(
+  url: string,
+  options: ApiFetchOptions,
+  sentWith: SentWith,
+  unauthorized: Reply,
+): Promise<Reply> {
+  const sameSession = () => getSessionGeneration() === sentWith.generation;
+  // The session has already ended when the 401 arrives: do not renew for someone else's session.
+  if (!sameSession()) return unauthorized;
+
+  // Another call may have renewed the pair while this call's answer was on its way.
+  const alreadyRenewed = getSession()?.accessToken !== sentWith.accessToken;
+  if (!alreadyRenewed && !(await renewSession())) return unauthorized;
+
+  // Defence in depth: the session can also be replaced while the renewal runs or is awaited. Then the token
+  // in the session belongs to someone else, and the call is not repeated with it.
+  const renewedToken = getSession()?.accessToken;
+  if (!renewedToken || !sameSession()) return unauthorized;
+
+  const repeated = await send(url, options, renewedToken);
+  if (repeated.status === 401 && getSession()?.accessToken === renewedToken) expireSession();
+  return repeated;
+}
+
+// Calls that get a 401 at the same time share one renewal. A refresh token works once, so two renewals
+// with the same token look like a reuse, and the API then revokes the whole chain (docs/06-teknisk-plan.md).
+let renewal: Promise<boolean> | null = null;
+
+function renewSession(): Promise<boolean> {
+  renewal ??= requestNewTokens().finally(() => {
+    renewal = null;
+  });
+  return renewal;
+}
+
+// Any failure ends the session: a refusal, 429, no answer, or a pair the client cannot read. The new
+// pair only goes to the session in memory. If the user logged out meanwhile, it is dropped.
+async function requestNewTokens(): Promise<boolean> {
+  const refreshToken = getSession()?.refreshToken;
+  if (!refreshToken) return false;
+
+  const generation = getSessionGeneration();
+  const stillSignedIn = () => getSessionGeneration() === generation;
+  let renewed = false;
+  try {
+    const reply = await send(
+      apiUrl(REFRESH_PATH),
+      { method: 'POST', body: { refreshToken } },
+      undefined,
+    );
+    if (reply.ok && stillSignedIn()) {
+      renewTokens(parseJson(reply.text) as Tokens);
+      renewed = true;
+    }
+  } catch {
+    // The same as a refusal.
   }
-  return parseJson(text) as T;
+  if (!renewed && stillSignedIn()) expireSession();
+  return renewed;
 }
 
 function apiUrl(path: string): string {
