@@ -1,11 +1,11 @@
 import { Link } from 'react-router';
-import type { Unit } from '../units/ships';
+import type { RouteUnit } from '../units/units';
 import { recurringTexts } from './texts';
 
 export const shipParam = 'fartyg';
 
 // Links and not a list, since there are two ships: one press instead of two (docs/05-design, Avvikelser).
-export function ShipChoice({ ships, selected }: { ships: Unit[]; selected: Unit }) {
+export function ShipChoice({ ships, selected }: { ships: RouteUnit[]; selected: RouteUnit }) {
   return (
     <nav aria-labelledby="ship-choice-label" className="flex flex-col gap-1">
       <span id="ship-choice-label" className="text-sm font-bold text-text-muted">

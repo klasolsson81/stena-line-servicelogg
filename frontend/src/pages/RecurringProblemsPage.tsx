@@ -10,7 +10,7 @@ import { RecurringTable } from '../recurring/RecurringTable';
 import { windowDays, useRecurringProblems } from '../recurring/recurringProblem';
 import { ShipChoice, shipParam } from '../recurring/ShipChoice';
 import { recurringTexts } from '../recurring/texts';
-import { useShips, type Unit } from '../units/ships';
+import { useShips, type RouteUnit } from '../units/units';
 
 const dayInMilliseconds = 24 * 60 * 60 * 1000;
 
@@ -40,7 +40,7 @@ export function RecurringProblemsPage() {
 }
 
 // The ship in the address, and the first ship when the address has none or has one that does not exist.
-function TopFive({ ships }: { ships: Unit[] }) {
+function TopFive({ ships }: { ships: RouteUnit[] }) {
   const [search] = useSearchParams();
   const selected = ships.find((ship) => String(ship.id) === search.get(shipParam)) ?? ships[0]!;
   const recurring = useRecurringProblems(selected.id);
