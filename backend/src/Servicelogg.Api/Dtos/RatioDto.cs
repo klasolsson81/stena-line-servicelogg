@@ -6,5 +6,5 @@ public sealed record RatioDto(int Count, int Total)
 {
     public bool NoDataYet => Total == 0;
 
-    public double? Percent => NoDataYet ? null : Math.Round(100.0 * Count / Total, 1);
+    public double? Percent => NoDataYet ? null : Math.Round(100.0 * Count / Total, 1, MidpointRounding.AwayFromZero);
 }

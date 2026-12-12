@@ -6,7 +6,7 @@ namespace Servicelogg.Api.Repositories;
 // measures follow up the whole route.
 public interface IMetricsRepository
 {
-    // Every problem logged at or after since, open or closed and on any unit. Without the names and people that
-    // ProblemDto shows.
+    // Every problem logged at or after since, open or closed and on any unit. The problems themselves, without the
+    // units, departures and people that ProblemDto shows, since ShiftRule reads a Problem.
     Task<List<Problem>> ListProblemsCreatedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken);
 }
