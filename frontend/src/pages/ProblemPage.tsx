@@ -19,6 +19,7 @@ import { formatDateTime } from '../lib/time';
 import { paths } from '../paths';
 import { fetchProblem } from '../problems/fetchProblem';
 import { problemKey, type Problem } from '../problems/problem';
+import { ProblemNotFound } from '../problems/ProblemNotFound';
 import { ProblemFieldset } from '../problems/ProblemFieldset';
 import {
   answersOf,
@@ -45,20 +46,13 @@ export function ProblemPage() {
   // Focus moves to the heading when the view opens, so a screen reader says where the user is.
   useEffect(() => headingRef.current?.focus(), []);
 
-  // Another unit's problem, a closed one and one that does not exist all give 404 (MB-1.1). Trying
-  // again does not change that, so the view says so and leads back instead.
   const notFound = query.error instanceof ApiError && query.error.status === 404;
 
   return (
     <div className="max-w-2xl">
       <Page title={texts.title} headingRef={headingRef}>
         {notFound ? (
-          <Alert>
-            <MessageText message={texts.notFound} />
-            <Link to={paths.overview} className={buttonClassName('secondary')}>
-              {texts.toOverview}
-            </Link>
-          </Alert>
+          <ProblemNotFound />
         ) : (
           <QueryState query={query} skeleton={<ProblemSkeleton />}>
             {(problem) => <ProblemEditor key={problem.id} problem={problem} />}

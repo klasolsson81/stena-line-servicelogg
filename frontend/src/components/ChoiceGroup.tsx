@@ -6,6 +6,9 @@ import { FieldError, RequiredMark } from './Field';
 export interface Choice<T extends string> {
   value: T;
   label: string;
+  // A line under the label that says what the choice means. It describes the choice to a screen reader
+  // without being part of its name.
+  hint?: string;
   icon?: ReactNode;
   // Replaces the accent colours of the selected option, for example with the severity's colour.
   selectedClassName?: string;
@@ -18,8 +21,9 @@ interface ChoiceGroupProps<T extends string> {
   choices: readonly Choice<T>[];
   value: T | '';
   onChange: (value: T) => void;
-  // stacked puts the icon above the text, as for the severities.
-  layout: 'grid' | 'stacked';
+  // stacked puts the icon above the text, as for the severities, and list puts each choice on a row
+  // of its own, for choices with a hint.
+  layout: 'grid' | 'stacked' | 'list';
   note?: ReactNode;
   error?: string;
   firstRef?: Ref<HTMLInputElement>;
@@ -30,6 +34,8 @@ const breakAfterSlash = (label: string) =>
   label
     .split('/')
     .flatMap((part, index) => (index === 0 ? [part] : ['/', <wbr key={index} />, part]));
+
+const columns = { grid: 'grid-cols-2', stacked: 'grid-cols-3', list: 'grid-cols-1' };
 
 const accentWhenSelected =
   'peer-checked:border-accent peer-checked:bg-accent-subtle peer-checked:text-accent-strong';
@@ -64,7 +70,7 @@ export function ChoiceGroup<T extends string>({
         {legend}
         <RequiredMark />
       </legend>
-      <div className={`grid gap-2 ${stacked ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      <div className={`grid gap-2 ${columns[layout]}`}>
         {choices.map((choice, index) => (
           <label key={choice.value} className="group relative flex">
             <input
@@ -74,6 +80,8 @@ export function ChoiceGroup<T extends string>({
               value={choice.value}
               checked={value === choice.value}
               onChange={() => onChange(choice.value)}
+              aria-labelledby={choice.hint && `${id}-${choice.value}`}
+              aria-describedby={choice.hint && `${id}-${choice.value}-hint`}
               className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
             />
             <span
@@ -85,7 +93,16 @@ export function ChoiceGroup<T extends string>({
             >
               {choice.icon}
               {/* At 320 px even Restaurang/ is wider than its button, so it may break anywhere. */}
-              <span className="min-w-0 wrap-anywhere">{breakAfterSlash(choice.label)}</span>
+              {choice.hint ? (
+                <span className="flex min-w-0 flex-col gap-1 py-1">
+                  <span id={`${id}-${choice.value}`}>{choice.label}</span>
+                  <span id={`${id}-${choice.value}-hint`} className="font-normal">
+                    {choice.hint}
+                  </span>
+                </span>
+              ) : (
+                <span className="min-w-0 wrap-anywhere">{breakAfterSlash(choice.label)}</span>
+              )}
               {/* Its space is kept when it is hidden, so selecting never moves the buttons. */}
               {!stacked && (
                 <Check
