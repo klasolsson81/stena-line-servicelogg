@@ -15,8 +15,8 @@ on:
 permissions:
   contents: read
 
-# One deploy at a time, in the order of the merges. A run that waits is not cancelled by a later one, so that no
-# merge is skipped.
+# One deploy at a time. A run that is deploying is not cancelled. A run that waits is replaced by a later one, so a merge
+# can be skipped, and that is fine: the later run deploys its own, newer commit, which has the earlier one in its history.
 concurrency:
   group: deploy
   cancel-in-progress: false
@@ -40,7 +40,8 @@ jobs:
       # The commit that CI tested, so that a later push does not slip in between CI and the deploy.
       COMMIT: ${{ github.event.workflow_run.head_sha }}
     steps:
-      # The API first, so that the migration at its start has begun before the new frontend can call it.
+      # The API first, but a hook only starts a deploy and does not wait for it, so the order guarantees nothing. For a few
+      # minutes the frontend and the API can run different versions, so a new endpoint has to work for the old frontend.
       - name: Deploy the API
         run: |
           [ -n "$RENDER_DEPLOY_HOOK_API" ] || { echo "::error::The secret RENDER_DEPLOY_HOOK_API is not set"; exit 1; }
