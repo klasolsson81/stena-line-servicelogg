@@ -685,6 +685,7 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
 | GET | `/api/terminals` | Ruttansvarig | – | `UnitDto[]` | 200, 401, 403 | UC-2.A3, UC-4.A1 | US-1.2, US-3.2 |
 | GET | `/api/recurring-problems` | Ruttansvarig | Query: `shipId` (krävs) | `RecurringProblemDto[]` | 200, 400, 401, 403, 404 | UC-4.H, UC-4.A2, UC-4.A3 | US-3.1 |
 | GET | `/api/archive` | Ruttansvarig | Query: `ArchiveQuery` | `PagedResult<ProblemDto>` | 200, 400, 401, 403 | UC-4.A1, UC-4.F1 | US-3.2 |
+| GET | `/api/metrics` | Ruttansvarig | – | `MetricsDto` | 200, 401, 403 | – | Behövs inte (mätvärdena M-1 och M-2, #34, #16) |
 | GET | `/api/departures` (önskvärt) | Skiftledare ombord: eget fartyg | – | `ShipDepartureDto[]` | 200, 401, 403 | UC-5.H steg 1, UC-5.A1 | US-3.3 |
 | POST | `/api/departures/{departureId}/messages` (önskvärt) | Skiftledare ombord: eget fartygs pågående avgång | `CreatePassengerMessageRequest` | `PassengerMessageDto` | 201, 400, 401, 403, 404, 409 | UC-5.H, UC-5.A2, UC-5.F1, UC-5.F2 | US-3.3 |
 | PUT | `/api/departures/{departureId}/messages/{messageId}` (önskvärt) | Skiftledare ombord: alla meddelanden på eget fartygs pågående avgång | `UpdatePassengerMessageRequest` | `PassengerMessageDto` | 200, 400, 401, 403, 404, 409 | UC-5.A1, UC-5.F1 | US-3.3 |
@@ -752,7 +753,10 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
   `{departureId:int}`, eftersom en sökväg som ingen route matchar faller under fallback-policyn och då ger 401 till en
   besökare utan inloggning. Taket för antal anrop ligger i #57 (MB-3.2, MB-3.3), räknas per klient och ger 429 med
   `Retry-After`.
-- **Mätvärdena** (#34) räknas fram ur fälten och endpointerna ovan och kräver inga nya, se [Mätvärden](#mätvärden).
+- **`GET /api/metrics`** räknar fram mätvärdena i [Mätvärden](#mätvärden) ur de problem som appen redan lagrar (#16),
+  så att leveransmätningen och uppföljningen gör samma beräkning. Svaret gäller de senaste 30 dygnen, från `from` till
+  `to`. Varje andel är en `RatioDto`, och utan problem att räkna på är den `noDataYet` med `percent` null, aldrig 0 %.
+  Bara Ruttansvarig når den, och Personal och Skiftledare får 403.
 
 ### DTO:er
 
@@ -777,6 +781,8 @@ anteckning eller ett meddelande visas med visningsnamnet (`AppUser.DisplayName`)
 | `CreateHandoverNoteRequest` | `text` | 1–1000 tecken efter `Trim` |
 | `HandoverNoteDto` | `id`, `text`, `authorName`, `createdAt` | `authorName` är skiftledarens visningsnamn |
 | `UnitDto` | `id`, `name` | För fartyg och terminaler |
+| `MetricsDto` | `from`, `to`, `fixedWithinShift`, `highOpenOverShift` | `from` och `to` är de 30 dygn som mätvärdena gäller, räknat från anropets tid (UTC). `fixedWithinShift` och `highOpenOverShift` är `RatioDto`, M-1:s två andelar |
+| `RatioDto` | `count`, `total`, `percent`, `noDataYet` | `percent` är `count` av `total` i procent med en decimal. Är `total` 0 är `noDataYet` sant och `percent` null, så att "ingen data än" skiljs från 0 % |
 | `RecurringProblemDto` | `category`, `location`, `count`, `openCount`, `lastReportedAt`, `problemIds` | `count` är minst 2. `openCount` är hur många av dem som är öppna nu. `lastReportedAt` är det senaste `createdAt` i gruppen och avgör ordningen vid lika antal. `location` är den senast rapporterade stavningen. `problemIds` leder till `GET /api/problems/{id}` |
 | `ArchiveQuery` | `q`, `category`, `status`, `shipId`, `terminalId`, `from`, `to`, `page`, `pageSize` | Alla valfria. `q` söker i plats, beskrivning och stängningsnotering. `status` är `Fixed` eller `CannotBeFixedOnboard`. `from` och `to` gäller `closedAt`. `pageSize` högst 50 |
 | `PagedResult<ProblemDto>` | `items`, `page`, `pageSize`, `totalCount` | |
@@ -829,6 +835,7 @@ antagande)", och att Kan inte åtgärdas ombord är ett stängt läge (svar 30 n
 | Radera ett problem | UC-3.F2, AK-2.1.4 (KF-6, 30 nov 4) | Nej (405) | Nej (405) | Nej (405) | Nej (405) | Nej (405) | Nej (401) |
 | Se de fem vanligaste återkommande problemen per fartyg de senaste 30 dagarna | UC-4.H, UC-4.A2, UC-4.A3, AK-3.1.1–AK-3.1.3 (KF-4, KF-12, 30 nov 6, 4 dec 8) | Nej (403) | Nej (403) | Nej (403) | Nej (403) | Ja, alla fartyg | Nej (401) |
 | Söka i arkivet över stängda problem, minst ett år bakåt | UC-4.A1, AK-3.2.1 (30 nov 4) | Nej (403) | Nej (403) | Nej (403) | Nej (403) | Ja, hela rutten | Nej (401) |
+| Se mätvärdena M-1 och M-2 för de senaste 30 dygnen | Mätvärden i #34, mätning i #16 | Nej (403) | Nej (403) | Nej (403) | Nej (403) | Ja, hela rutten | Nej (401) |
 | Publicera ett eller flera avgångsmeddelanden på högst 200 tecken (önskvärt) | UC-5.H, UC-5.A2, UC-5.F2, AK-3.3.1, AK-3.3.4, MB-2.2 (KF-7, KF-13, 30 nov 1, 30 nov 8, 1 dec 2, 4 dec 9) | Nej (403) | Nej (403) | Ja, eget fartygs aktuella avgång | Nej (403) | Nej (403) | Nej (401) |
 | Redigera eller dölja ett avgångsmeddelande (önskvärt) | UC-5.A1, AK-3.3.2 (30 nov 1, 1 dec 2) | Nej (403) | Nej (403) | Ja, alla meddelanden på eget fartygs aktuella avgång | Nej (403) | Nej (403) | Nej (401) |
 | Läsa den publika avgångssidan: avgångarna på rutten och deras aktiva meddelanden (önskvärt) | UC-6.H, UC-6.A1, UC-6.A2, AK-3.4.1, AK-3.4.2 (30 nov 8, 1 dec 9, 4 dec 9) | Ja | Ja | Ja | Ja | Ja | Ja, utan inloggning |
@@ -949,8 +956,8 @@ Valideringsfel (400) och övriga statuskoder hör till endpointlistan (#9).
 - **Nuläge:** Ingen data än (källa: KF-1 och KF-10 beskriver att lappar tappas bort och att problem blir liggande utan åtgärd, men ingen siffra finns uppmätt). Vid leveransmätningen i #16 (v50) verifieras mätmetoden mot den driftsatta appens påhittade testdata, och i skarp drift tas en första baslinje fram efter de första 7 dagarnas loggning.
 - **Mål:** Minst 80 % av inrapporterade problem åtgärdas inom ett skift, och högst 5 % av problem med svårighetsgrad Hög ligger öppna mer än ett skift.
 - **Tidsram:** Mätmetoden verifieras vid leveransen (#16, v50) mot den driftsatta appens påhittade testdata. Baslinjen tas fram efter 7 dagars skarp drift, och målet utvärderas efter 30 och 60 dagars skarp drift i produktionsmiljön.
-- **Mätmetod:** Hämtas i produktionsmiljön via den tekniska planens endpoints för öppna problem (`GET /api/problems`) och arkiverade problem (`GET /api/archive`) genom att jämföra problemets skapandetidpunkt/ursprungsavgång mot stängningstidpunkt/stängningsavgång. Åtgärdsgrad inom ett skift räknas som `(antal problem stängda med status Åtgärdad inom samma avgång ombord eller inom 8 timmar i terminalen / totalt antal registrerade problem under perioden) * 100`. Andel Hög-problem öppna mer än ett skift räknas som `(antal Hög-problem som varit öppna mer än en avgång ombord eller mer än 8 timmar i terminalen / totalt antal registrerade Hög-problem under perioden) * 100`. Om nämnaren är 0 för respektive beräkning redovisas utfallet som `"ingen data än"` i stället för `0 %`, så att avsaknad av registreringar skiljs från 0 %.
-- **Krav på domänmodell och endpoints:** Kräver att `Problem` lagrar tidsstämplar för skapande och stängning (`CreatedAt`, `ClosedAt` i UTC), ursprungsavgång och stängningsavgång (`ReportedDepartureId`, `ResolvedDepartureId`) samt status och svårighetsgrad (`Status`, `Severity`) enligt den tekniska planen (inga nya endpoints krävs utöver planens befintliga läs- och arkivendpoints).
+- **Mätmetod:** Appen räknar fram båda andelarna själv ur problemens `CreatedAt`, `ClosedAt`, `ReportedDepartureId` och `ResolvedDepartureId`, och Ruttansvarig hämtar dem med `GET /api/metrics` (#16). Perioden är de senaste 30 dygnen: de problem som skapades från och med nu minus 30 dygn. Om ett problem stängdes inom skiftet avgör `ShiftRule` (samma avgång ombord, 8 timmar förfluten tid i terminalen), frågad vid stängningen, och för ett problem som fortfarande är öppet frågad nu. Ett Hög-problem som stängdes efter att skiftet hade slutat räknas som öppet mer än ett skift, oavsett läge vid stängningen. Ett öppet problem på ett fartyg utan pågående avgång räknas som öppet mer än ett skift. Åtgärdsgrad inom ett skift räknas som `(antal problem stängda med status Åtgärdad inom samma avgång ombord eller inom 8 timmar i terminalen / totalt antal registrerade problem under perioden) * 100`. Andel Hög-problem öppna mer än ett skift räknas som `(antal Hög-problem som varit öppna mer än en avgång ombord eller mer än 8 timmar i terminalen / totalt antal registrerade Hög-problem under perioden) * 100`. Om nämnaren är 0 för respektive beräkning redovisas utfallet som `"ingen data än"` i stället för `0 %`, så att avsaknad av registreringar skiljs från 0 %.
+- **Krav på domänmodell och endpoints:** Kräver att `Problem` lagrar tidsstämplar för skapande och stängning (`CreatedAt`, `ClosedAt` i UTC), ursprungsavgång och stängningsavgång (`ReportedDepartureId`, `ResolvedDepartureId`) samt status och svårighetsgrad (`Status`, `Severity`) enligt den tekniska planen samt endpointen `GET /api/metrics` som räknar fram andelarna.
 - **Uppföljning efter leverans:** Följs upp vid leveransredovisningen (#16) och därefter var 14:e dag av ruttansvarig och skiftledare för att se om bemanning eller överlämningsrutiner behöver justeras.
 
 ### M-2 Andel återkommande problemkombinationer per fartyg (30 dagar)
