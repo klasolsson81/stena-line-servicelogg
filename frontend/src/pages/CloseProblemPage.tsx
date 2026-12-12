@@ -157,7 +157,7 @@ function CloseForm({ problem }: { problem: Problem }) {
         </Notice>
         {/* The bar at the bottom of a phone has room for one button, so Avbryt ends the content
             there. From md and up it stands after Stäng problem. */}
-        <div className="flex flex-col-reverse gap-3 md:flex-row-reverse md:justify-end">
+        <div className="flex flex-col-reverse gap-3 md:flex-row">
           <BottomActions>
             {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
             <button

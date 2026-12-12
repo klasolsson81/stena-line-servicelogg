@@ -96,7 +96,7 @@ export function ChoiceGroup<T extends string>({
               {choice.hint ? (
                 <span className="flex min-w-0 flex-col gap-1 py-1">
                   <span id={`${id}-${choice.value}`}>{choice.label}</span>
-                  <span id={`${id}-${choice.value}-hint`} className="font-normal">
+                  <span id={`${id}-${choice.value}-hint`} className="font-regular">
                     {choice.hint}
                   </span>
                 </span>
