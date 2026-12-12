@@ -279,6 +279,27 @@ public class ProblemsControllerCloseTests(PostgresFixture postgres)
             (after.Status, after.ClosingNote, after.ClosedById, after.ClosedAt));
     }
 
+    // Two shift leaders may close the same problem at once. The one that saves last finds no open problem, so the first
+    // closer, time and note stay.
+    [Fact]
+    public async Task A_problem_that_someone_else_closes_meanwhile_gives_404_and_keeps_the_first_close()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync())
+        {
+            TestServices = ClosedBetweenReadAndWrite.Use,
+        };
+        var henrik = await api.LoggedInAs(SeedAccounts.HenrikBerg);
+        var id = await api.ProblemIdAsync(Nordvind, ProblemStatus.Open);
+
+        var response = await CloseAsync(henrik, id, CannotBeFixedJson);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var after = await FindAsync(api, id);
+        Assert.Equal(
+            (ProblemStatus.Fixed, ClosedBetweenReadAndWrite.ClosingNote, (string?)null),
+            (after.Status, after.ClosingNote, after.ClosedById));
+    }
+
     // The seed has departures 90 days ahead. After them a ship has no current departure to resolve the problem on,
     // but a terminal needs none.
     [Theory]

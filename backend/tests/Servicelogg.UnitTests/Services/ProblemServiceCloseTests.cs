@@ -133,6 +133,18 @@ public class ProblemServiceCloseTests
             (problem.Status, problem.ClosingNote, problem.ClosedById, problem.ResolvedDepartureId));
     }
 
+    // Someone else closed the problem after it was read, so there is no open problem to close.
+    [Fact]
+    public async Task A_problem_that_was_closed_after_it_was_read_is_not_found()
+    {
+        var problem = OnShip();
+        problems.ClosedBeforeSave = true;
+
+        var result = await Service().CloseAsync(Henrik, problem.Id, Fixed, TestContext.Current.CancellationToken);
+
+        Assert.Equal((ProblemOutcome.NotFound, null), (result.Outcome, result.Problem));
+    }
+
     [Fact]
     public async Task A_problem_that_does_not_exist_is_not_found()
     {
