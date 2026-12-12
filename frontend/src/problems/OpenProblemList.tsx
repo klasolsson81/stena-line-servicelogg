@@ -17,7 +17,7 @@ export function OpenProblemList({ problems }: { problems: Problem[] }) {
         <h2 id={headingId} className="text-lg font-bold">
           {texts.listTitle} <span className="font-normal text-text-muted">{problems.length}</span>
         </h2>
-        <span className="text-sm text-text-muted">{texts.order}</span>
+        {problems.length > 0 && <span className="text-sm text-text-muted">{texts.order}</span>}
       </div>
       {problems.length === 0 ? (
         <p className="text-text-muted">{texts.empty}</p>
