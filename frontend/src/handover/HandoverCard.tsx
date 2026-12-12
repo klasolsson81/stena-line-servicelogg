@@ -33,7 +33,10 @@ export function HandoverCard({ unit }: { unit?: ChosenUnit }) {
             {texts.title}
           </h2>
           {can(role, 'writeHandoverNote') && (
-            <Link to={paths.newHandoverNote} className={buttonClassName('secondary')}>
+            <Link
+              to={paths.newHandoverNote}
+              className={`${buttonClassName('secondary')} shrink-0 whitespace-nowrap`}
+            >
               {texts.write}
             </Link>
           )}
