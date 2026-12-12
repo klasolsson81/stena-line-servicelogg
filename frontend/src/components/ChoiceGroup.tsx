@@ -74,7 +74,7 @@ export function ChoiceGroup<T extends string>({
               value={choice.value}
               checked={value === choice.value}
               onChange={() => onChange(choice.value)}
-              className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0"
+              className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
             />
             <span
               className={`flex w-full min-w-0 items-center gap-2 rounded border bg-surface px-3 py-2 font-bold peer-checked:border-3 peer-checked:px-[calc(--spacing(3)-2px)] peer-checked:py-[calc(--spacing(2)-2px)] peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
