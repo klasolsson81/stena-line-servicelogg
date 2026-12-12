@@ -18,7 +18,9 @@ public class ProblemConfiguration : IEntityTypeConfiguration<Problem>
 
         builder.Property(p => p.Category).HasConversion<string>().HasMaxLength(32);
         builder.Property(p => p.Severity).HasConversion<string>().HasMaxLength(32);
-        builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(32);
+        // A concurrency token: EF Core saves a change only WHERE the status is still the one it read. A problem that was
+        // closed after it was read is then not changed, and SaveIfStillOpenAsync tells (#120).
+        builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(32).IsConcurrencyToken();
         builder.Property(p => p.Location).HasMaxLength(100);
         builder.Property(p => p.Description).HasMaxLength(500);
         builder.Property(p => p.ClosingNote).HasMaxLength(500);
