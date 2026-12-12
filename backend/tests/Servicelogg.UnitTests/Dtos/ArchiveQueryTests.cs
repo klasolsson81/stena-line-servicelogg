@@ -64,6 +64,16 @@ public class ArchiveQueryTests
         Assert.Contains(nameof(ArchiveQuery.Page), Errors(new ArchiveQuery { Page = page }));
     }
 
+    // The skip count is (page - 1) * page size, which must not overflow.
+    [Fact]
+    [Trait("Krav", "AK-3.2.1")]
+    public void A_page_so_high_that_the_skip_count_would_overflow_is_invalid()
+    {
+        Assert.Empty(Errors(new ArchiveQuery { Page = 1_000_000, PageSize = 50 }));
+        Assert.Contains(nameof(ArchiveQuery.Page), Errors(new ArchiveQuery { Page = 1_000_001 }));
+        Assert.Contains(nameof(ArchiveQuery.Page), Errors(new ArchiveQuery { Page = int.MaxValue }));
+    }
+
     // Only the closed problems are in the archive, so Open is no status to filter on.
     [Fact]
     [Trait("Krav", "AK-3.2.1")]

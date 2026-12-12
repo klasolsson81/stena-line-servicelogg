@@ -394,7 +394,11 @@ describe('V-8 Arkiv och sök', () => {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
     }
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Sök']);
+    expect(
+      within(screen.getByRole('main'))
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Sök']);
   });
 
   it('visar laddning medan svaret väntar', async () => {
@@ -473,7 +477,7 @@ describe('V-8 Arkiv och sök', () => {
 
     expect(await screen.findByRole('table')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Enhet' })).toHaveAccessibleDescription(
-      'Fartygen och terminalerna gick inte att hämta, så det går inte att välja enhet.',
+      'Enheterna gick inte att hämta, så det går inte att filtrera på enhet.',
     );
   });
 
