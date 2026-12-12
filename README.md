@@ -500,8 +500,9 @@ Porten 5080 gäller `dotnet run`. Med docker compose lyssnar API:t på `http://l
   ingen access token. `POST /api/auth/logout` med samma body avslutar inloggningen och svarar 204. Varje refresh
   token fungerar en gång. Används den igen återkallas hela kedjan från inloggningen, och kedjan gäller högst 7 dagar
   från inloggningen (`RefreshToken:Lifetime` i `appsettings.json`). Frontenden förnyar access token med refresh token
-  när API:t svarar 401 ([#114](https://github.com/klasolsson81/stena-line-servicelogg/issues/114)), så att det som skrivits
-  inte försvinner, och skickar den till logout vid Logga ut, så att kedjan återkallas. Mer i
+  när API:t svarar 401
+  ([#114](https://github.com/klasolsson81/stena-line-servicelogg/issues/114)), så att det som skrivits inte
+  försvinner, och skickar den till logout vid Logga ut, så att kedjan återkallas. Mer i
   [den tekniska planen](docs/06-teknisk-plan.md#refresh-token-och-utloggning).
 - **Signeringsnyckeln** (`Jwt:Key`) ligger i user-secrets lokalt (steg 4 under [Databasen](#databasen)) och i
   miljövariabeln `Jwt__Key` i driften. Utan en nyckel på minst 32 byte stoppar API:t innan det rör databasen. Byts
