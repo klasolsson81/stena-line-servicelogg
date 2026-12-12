@@ -1,4 +1,10 @@
-import { expireSession, getSession, startSession, type Tokens } from '../auth/session';
+import {
+  expireSession,
+  getSession,
+  getSessionGeneration,
+  renewTokens,
+  type Tokens,
+} from '../auth/session';
 
 export type FieldErrors = Record<string, string[]>;
 
@@ -58,10 +64,13 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   const url = apiUrl(path);
   const accessToken = path.startsWith(AUTH_PATH_PREFIX) ? undefined : getSession()?.accessToken;
 
+  const generation = getSessionGeneration();
+
   let reply = await send(url, options, accessToken);
   // A 401 to a call with the token means that the token has expired or is no longer valid.
-  if (reply.status === 401 && accessToken)
-    reply = await repeatAfterRenewal(url, options, accessToken, reply);
+  if (reply.status === 401 && accessToken) {
+    reply = await repeatAfterRenewal(url, options, { accessToken, generation }, reply);
+  }
 
   if (!reply.ok) throw new ApiError('http', reply.status, fieldErrorsFrom(parseJson(reply.text)));
   return parseJson(reply.text) as T;
@@ -88,20 +97,31 @@ async function send(
   }
 }
 
+interface SentWith {
+  accessToken: string;
+  generation: number;
+}
+
 // The call is repeated once, with the same body, and then its answer counts: a second 401 ends the session.
 // When the renewal fails, the original 401 stands and the session has been ended.
+// If the session that sent the call has ended, for example the user logged out and someone else logged in
+// while the call was on its way, the 401 stands and the other session is left alone: the call is never
+// repeated with another user's token.
 async function repeatAfterRenewal(
   url: string,
   options: ApiFetchOptions,
-  usedToken: string,
+  sentWith: SentWith,
   unauthorized: Reply,
 ): Promise<Reply> {
+  const sameSession = () => getSessionGeneration() === sentWith.generation;
+  if (!sameSession()) return unauthorized;
+
   // Another call may have renewed the pair while this call's answer was on its way.
-  const alreadyRenewed = getSession()?.accessToken !== usedToken;
+  const alreadyRenewed = getSession()?.accessToken !== sentWith.accessToken;
   if (!alreadyRenewed && !(await renewSession())) return unauthorized;
 
   const renewedToken = getSession()?.accessToken;
-  if (!renewedToken) return unauthorized;
+  if (!renewedToken || !sameSession()) return unauthorized;
 
   const repeated = await send(url, options, renewedToken);
   if (repeated.status === 401 && getSession()?.accessToken === renewedToken) expireSession();
@@ -125,7 +145,8 @@ async function requestNewTokens(): Promise<boolean> {
   const refreshToken = getSession()?.refreshToken;
   if (!refreshToken) return false;
 
-  const stillSignedIn = () => getSession()?.refreshToken === refreshToken;
+  const generation = getSessionGeneration();
+  const stillSignedIn = () => getSessionGeneration() === generation;
   let renewed = false;
   try {
     const reply = await send(
@@ -134,7 +155,7 @@ async function requestNewTokens(): Promise<boolean> {
       undefined,
     );
     if (reply.ok && stillSignedIn()) {
-      startSession(parseJson(reply.text) as Tokens);
+      renewTokens(parseJson(reply.text) as Tokens);
       renewed = true;
     }
   } catch {

@@ -367,7 +367,8 @@ att kedjan återkallas när användaren loggar ut.
 
 Byggd i #43. React-appen håller access token och refresh token **i minnet**, i sessionsmodulen
 `frontend/src/auth/session.ts`, och aldrig i `localStorage`, `sessionStorage` eller en cookie. Refresh token används
-för att förnya access token (#114) och när användaren loggar ut (#44). Inget av alternativen är helt säkert, så valet är en avvägning:
+för att förnya access token (#114) och när användaren loggar ut (#44). Inget av alternativen är helt säkert, så valet
+är en avvägning:
 
 | Var tokenen ligger | Skyddar mot | Skyddar inte mot | När sidan laddas om |
 |---|---|---|---|
@@ -401,7 +402,13 @@ efterhand. XSS måste därför stoppas av andra lager, se [G-3](hotmodell.md#g-3
   en timer.
   - **En förnyelse i taget.** Anrop som får 401 samtidigt delar på samma förnyelse. Varje refresh token fungerar en
     gång, så två förnyelser med samma token ser ut som en återanvändning och återkallar kedjan (#44). Ett anrop som
-    får sitt 401 först när förnyelsen är klar, med den gamla tokenen, görs om med det nya paret utan en ny förnyelse.
+    får sitt 401 först när förnyelsen är klar, med den gamla tokenen, görs om med det nya paret utan en ny
+    förnyelse.
+  - **Bara för sin egen session.** Sessionsmodulen räknar sessioner (`getSessionGeneration`): inloggning, utloggning
+    och utgång startar en ny, men en förnyelse gör det inte. Kommer ett sent 401 för en session som har tagit slut,
+    till exempel när användaren loggar ut och nästa person loggar in innan svaret kommit, görs anropet inte om med
+    den nya användarens token. Det sparar annars en ändring i fel användares namn. 401 lämnas som det är, och den
+    nya sessionen rörs inte.
   - **När förnyelsen misslyckas:** ett 401, 429 eller nätverksfel från förnyelsen, eller ett nytt 401 på det
     omgjorda anropet, tömmer sessionen. Inloggningen visar *Du har loggats ut. Logga in igen.* Anropet görs aldrig
     om mer än en gång. Har användaren hunnit logga ut under förnyelsen kastas det nya paret bort.
