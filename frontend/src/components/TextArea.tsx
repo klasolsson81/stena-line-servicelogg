@@ -6,11 +6,19 @@ interface TextAreaProps extends Omit<ComponentProps<'textarea'>, 'id' | 'classNa
   label: string;
   hint?: string;
   error?: string;
+  liveError?: boolean;
 }
 
-export function TextArea({ label, hint, error, required, ...textareaProps }: TextAreaProps) {
+export function TextArea({
+  label,
+  hint,
+  error,
+  liveError,
+  required,
+  ...textareaProps
+}: TextAreaProps) {
   return (
-    <Field label={label} required={required} hint={hint} error={error}>
+    <Field label={label} required={required} hint={hint} error={error} liveError={liveError}>
       {(control) => (
         <textarea
           {...control}
