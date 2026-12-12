@@ -60,7 +60,7 @@ public class ProblemService(
 
         var now = timeProvider.GetUtcNow();
         var currentDepartureId = await CurrentDepartureIdAsync(user, now, cancellationToken);
-        return ProblemDto.From(problem, CanEdit(user, problem, currentDepartureId, now));
+        return ProblemDto.From(problem, CanEdit(user, problem, currentDepartureId, now), isFlagged: false);
     }
 
     // Only the four fields of the form change. The unit, the departure, the creator, the time and the status stay
@@ -91,7 +91,7 @@ public class ProblemService(
         // A shift leader may have closed the problem since it was read. It is then not changed, and the answer is the
         // 404 that a change sent after the close gets.
         return await problems.SaveIfStillOpenAsync(cancellationToken)
-            ? ProblemResult.Done(ProblemDto.From(problem, canEdit: true))
+            ? ProblemResult.Done(ProblemDto.From(problem, canEdit: true, isFlagged: false))
             : ProblemResult.NotFound;
     }
 
@@ -131,7 +131,7 @@ public class ProblemService(
         // The closed problem is read again with the departure it was resolved on and the closer's name.
         var closed = await problems.FindAsync(id, cancellationToken)
             ?? throw new InvalidOperationException("A problem is never deleted.");
-        return ProblemResult.Done(ProblemDto.From(closed, canEdit: false));
+        return ProblemResult.Done(ProblemDto.From(closed, canEdit: false, isFlagged: false));
     }
 
     // An open problem may be changed by a shift leader, and by the staff member who created it until the shift has
@@ -191,7 +191,7 @@ public class ProblemService(
             currentDeparture is null ? null : DepartureRefDto.Of(currentDeparture),
             open.OrderByDescending(p => p.Severity)
                 .ThenBy(p => p.CreatedAt)
-                .Select(p => ProblemDto.From(p, CanEdit(user, p, departureId, now)))
+                .Select(p => ProblemDto.From(p, CanEdit(user, p, departureId, now), isFlagged: false))
                 .ToList());
     }
 }

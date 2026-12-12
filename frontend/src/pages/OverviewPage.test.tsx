@@ -29,6 +29,8 @@ function problem(id: string, severity: string, location: string, createdAt: stri
     createdAt,
     closedByName: null,
     closedAt: null,
+    isFlagged: false,
+    canEdit: false,
   };
 }
 
@@ -120,6 +122,23 @@ describe('Översikt för enheten (V-2)', () => {
     ]);
     expect(screen.getByRole('heading', { level: 2, name: /Öppna problem 3/ })).toBeVisible();
     expect(screen.getByText('Hög först')).toBeVisible();
+  });
+
+  it('AK-2.3.1: markerar ett Hög-problem som varit öppet mer än ett skift, och bara det', async () => {
+    signInAs('Skiftledare');
+    respondByPath({
+      '/api/problems': () =>
+        jsonResponse(200, { ...nordvind, problems: [{ ...high, isFlagged: true }, medium, low] }),
+    });
+
+    renderAt('/');
+
+    await screen.findByRole('heading', { level: 1, name: 'M/S Nordvind' });
+    const [flagged, ...others] = problemRows();
+    expect(within(flagged).getByText('Öppen mer än ett skift')).toBeVisible();
+    for (const row of others) {
+      expect(within(row).queryByText('Öppen mer än ett skift')).not.toBeInTheDocument();
+    }
   });
 
   it('visar plats, beskrivning, kategori, tid och vem som loggade problemet på raden', async () => {

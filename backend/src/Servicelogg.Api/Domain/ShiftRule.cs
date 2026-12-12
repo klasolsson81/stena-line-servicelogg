@@ -15,4 +15,6 @@ public static class ShiftRule
         problem.ShipId is null
             ? now - problem.CreatedAt >= TerminalShift
             : problem.ReportedDepartureId != currentDepartureId;
+
+    public static bool IsFlagged(Problem problem, int? currentDepartureId, DateTimeOffset now) => false;
 }
