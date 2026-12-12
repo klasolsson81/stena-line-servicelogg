@@ -3,7 +3,7 @@ import { ArrowRight, Plus } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { can } from '../auth/access';
 import { useSignedInSession } from '../auth/session';
-import { BottomActions } from '../components/BottomActions';
+import { BottomActions, DockSpacer } from '../components/BottomActions';
 import { buttonClassName } from '../components/button';
 import { Page } from '../components/Page';
 import { QueryState } from '../components/QueryState';
@@ -34,11 +34,12 @@ function UnitOverview() {
   const { role } = useSignedInSession();
   const savedProblem = useSavedProblem();
   const overview = useOpenProblems();
+  const mayLog = can(role, 'logProblem');
   return (
     <Page title={overview.data?.unitName ?? texts.title}>
       {savedProblem && <SavedProblemNotice problem={savedProblem} />}
-      {can(role, 'logProblem') && (
-        <BottomActions>
+      {mayLog && (
+        <BottomActions spacer={false}>
           <Link to={paths.logProblem} className={`${buttonClassName('primary')} w-full md:w-auto`}>
             <Plus aria-hidden="true" size={24} />
             {texts.logProblem}
@@ -46,6 +47,7 @@ function UnitOverview() {
         </BottomActions>
       )}
       <UnitProblemsState query={overview} />
+      {mayLog && <DockSpacer />}
     </Page>
   );
 }
