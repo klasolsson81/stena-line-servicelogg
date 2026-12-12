@@ -1,0 +1,113 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
+using Servicelogg.Api.Data.Seed;
+
+namespace Servicelogg.IntegrationTests;
+
+// The log shows who did what to which problem, and when, where the database does not (#17, MB-8, the threat model's
+// G-1 Repudiation). A line has ids and the time, never a password, a token, a name, an e-mail or the problem's text.
+[Collection(DatabaseCollection.Name)]
+public class AuditLogTests(PostgresFixture postgres)
+{
+    private const string Description = "Trasig läslampa i hytten";
+
+    private const string CreateJson =
+        $$"""{ "category": "Cabin", "location": "Hytt 412", "severity": "Medium", "description": "{{Description}}" }""";
+
+    [Fact]
+    [Trait("Abuse", "MB-8.1")]
+    public async Task An_attempt_to_reach_another_units_problem_is_logged_with_who_what_and_when()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync())
+        {
+            TestServices = services => services.AddFakeLogging(),
+        };
+        var id = await CreateAsync(await api.LoggedInAs(SeedAccounts.MalinLind));
+        var anders = await api.LoggedInAs(SeedAccounts.AndersVik);
+        var lena = await api.LoggedInAs(SeedAccounts.LenaStrand);
+        var ct = TestContext.Current.CancellationToken;
+
+        HttpStatusCode[] statuses =
+        [
+            (await anders.GetAsync($"/api/problems/{id}", ct)).StatusCode,
+            (await anders.PutAsync($"/api/problems/{id}", Json(CreateJson), ct)).StatusCode,
+            (await lena.PostAsync(
+                $"/api/problems/{id}/close", Json("""{ "status": "Fixed", "closingNote": "Klar" }"""), ct)).StatusCode,
+        ];
+
+        Assert.All(statuses, status => Assert.Equal(HttpStatusCode.NotFound, status));
+        var lines = LinesAbout(api, id);
+        Assert.Equal(3, lines.Count);
+        Assert.All(lines, line => Assert.Equal(LogLevel.Warning, line.Level));
+        var now = api.Time.GetUtcNow().ToString("O");
+        AssertLine(lines[0], await UserIdAsync(api, SeedAccounts.AndersVik), "read", now);
+        AssertLine(lines[1], await UserIdAsync(api, SeedAccounts.AndersVik), "correct", now);
+        AssertLine(lines[2], await UserIdAsync(api, SeedAccounts.LenaStrand), "close", now);
+        AssertNothingSecret(lines);
+    }
+
+    [Fact]
+    [Trait("Abuse", "MB-8.2")]
+    public async Task A_corrected_problem_is_logged_with_who_and_when()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync())
+        {
+            TestServices = services => services.AddFakeLogging(),
+        };
+        var malin = await api.LoggedInAs(SeedAccounts.MalinLind);
+        var id = await CreateAsync(malin);
+
+        var response = await malin.PutAsync($"/api/problems/{id}", Json(CreateJson), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var line = Assert.Single(LinesAbout(api, id));
+        Assert.Equal(LogLevel.Information, line.Level);
+        AssertLine(line, await UserIdAsync(api, SeedAccounts.MalinLind), "corrected", api.Time.GetUtcNow().ToString("O"));
+        AssertNothingSecret([line]);
+    }
+
+    private static List<FakeLogRecord> LinesAbout(ApiFactory api, Guid problemId) =>
+        api.Services.GetFakeLogCollector().GetSnapshot()
+            .Where(record => record.Message.Contains(problemId.ToString(), StringComparison.Ordinal))
+            .ToList();
+
+    private static void AssertLine(FakeLogRecord line, string userId, string action, string time)
+    {
+        Assert.Contains(userId, line.Message, StringComparison.Ordinal);
+        Assert.Contains(action, line.Message, StringComparison.Ordinal);
+        Assert.Contains(time, line.Message, StringComparison.Ordinal);
+    }
+
+    private static void AssertNothingSecret(IEnumerable<FakeLogRecord> lines)
+    {
+        string[] secrets =
+        [
+            SeedAccounts.Password, "Bearer", "eyJ", "@servicelogg.test", "Anders Vik", "Lena Strand", "Malin Lind",
+            Description,
+        ];
+        Assert.All(lines, line => Assert.DoesNotContain(
+            secrets, secret => line.Message.Contains(secret, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static StringContent Json(string json) => new(json, Encoding.UTF8, "application/json");
+
+    private static async Task<Guid> CreateAsync(HttpClient client)
+    {
+        var response = await client.PostAsync("/api/problems", Json(CreateJson), TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+        var problem = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
+        return problem!["id"]!.GetValue<Guid>();
+    }
+
+    private static Task<string> UserIdAsync(ApiFactory api, string email) =>
+        api.QueryDatabaseAsync(db => db.Users
+            .Where(u => u.Email == email)
+            .Select(u => u.Id)
+            .SingleAsync(TestContext.Current.CancellationToken));
+}
