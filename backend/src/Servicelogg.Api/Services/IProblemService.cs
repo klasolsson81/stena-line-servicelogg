@@ -23,4 +23,9 @@ public interface IProblemService
     // when the user's ship has no current departure to resolve the problem on.
     Task<ProblemResult> CloseAsync(
         CurrentUser user, Guid id, CloseProblemRequest request, CancellationToken cancellationToken);
+
+    // Not found for a problem outside the open problems on the user's unit, also one that is already closed. The
+    // status does not change (US-2.4).
+    Task<ProblemResult> AssignAsync(
+        CurrentUser user, Guid id, AssignProblemRequest request, CancellationToken cancellationToken);
 }

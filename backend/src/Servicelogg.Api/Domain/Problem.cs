@@ -32,6 +32,10 @@ public class Problem
     public AppUser? ClosedBy { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
 
+    public void Assign(string assigneeName)
+    {
+    }
+
     // Closed is archived: the problem keeps what was reported and gets the status, the note, who closed it, when and,
     // on a ship, on which departure (KF-6, US-2.1). Nothing reopens it.
     public void Close(

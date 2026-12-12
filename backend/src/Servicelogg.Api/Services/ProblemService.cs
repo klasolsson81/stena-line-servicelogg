@@ -196,4 +196,8 @@ public class ProblemService(
                     p, CanEdit(user, p, departureId, now), ShiftRule.IsFlagged(p, departureId, now)))
                 .ToList());
     }
+
+    public Task<ProblemResult> AssignAsync(
+        CurrentUser user, Guid id, AssignProblemRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult(ProblemResult.NotFound);
 }

@@ -84,6 +84,14 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
         };
     }
 
+    [HttpPut("{id:guid}/assignee")]
+    public async Task<ActionResult<ProblemDto>> Assign(
+        Guid id, AssignProblemRequest request, CancellationToken cancellationToken)
+    {
+        var result = await problemService.AssignAsync(CurrentUser.From(User), id, request, cancellationToken);
+        return result.Outcome == ProblemOutcome.Done ? Ok(result.Problem) : NotFound();
+    }
+
     private ObjectResult NoCurrentDeparture() =>
         Problem(title: "Fartyget har ingen pågående avgång.", statusCode: StatusCodes.Status409Conflict);
 }
