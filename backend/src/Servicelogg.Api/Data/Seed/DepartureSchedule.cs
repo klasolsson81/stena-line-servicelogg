@@ -12,11 +12,9 @@ public static class DepartureSchedule
     public const int DaysAhead = 90;
     public static readonly TimeSpan CrossingTime = TimeSpan.FromMinutes(195);
 
-    private static readonly TimeZoneInfo CustomerTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
-
     public static List<Departure> Build(DateTimeOffset now, FerryRoute route, IEnumerable<Timetable> timetables)
     {
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, CustomerTimeZone).DateTime);
+        var today = CustomerDay.DateOf(now);
         var departures = new List<Departure>();
 
         for (var date = today.AddDays(-DaysBack); date <= today.AddDays(DaysAhead); date = date.AddDays(1))
@@ -26,7 +24,7 @@ public static class DepartureSchedule
                 for (var slot = 0; slot < timetable.LocalTimes.Length; slot++)
                 {
                     var outbound = slot % 2 == 0;
-                    var departsAt = ToUtc(date, timetable.LocalTimes[slot]);
+                    var departsAt = CustomerDay.ToUtc(date, timetable.LocalTimes[slot]);
                     departures.Add(new Departure
                     {
                         Code = $"AVG-{date:yyMMdd}-{timetable.CodeLetter}{slot + 1}",
@@ -42,11 +40,5 @@ public static class DepartureSchedule
         }
 
         return departures;
-    }
-
-    private static DateTimeOffset ToUtc(DateOnly date, TimeOnly localTime)
-    {
-        var local = date.ToDateTime(localTime, DateTimeKind.Unspecified);
-        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, CustomerTimeZone), TimeSpan.Zero);
     }
 }
