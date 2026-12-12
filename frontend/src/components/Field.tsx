@@ -1,6 +1,7 @@
 import { CircleAlert } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { describedBy } from './control';
+import { formTexts } from './texts';
 
 export interface ControlProps {
   id: string;
@@ -43,6 +44,11 @@ export function Field({ label, required, hint, error, children }: FieldProps) {
 // The asterisk is only seen. The control's required attribute tells a screen reader.
 export function RequiredMark() {
   return <span aria-hidden="true"> *</span>;
+}
+
+// Explains the asterisk, once at the end of a form that has required fields.
+export function RequiredNote() {
+  return <p className="text-sm text-text-muted">{formTexts.requiredNote}</p>;
 }
 
 export function FieldHint({ id, children }: { id: string; children: ReactNode }) {

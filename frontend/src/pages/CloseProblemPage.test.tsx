@@ -132,6 +132,14 @@ describe('Stäng problem (V-5)', () => {
     ).toBeInTheDocument();
   });
 
+  it('förklarar stjärnan vid fälten som måste fyllas i', async () => {
+    serve({ get: [jsonResponse(200, problem)] });
+
+    await openAsShiftLeader();
+
+    expect(screen.getByText('Fält med * måste fyllas i.')).toBeInTheDocument();
+  });
+
   it('beskriver de två lägena med vad de betyder', async () => {
     serve({ get: [jsonResponse(200, problem)] });
 
