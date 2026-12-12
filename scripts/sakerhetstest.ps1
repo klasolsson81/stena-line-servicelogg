@@ -274,6 +274,19 @@ Test-Call 'Personal läser fartygen' 403 GET '/api/ships' -Token $malin | Out-Nu
 Test-Call 'Personal sparar överlämning' 403 POST '/api/handover-notes' -Token $malin -Body 'handover-note.json' |
     Out-Null
 
+# The archive: only the route manager searches it, and the search text is a parameter, never SQL (#17, AK-3.2.2)
+Test-Call 'Personal söker i arkivet' 403 GET '/api/archive' -Token $malin | Out-Null
+$all = Test-Call 'Ruttansvarig söker i arkivet' 200 GET '/api/archive' -Token $eva
+$injection = Test-Call "Injektion i sökningen (' OR 1=1 --)" 200 GET '/api/archive?q=%27%20OR%201%3D1%20--' -Token $eva
+Add-Result "GET /api/archive?q=' OR 1=1 --" 'Injektionen hittar inga problem' 0 `
+    ($injection.Body | ConvertFrom-Json).totalCount
+Add-Result 'GET /api/archive' 'Arkivet utan sökning har problem (jämförelse)' 'fler än 0' `
+    $(if (($all.Body | ConvertFrom-Json).totalCount -gt 0) { 'fler än 0' } else { 0 })
+Test-Call 'NUL i sökningen' 400 GET '/api/archive?q=a%00b' -Token $eva | Out-Null
+Test-Call 'Sida 0' 400 GET '/api/archive?page=0' -Token $eva | Out-Null
+Test-Call 'Sidstorlek över gränsen' 400 GET '/api/archive?pageSize=100000' -Token $eva | Out-Null
+Test-Call 'Sökning över 100 tecken' 400 GET "/api/archive?q=$('a' * 101)" -Token $eva | Out-Null
+
 # Ids 1 to MaxId for each unit with each role. Only the status codes are printed. Staff and shift leaders always get
 # their own unit (200 with their unit's id), the route manager 200 for a unit that exists and 404 otherwise (MB-1.3).
 foreach ($caller in @(

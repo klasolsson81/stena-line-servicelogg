@@ -206,12 +206,12 @@ taket i #45 räknas på. I stället skickas HSTS på varje svar utanför Develop
 ### Lokal körning
 
 Körd i Windows PowerShell 5.1 den 12 december 2026 mot API:t lokalt (`http://localhost:5180`, miljön Production), med
-API:t på commit `ad434a2` (alla lagningar), en egen PostgreSQL 17 i Docker och en slumpad signeringsnyckel i en
-miljövariabel. Utan `-SkipWrites` och `-ExpiredToken`. Alla 97 rader gav förväntat resultat. Kategorierna i OWASP API
-Security Top 10 läggs till i tabellen för driften.
+API:t på commit `58d5eae` (alla lagningar, och `main` med arkivet från #125 inmergat), en egen PostgreSQL 17 i Docker och
+en slumpad signeringsnyckel i en miljövariabel. Utan `-SkipWrites` och `-ExpiredToken`. Alla 106 rader gav förväntat
+resultat. Kategorierna i OWASP API Security Top 10 läggs till i tabellen för driften.
 
 <details>
-<summary>Tabellen, 97 rader</summary>
+<summary>Tabellen, 106 rader</summary>
 
 | Nr | Anrop | Fall | Förväntad | Faktisk | OK |
 |---|---|---|---|---|---|
@@ -250,67 +250,76 @@ Security Top 10 läggs till i tabellen för driften.
 | 33 | `GET /api/metrics` | Skiftledare läser mätningen | 403 | 403 | ja |
 | 34 | `GET /api/ships` | Personal läser fartygen | 403 | 403 | ja |
 | 35 | `POST /api/handover-notes` | Personal sparar överlämning | 403 | 403 | ja |
-| 36 | `GET /api/problems?shipId=1..10` | Personal, M/S Nordvind: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
-| 37 | `GET /api/problems?terminalId=1..10` | Personal, M/S Nordvind: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
-| 38 | `GET /api/handover-notes/latest?shipId=1..10` | Personal, M/S Nordvind: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
-| 39 | `GET /api/handover-notes/latest?terminalId=1..10` | Personal, M/S Nordvind: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
-| 40 | `GET /api/problems?shipId=1..10` | Skiftledare, Terminal Göteborg: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
-| 41 | `GET /api/problems?terminalId=1..10` | Skiftledare, Terminal Göteborg: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
-| 42 | `GET /api/handover-notes/latest?shipId=1..10` | Skiftledare, Terminal Göteborg: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
-| 43 | `GET /api/handover-notes/latest?terminalId=1..10` | Skiftledare, Terminal Göteborg: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
-| 44 | `GET /api/problems?shipId=1..10` | Ruttansvarig: 200 x2, 404 x8 | ingen annan enhets data | ingen annan enhets data | ja |
-| 45 | `GET /api/problems?terminalId=1..10` | Ruttansvarig: 200 x2, 404 x8 | ingen annan enhets data | ingen annan enhets data | ja |
-| 46 | `GET /api/handover-notes/latest?shipId=1..10` | Ruttansvarig: 200 x2, 404 x8 | ingen annan enhets data | ingen annan enhets data | ja |
-| 47 | `GET /api/handover-notes/latest?terminalId=1..10` | Ruttansvarig: 200 x1, 204 x1, 404 x8 | ingen annan enhets data | ingen annan enhets data | ja |
-| 48 | `GET /swagger` | Swagger utan token | 401 | 401 | ja |
-| 49 | `GET /swagger/index.html` | Swagger-sidan utan token | 401 | 401 | ja |
-| 50 | `GET /openapi/v1.json` | OpenAPI-dokumentet med token | 404 | 404 | ja |
-| 51 | `TRACE /api/problems` | TRACE utan token | 401 | 401 | ja |
-| 52 | `TRACE /api/problems` | TRACE med token | 405 | 405 | ja |
-| 53 | `OPTIONS /api/problems` | OPTIONS utan Origin, med token | 405 | 405 | ja |
-| 54 | `POST /api/problems` | Trasig JSON | 400 | 400 | ja |
-| 55 | `POST /api/problems` | En lista i stället för ett objekt | 400 | 400 | ja |
-| 56 | `POST /api/problems` | null som body | 400 | 400 | ja |
-| 57 | `POST /api/problems` | Svårighetsgrad som tal | 400 | 400 | ja |
-| 58 | `POST /api/problems` | Okänd kategori | 400 | 400 | ja |
-| 59 | `POST /api/problems` | Plats som tal | 400 | 400 | ja |
-| 60 | `POST /api/problems` | Tom plats | 400 | 400 | ja |
-| 61 | `POST /api/problems` | Blanksteg som beskrivning | 400 | 400 | ja |
-| 62 | `POST /api/problems` | Beskrivning på 501 tecken | 400 | 400 | ja |
-| 63 | `POST /api/problems` | NUL i beskrivningen | 400 | 400 | ja |
-| 64 | `POST /api/problems` | NUL i platsen | 400 | 400 | ja |
-| 65 | `PUT /api/problems/{id}` | NUL i rättningen | 400 | 400 | ja |
-| 66 | `POST /api/problems/{id}/close` | NUL i stängningen | 400 | 400 | ja |
-| 67 | `POST /api/handover-notes` | NUL i överlämningen | 400 | 400 | ja |
-| 68 | `GET /api/problems?shipId=-1` | Negativt fartygs-id (ruttansvarig) | 404 | 404 | ja |
-| 69 | `GET /api/problems?shipId=99999999999` | Fartygs-id över int.MaxValue | 400 | 400 | ja |
-| 70 | `GET /api/problems?shipId=abc` | Fartygs-id som text | 400 | 400 | ja |
-| 71 | `GET /api/recurring-problems?shipId=0` | Fartygs-id 0 i topp fem | 400 | 400 | ja |
-| 72 | `GET /api/problems/abc` | Ett id som inte är ett Guid | 404 | 404 | ja |
-| 73 | `POST /api/problems` | Body över 1 MB | 413 | 413 | ja |
-| 74 | `POST /api/problems` | <script> i beskrivningen | 201 | 201 | ja |
-| 75 | `GET /api/problems/{id}` | <script> returneras oförändrad | <script>alert(1)</script> | <script>alert(1)</script> | ja |
-| 76 | `GET /api/problems/{id}` | Svaret är JSON | application/json; charset=utf-8 | application/json; charset=utf-8 | ja |
-| 77 | `GET /health` | Främmande Origin | 200 | 200 | ja |
-| 78 | `GET /health, Origin: https://annan-sajt.test` | Ingen Access-Control-Allow-Origin | saknas | saknas | ja |
-| 79 | `OPTIONS /api/problems` | Preflight från främmande Origin | 204 | 204 | ja |
-| 80 | `OPTIONS /api/problems, Origin: https://annan-sajt.test` | Ingen Access-Control-Allow-Origin | saknas | saknas | ja |
-| 81 | `GET /health` | Header X-Content-Type-Options | nosniff | nosniff | ja |
-| 82 | `GET /health` | Header X-Frame-Options | DENY | DENY | ja |
-| 83 | `GET /health` | Header Referrer-Policy | no-referrer | no-referrer | ja |
-| 84 | `GET /health` | Ingen Server | saknas | saknas | ja |
-| 85 | `GET /health` | Ingen X-Powered-By | saknas | saknas | ja |
-| 86 | `GET /api/problems utan token` | Header X-Content-Type-Options | nosniff | nosniff | ja |
-| 87 | `GET /api/problems utan token` | Header X-Frame-Options | DENY | DENY | ja |
-| 88 | `GET /api/problems utan token` | Header Referrer-Policy | no-referrer | no-referrer | ja |
-| 89 | `GET /api/problems utan token` | Ingen Server | saknas | saknas | ja |
-| 90 | `GET /api/problems utan token` | Ingen X-Powered-By | saknas | saknas | ja |
-| 91 | `POST /api/auth/refresh` | Förnyelse med giltig refresh token | 200 | 200 | ja |
-| 92 | `POST /api/auth/refresh` | Refresh token som redan har använts | 401 | 401 | ja |
-| 93 | `POST /api/auth/refresh` | Den nya efter återanvändningen (kedjan återkallad) | 401 | 401 | ja |
-| 94 | `POST /api/auth/login` | 429 efter högst tio anrop (fick det vid anrop 1) | 429 | 429 | ja |
-| 95 | `POST /api/auth/login` | Retry-After vid 429 | finns | finns | ja |
-| 96 | `POST /api/auth/refresh` | Samma klient, samma fönster | 429 | 429 | ja |
-| 97 | `POST /api/auth/logout` | Samma klient, samma fönster | 429 | 429 | ja |
+| 36 | `GET /api/archive` | Personal söker i arkivet | 403 | 403 | ja |
+| 37 | `GET /api/archive` | Ruttansvarig söker i arkivet | 200 | 200 | ja |
+| 38 | `GET /api/archive?q=%27%20OR%201%3D1%20--` | Injektion i sökningen (' OR 1=1 --) | 200 | 200 | ja |
+| 39 | `GET /api/archive?q=' OR 1=1 --` | Injektionen hittar inga problem | 0 | 0 | ja |
+| 40 | `GET /api/archive` | Arkivet utan sökning har problem (jämförelse) | fler än 0 | fler än 0 | ja |
+| 41 | `GET /api/archive?q=a%00b` | NUL i sökningen | 400 | 400 | ja |
+| 42 | `GET /api/archive?page=0` | Sida 0 | 400 | 400 | ja |
+| 43 | `GET /api/archive?pageSize=100000` | Sidstorlek över gränsen | 400 | 400 | ja |
+| 44 | `GET /api/archive?q=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | Sökning över 100 tecken | 400 | 400 | ja |
+| 45 | `GET /api/problems?shipId=1..10` | Personal, M/S Nordvind: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
+| 46 | `GET /api/problems?terminalId=1..10` | Personal, M/S Nordvind: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
+| 47 | `GET /api/handover-notes/latest?shipId=1..10` | Personal, M/S Nordvind: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
+| 48 | `GET /api/handover-notes/latest?terminalId=1..10` | Personal, M/S Nordvind: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
+| 49 | `GET /api/problems?shipId=1..10` | Skiftledare, Terminal Göteborg: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
+| 50 | `GET /api/problems?terminalId=1..10` | Skiftledare, Terminal Göteborg: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
+| 51 | `GET /api/handover-notes/latest?shipId=1..10` | Skiftledare, Terminal Göteborg: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
+| 52 | `GET /api/handover-notes/latest?terminalId=1..10` | Skiftledare, Terminal Göteborg: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja |
+| 53 | `GET /api/problems?shipId=1..10` | Ruttansvarig: 200 x2, 404 x8 | ingen annan enhets data | ingen annan enhets data | ja |
+| 54 | `GET /api/problems?terminalId=1..10` | Ruttansvarig: 200 x2, 404 x8 | ingen annan enhets data | ingen annan enhets data | ja |
+| 55 | `GET /api/handover-notes/latest?shipId=1..10` | Ruttansvarig: 200 x2, 404 x8 | ingen annan enhets data | ingen annan enhets data | ja |
+| 56 | `GET /api/handover-notes/latest?terminalId=1..10` | Ruttansvarig: 200 x1, 204 x1, 404 x8 | ingen annan enhets data | ingen annan enhets data | ja |
+| 57 | `GET /swagger` | Swagger utan token | 401 | 401 | ja |
+| 58 | `GET /swagger/index.html` | Swagger-sidan utan token | 401 | 401 | ja |
+| 59 | `GET /openapi/v1.json` | OpenAPI-dokumentet med token | 404 | 404 | ja |
+| 60 | `TRACE /api/problems` | TRACE utan token | 401 | 401 | ja |
+| 61 | `TRACE /api/problems` | TRACE med token | 405 | 405 | ja |
+| 62 | `OPTIONS /api/problems` | OPTIONS utan Origin, med token | 405 | 405 | ja |
+| 63 | `POST /api/problems` | Trasig JSON | 400 | 400 | ja |
+| 64 | `POST /api/problems` | En lista i stället för ett objekt | 400 | 400 | ja |
+| 65 | `POST /api/problems` | null som body | 400 | 400 | ja |
+| 66 | `POST /api/problems` | Svårighetsgrad som tal | 400 | 400 | ja |
+| 67 | `POST /api/problems` | Okänd kategori | 400 | 400 | ja |
+| 68 | `POST /api/problems` | Plats som tal | 400 | 400 | ja |
+| 69 | `POST /api/problems` | Tom plats | 400 | 400 | ja |
+| 70 | `POST /api/problems` | Blanksteg som beskrivning | 400 | 400 | ja |
+| 71 | `POST /api/problems` | Beskrivning på 501 tecken | 400 | 400 | ja |
+| 72 | `POST /api/problems` | NUL i beskrivningen | 400 | 400 | ja |
+| 73 | `POST /api/problems` | NUL i platsen | 400 | 400 | ja |
+| 74 | `PUT /api/problems/{id}` | NUL i rättningen | 400 | 400 | ja |
+| 75 | `POST /api/problems/{id}/close` | NUL i stängningen | 400 | 400 | ja |
+| 76 | `POST /api/handover-notes` | NUL i överlämningen | 400 | 400 | ja |
+| 77 | `GET /api/problems?shipId=-1` | Negativt fartygs-id (ruttansvarig) | 404 | 404 | ja |
+| 78 | `GET /api/problems?shipId=99999999999` | Fartygs-id över int.MaxValue | 400 | 400 | ja |
+| 79 | `GET /api/problems?shipId=abc` | Fartygs-id som text | 400 | 400 | ja |
+| 80 | `GET /api/recurring-problems?shipId=0` | Fartygs-id 0 i topp fem | 400 | 400 | ja |
+| 81 | `GET /api/problems/abc` | Ett id som inte är ett Guid | 404 | 404 | ja |
+| 82 | `POST /api/problems` | Body över 1 MB | 413 | 413 | ja |
+| 83 | `POST /api/problems` | <script> i beskrivningen | 201 | 201 | ja |
+| 84 | `GET /api/problems/{id}` | <script> returneras oförändrad | <script>alert(1)</script> | <script>alert(1)</script> | ja |
+| 85 | `GET /api/problems/{id}` | Svaret är JSON | application/json; charset=utf-8 | application/json; charset=utf-8 | ja |
+| 86 | `GET /health` | Främmande Origin | 200 | 200 | ja |
+| 87 | `GET /health, Origin: https://annan-sajt.test` | Ingen Access-Control-Allow-Origin | saknas | saknas | ja |
+| 88 | `OPTIONS /api/problems` | Preflight från främmande Origin | 204 | 204 | ja |
+| 89 | `OPTIONS /api/problems, Origin: https://annan-sajt.test` | Ingen Access-Control-Allow-Origin | saknas | saknas | ja |
+| 90 | `GET /health` | Header X-Content-Type-Options | nosniff | nosniff | ja |
+| 91 | `GET /health` | Header X-Frame-Options | DENY | DENY | ja |
+| 92 | `GET /health` | Header Referrer-Policy | no-referrer | no-referrer | ja |
+| 93 | `GET /health` | Ingen Server | saknas | saknas | ja |
+| 94 | `GET /health` | Ingen X-Powered-By | saknas | saknas | ja |
+| 95 | `GET /api/problems utan token` | Header X-Content-Type-Options | nosniff | nosniff | ja |
+| 96 | `GET /api/problems utan token` | Header X-Frame-Options | DENY | DENY | ja |
+| 97 | `GET /api/problems utan token` | Header Referrer-Policy | no-referrer | no-referrer | ja |
+| 98 | `GET /api/problems utan token` | Ingen Server | saknas | saknas | ja |
+| 99 | `GET /api/problems utan token` | Ingen X-Powered-By | saknas | saknas | ja |
+| 100 | `POST /api/auth/refresh` | Förnyelse med giltig refresh token | 200 | 200 | ja |
+| 101 | `POST /api/auth/refresh` | Refresh token som redan har använts | 401 | 401 | ja |
+| 102 | `POST /api/auth/refresh` | Den nya efter återanvändningen (kedjan återkallad) | 401 | 401 | ja |
+| 103 | `POST /api/auth/login` | 429 efter högst tio anrop (fick det vid anrop 4) | 429 | 429 | ja |
+| 104 | `POST /api/auth/login` | Retry-After vid 429 | finns | finns | ja |
+| 105 | `POST /api/auth/refresh` | Samma klient, samma fönster | 429 | 429 | ja |
+| 106 | `POST /api/auth/logout` | Samma klient, samma fönster | 429 | 429 | ja |
 
 </details>
