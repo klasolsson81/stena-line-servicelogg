@@ -64,7 +64,9 @@ function UnitGroup({ title, type, query, selected, hrefFor }: UnitGroupProps) {
                     to={hrefFor({ type, id })}
                     aria-current={isSelected ? 'page' : undefined}
                     className={`inline-flex min-h-tap w-full items-center rounded border px-3 font-bold text-text no-underline ${
-                      isSelected ? 'border-line-strong bg-surface' : 'border-line hover:bg-surface'
+                      isSelected
+                        ? 'border-accent bg-accent-subtle'
+                        : 'border-line bg-surface hover:bg-bg'
                     }`}
                   >
                     {name}
