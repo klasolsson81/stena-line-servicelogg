@@ -136,9 +136,11 @@ public class ProblemService(
             return null;
         }
 
+        var now = timeProvider.GetUtcNow();
         var currentDeparture = unit.Type == UnitType.Ship
-            ? await departures.FindCurrentAsync(unit.Id, timeProvider.GetUtcNow(), cancellationToken)
+            ? await departures.FindCurrentAsync(unit.Id, now, cancellationToken)
             : null;
+        var departureId = await CurrentDepartureIdAsync(user, now, cancellationToken);
         var open = await problems.ListOpenOnUnitAsync(unit, cancellationToken);
 
         // Severity is stored as text, which the database would sort by the alphabet. A unit has few open problems, so
@@ -150,7 +152,7 @@ public class ProblemService(
             currentDeparture is null ? null : DepartureRefDto.Of(currentDeparture),
             open.OrderByDescending(p => p.Severity)
                 .ThenBy(p => p.CreatedAt)
-                .Select(p => ProblemDto.From(p, canEdit: false))
+                .Select(p => ProblemDto.From(p, CanEdit(user, p, departureId, now)))
                 .ToList());
     }
 }
