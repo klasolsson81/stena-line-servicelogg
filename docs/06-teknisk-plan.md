@@ -760,9 +760,11 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
   så det syns vem som senast ändrade eller dolde ett meddelande (se [hotmodellen](hotmodell.md), G-1 Repudiation). En
   annan avgång på det egna fartyget, till exempel en som har ankommit eller en senare, ger 409 i `POST .../messages`,
   `PUT .../messages/{messageId}` och `POST .../messages/{messageId}/hide`. En avgång på ett annat fartyg, eller ett
-  meddelande som inte hör till avgången, ger 404. Personal och skiftledare i terminalen får 403 (UC-5.F2, AK-3.3.4,
-  MB-2.2, KF-13). `Location` från `POST .../messages` pekar på `GET /api/public/departures/{departureId}`, där
-  meddelandet visas. Det finns ingen endpoint för ett enskilt meddelande.
+  meddelande som inte hör till avgången, ger 404. Ett dolt meddelande går inte att ändra: `PUT` ger 404, som för ett
+  stängt problem, så att ändringen inte skriver över vem som dolde det. `hide` på ett dolt meddelande ger 204 och
+  ändrar ingenting. Personal och skiftledare i terminalen får 403 (UC-5.F2, AK-3.3.4, MB-2.2, KF-13). `Location`
+  från `POST .../messages` pekar på `GET /api/public/departures/{departureId}`, där meddelandet visas. Det finns ingen
+  endpoint för ett enskilt meddelande.
 - **De publika endpointerna** visar bara meddelanden som inte är dolda. Listan visar dagens avgångar i
   `Europe/Stockholm`, och detaljen visar varje seedad avgång, så att länken från `POST .../messages` fungerar även när
   den pågående avgången avgår i morgon. Ett avgångs-id som inte finns ger 404, och ett som inte är ett heltal ger 400

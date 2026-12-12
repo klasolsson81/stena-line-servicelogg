@@ -45,8 +45,9 @@ public class PassengerMessageService(
         return PassengerMessageResult.Done(await ReadAsync(message.Id, cancellationToken));
     }
 
-    // Any message on the current departure, also one that another shift leader wrote (AK-3.3.2). The server records
-    // who changed it and when (docs/hotmodell.md, G-1 Repudiation).
+    // Any visible message on the current departure, also one that another shift leader wrote (AK-3.3.2). The server
+    // records who changed it and when (docs/hotmodell.md, G-1 Repudiation). A hidden message gives 404 like one that
+    // does not exist, since a change would write over who hid it.
     public async Task<PassengerMessageResult> UpdateAsync(
         CurrentUser user,
         int departureId,
@@ -61,7 +62,7 @@ public class PassengerMessageService(
         }
 
         var message = await messages.FindOnDepartureToChangeAsync(messageId, departureId, cancellationToken);
-        if (message is null)
+        if (message is null || message.IsHidden)
         {
             return PassengerMessageResult.NotFound;
         }

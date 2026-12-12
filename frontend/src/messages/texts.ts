@@ -25,13 +25,25 @@ export const passengerMessagesTexts = {
   published: (count: number) => `Publicerade på avgången (${count})`,
   empty: 'Inga publicerade meddelanden på avgången.',
   noCurrentDeparture: 'Fartyget har ingen pågående avgång.',
-  meta: (published: string, changed: string | null) =>
-    changed ? `Publicerat ${published} · ändrat ${changed}` : `Publicerat ${published}`,
+  meta: (
+    published: { at: string; by: string },
+    changed: { at: string; by: string | null } | null,
+  ) => {
+    const line = `Publicerat ${published.at} av ${published.by}`;
+    if (!changed) return line;
+    return changed.by
+      ? `${line} · ändrat ${changed.at} av ${changed.by}`
+      : `${line} · ändrat ${changed.at}`;
+  },
+  // Confirmations after each action, read by a screen reader (role="status").
+  publishedDone: 'Meddelandet är publicerat och syns på den publika sidan.',
+  editedDone: 'Meddelandet är ändrat.',
+  hiddenDone: 'Meddelandet är dolt och syns inte längre på den publika sidan.',
   errors: {
     invalidFields: { title: apiErrorTitles.invalidFields },
     notCurrent: {
       title: 'Avgången är inte längre pågående.',
-      detail: 'Ladda om sidan för att skriva på fartygets nya avgång.',
+      detail: 'Vyn är uppdaterad med fartygets pågående avgång.',
     },
     forbidden: {
       title: 'Du har inte behörighet att skriva avgångsmeddelanden.',
@@ -39,12 +51,13 @@ export const passengerMessagesTexts = {
     },
     notFound: {
       title: 'Meddelandet finns inte längre på avgången.',
-      detail: 'Ladda om sidan och försök igen.',
+      detail: 'Listan nedan är uppdaterad.',
     },
-    // The message may have reached the server, so trying again at once could publish it twice.
+    // The message may have reached the server, so trying again at once could publish it twice. A reload would log
+    // the user out, since the token is only in memory, so the view fetches the list again instead.
     timeout: {
       title: apiErrorTitles.timeout,
-      detail: 'Meddelandet kan ha sparats. Ladda om sidan innan du försöker igen.',
+      detail: 'Meddelandet kan ha sparats. Se efter i listan nedan innan du försöker igen.',
     },
     network: {
       title: apiErrorTitles.network,
