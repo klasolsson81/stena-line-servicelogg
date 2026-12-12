@@ -34,6 +34,8 @@ Mätningen läser bara. Det enda skriptet skriver är en inloggning, som API:t s
 | M-2 M/S Nordvind | 25 före, 18 nu | 25 | 28,0 % | Minst 50 % |
 | M-2 M/S Sydvind | 0 före, 0 nu | 0 | ingen data än | Minst 50 % |
 
+*Tolkningen i de två styckena nedan är ett förslag som väntar på Klas godkännande.*
+
 Ingen av siffrorna når sitt mål. Det betyder inte att något är fel. Datan är påhittad och skapad för att mätningen ska
 ha något att räkna på, så siffrorna visar att mätmetoden fungerar och hur den skiljer ett tomt underlag från 0 %. De
 visar inte att lösningen hjälper kunden. Målen bedöms i skarp drift, efter en baslinje: 7 dagar för M-1 och 30 dagar
@@ -41,8 +43,6 @@ för M-2 (se tidsramen i planen).
 
 M-2 mäter här skillnaden mellan två perioder, inte effekten av en åtgärd, eftersom ingen åtgärd har beställts i
 demodatan. Hela rutten är lika med M/S Nordvind, eftersom M/S Sydvind saknar förekomster före perioden.
-
-*Tolkningen i de två styckena ovan är ett förslag som väntar på Klas godkännande.*
 
 ### Per fartyg i M-2
 
@@ -82,8 +82,7 @@ Hytt och plats `Hytt 5104` inte finns före perioden.
 som åtgärdade inom ett skift: antingen stängdes de efter att skiftet hade slutat, eller stängdes de med statusen
 "kan inte åtgärdas ombord" (`CannotBeFixedOnboard`). Svaret från `GET /api/metrics` delar inte upp dem, och skriptet
 redovisar dem inte, så fördelningen mellan de två orsakerna är inte uppmätt. Jag gjorde ingen ny läsning mot driften för
-den. De 12 ingår i nämnaren, och två av dem är Hög-problem som stängdes efter skiftet (6 av de 8 Hög-problemen är
-öppna över ett skift: fyra öppna och två stängda efter skiftet).
+den. De 12 ingår i nämnaren.
 
 ### Utdata från mätningen
 
