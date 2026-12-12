@@ -7,7 +7,13 @@ const long MaxRequestBodyBytes = 1024 * 1024;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = MaxRequestBodyBytes);
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = MaxRequestBodyBytes;
+
+    // Server: Kestrel would tell anyone which server the API runs (MB-7.2).
+    options.AddServerHeader = false;
+});
 
 // The controllers read an enum only from one of its names. OpenAPI builds its schemas from the HTTP JSON options, and
 // there JsonStringEnumConverter describes each enum with its names, the same names that the controllers accept.
@@ -39,6 +45,7 @@ await app.MigrateAndSeedDatabaseAsync();
 
 // First, so that everything after it sees the client's address and not the platform's proxy (#45).
 app.UseForwardedHeaders();
+app.UseSecurityHeaders();
 app.UseErrorHandling();
 app.UseCors();
 
