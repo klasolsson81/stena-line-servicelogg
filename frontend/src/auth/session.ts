@@ -21,6 +21,9 @@ const unitTypes: readonly UnitType[] = ['Ship', 'Terminal'];
 // signs the user out. The reasons are in docs/06-teknisk-plan.md (Tokenlagringen).
 let session: Session | null = null;
 let expired = false;
+// Counts the sessions, not the renewals: login, logout and expiry start a new one, a renewal keeps it. A call
+// that is answered after its session has ended can see that the session it was sent for is gone.
+let generation = 0;
 const listeners = new Set<() => void>();
 
 export function getSession(): Session | null {
@@ -29,20 +32,37 @@ export function getSession(): Session | null {
 
 // Role and unit are read from the payload without checking the signature. They only decide what the
 // interface shows. The API checks the signature and decides on every call.
-export function startSession({ accessToken, refreshToken }: Tokens): Session {
+export function startSession(tokens: Tokens): Session {
+  const started = sessionFrom(tokens);
+  update(started, false);
+  return started;
+}
+
+// The API has issued a new pair for the same session. It is the same session: the generation stays.
+export function renewTokens(tokens: Tokens): Session {
+  const renewed = sessionFrom(tokens);
+  session = renewed;
+  expired = false;
+  listeners.forEach((listener) => listener());
+  return renewed;
+}
+
+export function getSessionGeneration(): number {
+  return generation;
+}
+
+function sessionFrom({ accessToken, refreshToken }: Tokens): Session {
   const claims = readClaims(accessToken);
   const role = roles.find((r) => r === claims.role);
   if (!role) throw new Error('Tokenen har ingen av appens roller.');
 
-  const started: Session = {
+  return {
     accessToken,
     refreshToken,
     role,
     unitType: unitTypes.find((t) => t === claims.unit_type) ?? null,
     unitId: typeof claims.unit_id === 'number' ? claims.unit_id : null,
   };
-  update(started, false);
-  return started;
 }
 
 // The user logs out.
@@ -78,6 +98,7 @@ export function useSignedInSession(): Session {
 }
 
 function update(next: Session | null, nextExpired: boolean) {
+  generation++;
   session = next;
   expired = nextExpired;
   listeners.forEach((listener) => listener());
