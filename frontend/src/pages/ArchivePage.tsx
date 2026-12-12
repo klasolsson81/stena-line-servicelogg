@@ -34,8 +34,7 @@ export function ArchivePage() {
     <Page title={archiveTexts.title}>
       <ReadOnlyNotice>{archiveTexts.readOnly}</ReadOnlyNotice>
       <p className="text-text-muted">{archiveTexts.intro}</p>
-      {/* A new key shows the filters of the address when the user goes back or forward. */}
-      <ArchiveFilterForm key={search.toString()} filters={filters} onSearch={searchFor} />
+      <ArchiveFilterForm filters={filters} onSearch={searchFor} />
       {/* The heading below is made new at every search, which a screen reader does not announce. This stays. */}
       <p role="status" className="sr-only">
         {archive.data ? archiveTexts.hits(archive.data.totalCount) : ''}

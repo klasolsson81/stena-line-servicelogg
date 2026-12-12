@@ -1,15 +1,27 @@
 import { Search } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { useEffect, useRef, type FormEvent } from 'react';
 import { buttonClassName } from '../components/button';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { problemCategories } from '../problems/problem';
 import { categoryLabels, statusLabels } from '../problems/texts';
 import { useShips, useTerminals } from '../units/units';
-import { type ArchiveFilters, type ArchivePeriod } from './archive';
+import { sameFilters, searchFromFilters, type ArchiveFilters, type ArchivePeriod } from './archive';
 import { archiveTexts } from './texts';
 
 const texts = archiveTexts.filters;
+
+function filtersOf(form: HTMLFormElement): ArchiveFilters {
+  const data = new FormData(form);
+  const field = (name: keyof ArchiveFilters) => String(data.get(name) ?? '');
+  return {
+    q: field('q'),
+    unit: field('unit'),
+    category: field('category') as ArchiveFilters['category'],
+    status: field('status') as ArchiveFilters['status'],
+    period: field('period') as ArchivePeriod,
+  };
+}
 
 // The form only says what to search for when the user presses Sök, so that the table does not change while they
 // are still choosing.
@@ -23,21 +35,29 @@ export function ArchiveFilterForm({
   const ships = useShips();
   const terminals = useTerminals();
 
+  const form = useRef<HTMLFormElement>(null);
+
+  // The fields are not controlled, so a search by the user leaves them as they are, and so does the focus. When
+  // the filters change from the outside (Bakåt or Framåt) the form no longer shows them, and the fields are set to them. (A reset would not do: React does not move the default
+  // of a select after it has been made.)
+  const shown = searchFromFilters(filters).toString();
+  useEffect(() => {
+    const element = form.current;
+    if (!element || sameFilters(filtersOf(element), filters)) return;
+    for (const [name, value] of Object.entries(filters)) {
+      (element.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement).value = value;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` says what `filters` says.
+  }, [shown]);
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const field = (name: keyof ArchiveFilters) => String(form.get(name) ?? '');
-    onSearch({
-      q: field('q'),
-      unit: field('unit'),
-      category: field('category') as ArchiveFilters['category'],
-      status: field('status') as ArchiveFilters['status'],
-      period: field('period') as ArchivePeriod,
-    });
+    onSearch(filtersOf(event.currentTarget));
   };
 
   return (
     <form
+      ref={form}
       role="search"
       aria-label={texts.legend}
       onSubmit={submit}
