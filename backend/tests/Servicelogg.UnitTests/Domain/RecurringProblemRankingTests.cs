@@ -1,4 +1,5 @@
 using Servicelogg.Api.Domain;
+using Servicelogg.Api.Repositories;
 using Servicelogg.Api.Services;
 
 namespace Servicelogg.UnitTests.Domain;
@@ -195,18 +196,31 @@ public class RecurringProblemRankingTests
         Assert.Equal(["Hytt 5120", "Butik däck 7"], top.Select(recurring => recurring.Location));
     }
 
-    private static Problem[] Group(ProblemCategory category, string location, int count) =>
+    // The same count and the same newest time: the combination itself decides, so that the answer is the same
+    // whatever order the database returns the problems in.
+    [Fact]
+    [Trait("Krav", "AK-3.1.2")]
+    public void Equal_count_and_time_are_ordered_by_category_and_place_whatever_the_order_of_the_input()
+    {
+        ProblemOccurrence[] problems =
+        [
+            .. Group(ProblemCategory.Other, "Bildäck", count: 2),
+            .. Group(ProblemCategory.Cabin, "Hytt 402", count: 2),
+            .. Group(ProblemCategory.Cabin, "Hytt 12", count: 2),
+            .. Group(ProblemCategory.Cleaning, "A", count: 2),
+        ];
+
+        var forwards = RecurringProblemRanking.TopFive(problems).Select(recurring => recurring.Location);
+        var backwards = RecurringProblemRanking.TopFive(problems.Reverse()).Select(recurring => recurring.Location);
+
+        Assert.Equal(["Hytt 12", "Hytt 402", "A", "Bildäck"], forwards);
+        Assert.Equal(forwards, backwards);
+    }
+
+    private static ProblemOccurrence[] Group(ProblemCategory category, string location, int count) =>
         [.. Enumerable.Range(1, count).Select(daysAgo => Reported(category, location, daysAgo))];
 
-    private static Problem Reported(
-        ProblemCategory category, string location, int daysAgo, ProblemStatus status = ProblemStatus.Open) => new()
-        {
-            Id = Guid.NewGuid(),
-            Category = category,
-            Location = location,
-            Description = "Beskrivning",
-            Status = status,
-            CreatedById = "malin",
-            CreatedAt = Now.AddDays(-daysAgo),
-        };
+    private static ProblemOccurrence Reported(
+        ProblemCategory category, string location, int daysAgo, ProblemStatus status = ProblemStatus.Open) =>
+        new(Guid.NewGuid(), category, location, status, Now.AddDays(-daysAgo));
 }

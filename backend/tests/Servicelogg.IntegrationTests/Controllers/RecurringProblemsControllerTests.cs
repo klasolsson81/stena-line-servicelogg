@@ -9,7 +9,8 @@ using Servicelogg.Api.Domain;
 namespace Servicelogg.IntegrationTests.Controllers;
 
 // The seed gives M/S Nordvind seven combinations that occurred at least twice in 30 days, and M/S Sydvind two.
-// Hytt 402 has a fifth problem from 31 days ago that is outside the window (AK-3.1.1, AK-3.1.2).
+// Hytt 402 has a fifth problem from 31 days and 8 hours ago (the seed's hour of the day follows the age) that is
+// outside the window (AK-3.1.1, AK-3.1.2). The seed cannot tell 30 days from 31, so the exact limit is tested below.
 [Collection(DatabaseCollection.Name)]
 public class RecurringProblemsControllerTests(PostgresFixture postgres)
 {
@@ -60,7 +61,7 @@ public class RecurringProblemsControllerTests(PostgresFixture postgres)
     }
 
     // AK-3.1.1: four problems in the window, one of them closed with Kan inte åtgärdas ombord, and a fifth from 31
-    // days ago that is not counted.
+    // days and 8 hours ago that is not counted.
     [Fact]
     [Trait("Krav", "AK-3.1.1")]
     public async Task Only_the_problems_of_the_last_30_days_are_counted_and_closed_ones_with_them()
