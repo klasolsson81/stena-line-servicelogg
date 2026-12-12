@@ -34,7 +34,7 @@ public class DeparturesControllerTests(PostgresFixture postgres)
         foreach (var response in new[] { first, second })
         {
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            Assert.Equal($"/api/public/departures/{departureId}", response.Headers.Location?.AbsolutePath);
+            Assert.Equal($"/api/public/departures/{departureId}", response.Headers.Location?.OriginalString);
         }
 
         var created = await ReadBodyAsync(first);
