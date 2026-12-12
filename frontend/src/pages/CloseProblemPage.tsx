@@ -21,6 +21,7 @@ import { formatDateTime } from '../lib/time';
 import { paths } from '../paths';
 import { closeProblem, type ProblemClosing } from '../problems/closeProblem';
 import { fetchProblem } from '../problems/fetchProblem';
+import { openProblemsKey } from '../problems/openProblems';
 import { maxLengths, problemKey, type Problem } from '../problems/problem';
 import { ProblemNotFound } from '../problems/ProblemNotFound';
 import {
@@ -113,10 +114,12 @@ function CloseForm({ problem }: { problem: Problem }) {
     close.mutate(
       { id: problem.id, closing: { status, closingNote } },
       {
-        // The overview shows the receipt from the cache, as after V-3. Back then leads to V-4, which
-        // shows that the problem was not found, as for any problem that is not open (MB-1.1).
+        // The overview shows the receipt from the cache, as after V-3, and fetches its list again
+        // without the closed problem. Back then leads to V-4, which shows that the problem was not
+        // found, as for any problem that is not open (MB-1.1).
         onSuccess: (closed) => {
           queryClient.setQueryData(problemKey(closed.id), closed);
+          void queryClient.resetQueries({ queryKey: openProblemsKey });
           void navigate(paths.overview, {
             replace: true,
             state: { savedProblemId: closed.id } satisfies SavedProblemState,

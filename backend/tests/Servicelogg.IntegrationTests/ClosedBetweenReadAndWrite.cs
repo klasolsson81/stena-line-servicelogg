@@ -34,6 +34,9 @@ public sealed class ClosedBetweenReadAndWrite(ProblemRepository inner, IServiceS
     public Task<Problem?> FindOpenOnUnitAsync(Guid id, Unit unit, CancellationToken cancellationToken) =>
         inner.FindOpenOnUnitAsync(id, unit, cancellationToken);
 
+    public Task<List<Problem>> ListOpenOnUnitAsync(Unit unit, CancellationToken cancellationToken) =>
+        inner.ListOpenOnUnitAsync(unit, cancellationToken);
+
     public async Task<Problem?> FindOpenOnUnitToChangeAsync(Guid id, Unit unit, CancellationToken cancellationToken)
     {
         var problem = await inner.FindOpenOnUnitToChangeAsync(id, unit, cancellationToken);

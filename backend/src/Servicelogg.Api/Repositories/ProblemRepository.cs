@@ -59,4 +59,11 @@ public class ProblemRepository(AppDbContext db) : IProblemRepository
         .Include(p => p.ResolvedDeparture!.ToTerminal)
         .Include(p => p.CreatedBy)
         .Include(p => p.ClosedBy);
+
+    // Like FindOpenOnUnitAsync, the unit and the status are part of the WHERE clause (#42).
+    public Task<List<Problem>> ListOpenOnUnitAsync(Unit unit, CancellationToken cancellationToken) =>
+        WithDetails()
+            .Where(p => p.Status == ProblemStatus.Open)
+            .Where(OnUnit(unit))
+            .ToListAsync(cancellationToken);
 }

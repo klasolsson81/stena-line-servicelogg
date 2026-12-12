@@ -31,6 +31,26 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
         return problem is null ? NotFound() : Ok(problem);
     }
 
+    // Every role sees an overview, so the fallback policy is enough. UnitChoice decides the unit (MB-1.3), and a
+    // unit that does not exist gives 404.
+    [HttpGet]
+    public async Task<ActionResult<UnitProblemsDto>> GetOpen(
+        [FromQuery] UnitQuery query, CancellationToken cancellationToken)
+    {
+        var user = CurrentUser.From(User);
+        var choice = UnitChoice.For(user, query);
+        if (!choice.IsValid)
+        {
+            ModelState.AddModelError("unit", UnitChoice.Error);
+            return ValidationProblem(ModelState);
+        }
+
+        var overview = choice.Unit is { } unit
+            ? await problemService.GetOpenAsync(user, unit, cancellationToken)
+            : null;
+        return overview is null ? NotFound() : Ok(overview);
+    }
+
     // Staff correct their own open problem during the shift, shift leaders every open problem on their unit (US-1.3).
     // The policy gives 403 to the route manager, and the service decides the rest.
     [HttpPut("{id:guid}")]
