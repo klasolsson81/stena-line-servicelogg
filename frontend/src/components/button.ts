@@ -4,7 +4,7 @@ type ButtonSize = 'large' | 'small';
 const base =
   'inline-flex items-center justify-center gap-2 rounded border font-bold no-underline transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50';
 
-// Small is for a button on each row of a list. It keeps a tap target of at least 44 px.
+// Small is for a button on each row of a list. It keeps the tap target of min-h-tap.
 const sizes: Record<ButtonSize, string> = {
   large: 'min-h-14 px-6 py-2 text-lg',
   small: 'min-h-tap px-4 py-1',

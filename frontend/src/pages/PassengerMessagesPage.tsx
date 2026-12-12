@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Info } from 'lucide-react';
+import { ArrowRight, CircleCheck, Info } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '../components/Alert';
 import { buttonClassName } from '../components/button';
@@ -64,28 +64,37 @@ function CurrentDepartureMessages({ departure }: { departure: ShipDeparture }) {
   const [text, setText] = useState('');
   const [editing, setEditing] = useState<PassengerMessage | null>(null);
   const [missing, setMissing] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
   const alertRef = useRef<HTMLDivElement>(null);
+  const doneRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
 
+  // Also after a failure: a 409 means that the ship has a new current departure, a 404 that the message is gone, and
+  // after a timeout the message may have been saved. A reload would log the user out, since the token is in memory.
   const refresh = () => queryClient.invalidateQueries({ queryKey: shipDeparturesKey });
   const save = useMutation({
     mutationFn: ({ message, text }: { message: PassengerMessage | null; text: string }) =>
       message ? updatePassengerMessage(message, text) : createPassengerMessage(departure.id, text),
-    onSuccess: refresh,
+    onSettled: refresh,
   });
-  const hide = useMutation({ mutationFn: hidePassengerMessage, onSuccess: refresh });
+  const hide = useMutation({ mutationFn: hidePassengerMessage, onSettled: refresh });
 
   const failed = save.error ?? hide.error;
   // The error box is above the form, so an error from the API moves the focus there.
   useEffect(() => {
     if (failed) focusInView(alertRef.current);
   }, [failed]);
+  // The confirmation takes the focus too, since the button that was tapped may be gone, as after Dölj.
+  useEffect(() => {
+    if (done) focusInView(doneRef.current);
+  }, [done]);
 
   // The API trims the text before it counts, so the counter does too.
   const length = text.trim().length;
   const over = length - maxLength;
   const rejected = rejectedFields(save.error, { text: texts.required });
-  const fieldError = missing ? texts.required : over > 0 ? texts.over(over) : rejected.text;
+  // Too long goes first: the text is no longer missing once the user has written something.
+  const fieldError = over > 0 ? texts.over(over) : missing ? texts.required : rejected.text;
   const message = missing
     ? texts.errors.invalidFields
     : apiErrorMessage(failed, texts.errors, {
@@ -109,10 +118,25 @@ function CurrentDepartureMessages({ departure }: { departure: ShipDeparture }) {
     setText('');
   }
 
+  // The button is gone after the tap, so the focus goes back to the field.
+  function cancelEditing() {
+    stopEditing();
+    focusInView(textRef.current);
+  }
+
   function resetErrors() {
     save.reset();
     hide.reset();
     setMissing(false);
+    setDone(null);
+  }
+
+  // An earlier error no longer fits once the text changes.
+  function changeText(value: string) {
+    setText(value);
+    setMissing(false);
+    setDone(null);
+    if (save.error) save.reset();
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -132,6 +156,7 @@ function CurrentDepartureMessages({ departure }: { departure: ShipDeparture }) {
       { message: editing, text: trimmed },
       {
         onSuccess: () => {
+          setDone(editing ? texts.editedDone : texts.publishedDone);
           setEditing(null);
           setText('');
         },
@@ -148,6 +173,11 @@ function CurrentDepartureMessages({ departure }: { departure: ShipDeparture }) {
       <Notice icon={<Info aria-hidden="true" size={24} />}>
         <p>{texts.publicNotice}</p>
       </Notice>
+      {done && (
+        <Notice ref={doneRef} role="status" icon={<CircleCheck aria-hidden="true" size={24} />}>
+          <p>{done}</p>
+        </Notice>
+      )}
       {message && (
         <Alert ref={alertRef}>
           <MessageText message={message} />
@@ -161,8 +191,9 @@ function CurrentDepartureMessages({ departure }: { departure: ShipDeparture }) {
           required
           hint={texts.left(Math.max(0, -over))}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => changeText(event.target.value)}
           error={fieldError}
+          liveError
         />
         <div className="flex flex-col gap-3 md:flex-row">
           {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
@@ -176,7 +207,7 @@ function CurrentDepartureMessages({ departure }: { departure: ShipDeparture }) {
           {editing && (
             <button
               type="button"
-              onClick={stopEditing}
+              onClick={cancelEditing}
               className={`${buttonClassName()} w-full md:w-auto`}
             >
               {texts.cancelEdit}
@@ -199,7 +230,7 @@ function CurrentDepartureMessages({ departure }: { departure: ShipDeparture }) {
                 onHide={() => {
                   resetErrors();
                   if (editing?.id === m.id) stopEditing();
-                  hide.mutate(m);
+                  hide.mutate(m, { onSuccess: () => setDone(texts.hiddenDone) });
                 }}
               />
             ))}
@@ -234,7 +265,9 @@ function MessageItem({
   onHide: () => void;
 }) {
   const textId = useId();
-  const changed = message.changedAt ? formatTime(message.changedAt) : null;
+  const changed = message.changedAt
+    ? { at: formatTime(message.changedAt), by: message.changedByName }
+    : null;
   return (
     <li className="flex flex-col gap-3 rounded border border-line bg-surface p-4">
       {/* Plain text in React, never HTML, so a message with markup is shown as it was written (MB-5). */}
@@ -242,7 +275,7 @@ function MessageItem({
         {message.text}
       </p>
       <p className="text-sm text-text-muted">
-        {texts.meta(formatTime(message.createdAt), changed)}
+        {texts.meta({ at: formatTime(message.createdAt), by: message.authorName }, changed)}
       </p>
       <div className="flex flex-wrap gap-3">
         <button
