@@ -1,0 +1,79 @@
+# Blueprint for Render Hobby (free). See docs/drift.md for how it is used and what Klas fills in by hand.
+#
+# The two onrender.com addresses below are written out because the CORS origin, the Content-Security-Policy and
+# VITE_API_URL all need them, and a Blueprint has no way to refer to another service's public address. If Render has to
+# give a service another subdomain because the name is taken, change the three places that use it (docs/drift.md).
+
+databases:
+  - name: servicelogg-db
+    plan: free
+    region: frankfurt
+    databaseName: servicelogg
+    user: servicelogg
+    # Render picks the newest major version (18) if this is left out. Everything else runs 17: compose.yaml, the tests.
+    postgresMajorVersion: "17"
+    # An empty list means only Render's own private network can connect, not the internet.
+    ipAllowList: []
+
+services:
+  - type: web
+    name: servicelogg-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    # Deploys start from the deploy hook in GitHub Actions, after CI is green (#15), never from a push.
+    autoDeployTrigger: "off"
+    envVars:
+      # Key-value format. Npgsql does not read the postgresql:// URL that Render shows. Filled in by hand.
+      - key: ConnectionStrings__Default
+        sync: false
+      # At least 32 bytes. Filled in by hand, generated with openssl rand -base64 48.
+      - key: Jwt__Key
+        sync: false
+      - key: Frontend__Origin
+        value: https://servicelogg-demo-web.onrender.com
+      # Cloudflare and Render's proxy, see docs/06-teknisk-plan.md (the cap on calls).
+      # ASPNETCORE_FORWARDEDHEADERS_ENABLED must not be set: the API stops at start if it is.
+      - key: ForwardedHeaders__ForwardLimit
+        value: "2"
+      # The image listens on 8080 by default, and Render sends traffic to PORT, which is 10000 unless changed.
+      - key: ASPNETCORE_HTTP_PORTS
+        value: "10000"
+
+  - type: web
+    name: servicelogg-web
+    runtime: static
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: frontend/dist
+    autoDeployTrigger: "off"
+    envVars:
+      # Read by Vite when the site is built, so it is part of the files and not a secret.
+      - key: VITE_API_URL
+        value: https://servicelogg-demo-api.onrender.com
+      - key: NODE_VERSION
+        value: "22"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        # The scripts and styles are the app's own files, and connect-src lets the app call the API and nothing else.
+        # React sets styles through the DOM, which style-src does not stop, so 'unsafe-inline' is not needed.
+        value: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://servicelogg-demo-api.onrender.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
