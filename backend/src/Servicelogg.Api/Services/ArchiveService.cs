@@ -5,12 +5,16 @@ namespace Servicelogg.Api.Services;
 
 public class ArchiveService(IArchiveRepository archive) : IArchiveService
 {
+    // The archive is only for the route manager, who never edits, so no problem in it can be edited (AK-3.2.2).
     public async Task<PagedResult<ProblemDto>> SearchAsync(ArchiveQuery query, CancellationToken cancellationToken)
     {
         var page = await archive.SearchAsync(
             ToFilter(query), (query.Page - 1) * query.PageSize, query.PageSize, cancellationToken);
         return new PagedResult<ProblemDto>(
-            [.. page.Problems.Select(ProblemDto.From)], query.Page, query.PageSize, page.TotalCount);
+            [.. page.Problems.Select(problem => ProblemDto.From(problem, canEdit: false))],
+            query.Page,
+            query.PageSize,
+            page.TotalCount);
     }
 
     private static ArchiveFilter ToFilter(ArchiveQuery query)
