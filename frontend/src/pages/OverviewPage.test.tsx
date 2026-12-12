@@ -103,6 +103,13 @@ function requestedPaths(fetchMock: ReturnType<typeof respondByPath>) {
   });
 }
 
+const newHigh = problem(
+  '0b6f1c2e-1111-4a5b-8c6d-000000000004',
+  'High',
+  'Wifi däck 8',
+  '2026-11-16T07:40:00Z',
+);
+
 function problemRows() {
   return within(screen.getByRole('list', { name: /Öppna problem/ })).getAllByRole('listitem');
 }
@@ -128,8 +135,12 @@ describe('Översikt för enheten (V-2)', () => {
     signInAs('Skiftledare');
     respondByPath({
       '/api/problems': () =>
-        jsonResponse(200, { ...nordvind, problems: [{ ...high, isFlagged: true }, medium, low] }),
+        jsonResponse(200, {
+          ...nordvind,
+          problems: [{ ...high, isFlagged: true }, newHigh, medium, low],
+        }),
     });
+    // A High problem from the current shift has no mark: the mark comes from isFlagged, not from the severity.
 
     renderAt('/');
 
