@@ -16,7 +16,7 @@ public static class RecurringProblemRanking
     // not depend on the order that the database returned the problems in.
     public static IReadOnlyList<RecurringProblemDto> TopFive(IEnumerable<ProblemOccurrence> problems) =>
         problems
-            .GroupBy(problem => (problem.Category, Location: ProblemLocation.Normalize(problem.Location)))
+            .GroupBy(problem => ProblemCombination.Of(problem.Category, problem.Location))
             .Where(group => group.Count() >= MinOccurrences)
             .Select(group => (group.Key, Recurring: ToDto(group)))
             .OrderByDescending(entry => entry.Recurring.Count)

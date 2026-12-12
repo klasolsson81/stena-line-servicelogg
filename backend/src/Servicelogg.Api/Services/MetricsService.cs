@@ -38,7 +38,7 @@ public class MetricsService(
 
         var perShip = ships
             .Select(ship => (Ship: ship, Counts: RecurrenceCounts.Of(
-                previous.Where(p => p.ShipId == ship.Id), logged.Where(p => p.ShipId == ship.Id))))
+                previous.Where(p => p.ShipId == ship.Id).ToList(), logged.Where(p => p.ShipId == ship.Id).ToList())))
             .ToList();
 
         return new RecurrenceDto(
@@ -46,7 +46,12 @@ public class MetricsService(
             new ReductionDto(perShip.Sum(s => s.Counts.Before), perShip.Sum(s => s.Counts.Now)),
             perShip
                 .Select(s => new ShipRecurrenceDto(
-                    s.Ship.Id, s.Ship.Name, s.Counts.Combinations, new ReductionDto(s.Counts.Before, s.Counts.Now), 0, 0))
+                    s.Ship.Id,
+                    s.Ship.Name,
+                    s.Counts.Combinations,
+                    new ReductionDto(s.Counts.Before, s.Counts.Now),
+                    s.Counts.CombinationsNow,
+                    s.Counts.TopFiveReports))
                 .ToList());
     }
 
