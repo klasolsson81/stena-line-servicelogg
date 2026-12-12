@@ -163,3 +163,59 @@ export const problemPageTexts = {
     other: { title: 'Det gick inte att spara ändringarna.', detail: 'Försök igen om en stund.' },
   } satisfies Record<string, Message>,
 };
+
+// V-5, with the microcopy from the prototype (docs/05-design/prototyp).
+export const closeProblemTexts = {
+  title: 'Stäng problem',
+  // Under the place and the description: "Teknik/wifi · 9 dec. 14:32 · Malin Lind".
+  reported: (category: string, time: string, createdBy: string) =>
+    `${category} · ${time} · ${createdBy}`,
+  status: 'Nytt läge',
+  // A terminal uses the same statuses (AK-2.1.2), but it is already ashore.
+  hints: {
+    Fixed: { Ship: 'Felet är åtgärdat.', Terminal: 'Felet är åtgärdat.' },
+    CannotBeFixedOnboard: {
+      Ship: 'Felet måste åtgärdas i land. Problemet stängs här.',
+      Terminal: 'Felet måste åtgärdas av någon annan. Problemet stängs här.',
+    },
+  } satisfies Record<'Fixed' | 'CannotBeFixedOnboard', Record<UnitType, string>>,
+  note: 'Stängningsnotering',
+  noteHint: 'Skriv kort vad som gjordes.',
+  noteMissing: 'Skriv en kort notering för att stänga.',
+  archived: 'Problemet arkiveras och går att söka fram. Inget raderas. Ditt namn och tiden sparas.',
+  submit: 'Stäng problem',
+  submitting: 'Stänger …',
+  cancel: 'Avbryt',
+  errors: {
+    invalidFields: { title: apiErrorTitles.invalidFields },
+    forbidden: {
+      title: 'Problemet stängdes inte.',
+      detail: 'Bara skiftledaren får stänga problem.',
+    },
+    notFound: {
+      title: 'Problemet finns inte längre bland de öppna problemen.',
+      detail: 'Det kan redan ha stängts.',
+    },
+    noOngoingDeparture: {
+      title: 'Fartyget har ingen pågående avgång.',
+      detail: 'Problemet stängdes inte. Försök igen när avgången har börjat.',
+    },
+    // The problem may have been closed, so the overview tells.
+    timeout: {
+      title: apiErrorTitles.timeout,
+      detail: 'Problemet kan ha stängts. Titta i översikten innan du försöker igen.',
+    },
+    network: {
+      title: apiErrorTitles.network,
+      detail: 'Kontrollera anslutningen och försök igen.',
+    },
+    other: { title: 'Det gick inte att stänga problemet.', detail: 'Försök igen om en stund.' },
+  } satisfies Record<string, Message>,
+};
+
+// The receipt in the overview after V-5 has closed a problem.
+export const closedProblemTexts = {
+  title: 'Problemet är stängt och arkiverat.',
+  // "Åtgärdad: Bytt trasig säkring"
+  outcome: (status: string, note: string | null) => (note ? `${status}: ${note}` : status),
+};

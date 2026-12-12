@@ -95,6 +95,45 @@ public class ProblemService(
             : ProblemResult.NotFound;
     }
 
+    // The ShiftLeader policy has let only shift leaders in (AK-2.1.4). The closer and the time come from the token and
+    // the clock, and on a ship the departure that is current now (MB-2.3).
+    public async Task<ProblemResult> CloseAsync(
+        CurrentUser user, Guid id, CloseProblemRequest request, CancellationToken cancellationToken)
+    {
+        var unit = user.Unit
+            ?? throw new InvalidOperationException("The ShiftLeader policy lets only users with a unit in.");
+        var problem = await problems.FindOpenOnUnitToChangeAsync(id, unit, cancellationToken);
+        if (problem is null)
+        {
+            return ProblemResult.NotFound;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        int? resolvedDepartureId = null;
+        if (problem.ShipId is { } shipId)
+        {
+            resolvedDepartureId = await departures.FindCurrentIdAsync(shipId, now, cancellationToken);
+            if (resolvedDepartureId is null)
+            {
+                return ProblemResult.Conflict;
+            }
+        }
+
+        // [ApiController] has validated the request, so the status is a closed one and the note is not empty.
+        problem.Close(request.Status!.Value, request.ClosingNote!, user.Id, now, resolvedDepartureId);
+
+        // Another shift leader may have closed the problem since it was read. The first close then stays.
+        if (!await problems.SaveIfStillOpenAsync(cancellationToken))
+        {
+            return ProblemResult.NotFound;
+        }
+
+        // The closed problem is read again with the departure it was resolved on and the closer's name.
+        var closed = await problems.FindAsync(id, cancellationToken)
+            ?? throw new InvalidOperationException("A problem is never deleted.");
+        return ProblemResult.Done(ProblemDto.From(closed, canEdit: false));
+    }
+
     // An open problem may be changed by a shift leader, and by the staff member who created it until the shift has
     // ended (US-1.3, KF-6, KF-11). Staff and shift leaders only ever get the open problems on their own unit, and the
     // route manager changes nothing. It asks nothing, so a list of problems needs no query per problem: the list asks
