@@ -12,6 +12,7 @@ import { focusInView } from '../lib/focus';
 import { rejectedFields } from '../lib/rejectedFields';
 import { paths } from '../paths';
 import { createProblem } from '../problems/createProblem';
+import { openProblemsKey } from '../problems/openProblems';
 import { problemKey } from '../problems/problem';
 import { ProblemFieldset } from '../problems/ProblemFieldset';
 import {
@@ -74,6 +75,8 @@ export function LogProblemPage() {
       create.mutate(fields, {
         onSuccess: (saved) => {
           queryClient.setQueryData(problemKey(saved.id), saved);
+          // The overview fetches the list again instead of showing it without the new problem.
+          void queryClient.resetQueries({ queryKey: openProblemsKey });
           void navigate(paths.overview, {
             replace: true,
             state: { savedProblemId: saved.id } satisfies SavedProblemState,

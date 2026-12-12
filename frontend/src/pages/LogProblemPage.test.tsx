@@ -56,8 +56,33 @@ const savedOnTerminal = {
   reportedDeparture: null,
 };
 
+// After a save the overview asks GET /api/problems for the unit's open problems (US-1.2). It gets the
+// unit without problems, and its name becomes the overview's heading.
+const overviewHeading = 'M/S Nordvind';
+
+function emptyOverview() {
+  return jsonResponse(200, {
+    unitType: 'Ship',
+    unitId: 1,
+    unitName: overviewHeading,
+    currentDeparture: null,
+    problems: [],
+  });
+}
+
+function isListRequest(url: string, init?: RequestInit) {
+  return url.endsWith('/api/problems') && init?.method === 'GET';
+}
+
+function postCalls(fetchMock: ReturnType<typeof vi.fn>) {
+  return fetchMock.mock.calls.filter(([, init]) => (init as RequestInit).method === 'POST');
+}
+
+// Every call but the overview's list gets the response.
 function respondWith(response: Response) {
-  const fetchMock = vi.fn().mockResolvedValue(response);
+  const fetchMock = vi.fn((url: string, init?: RequestInit) =>
+    Promise.resolve(isListRequest(url, init) ? emptyOverview() : response),
+  );
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
@@ -89,11 +114,12 @@ async function save(user: UserEvent) {
 function respondToSaveWith(response: () => Response) {
   vi.stubGlobal(
     'fetch',
-    vi.fn((url: string) =>
-      Promise.resolve(
+    vi.fn((url: string, init?: RequestInit) => {
+      if (isListRequest(url, init)) return Promise.resolve(emptyOverview());
+      return Promise.resolve(
         url.endsWith('/api/problems') ? response() : new Response(null, { status: 204 }),
-      ),
-    ),
+      );
+    }),
   );
 }
 
@@ -103,11 +129,12 @@ function answerSaveLater() {
   let respond: (response: Response) => void = () => undefined;
   vi.stubGlobal(
     'fetch',
-    vi.fn((url: string) =>
-      url.endsWith('/api/problems')
+    vi.fn((url: string, init?: RequestInit) => {
+      if (isListRequest(url, init)) return Promise.resolve(emptyOverview());
+      return url.endsWith('/api/problems')
         ? new Promise<Response>((resolve) => (respond = resolve))
-        : Promise.resolve(new Response(null, { status: 204 })),
-    ),
+        : Promise.resolve(new Response(null, { status: 204 }));
+    }),
   );
   return (response: Response) => act(async () => respond(response));
 }
@@ -390,7 +417,7 @@ describe('Logga problem (V-3)', () => {
     await fillIn(user, { ...cabin, location: '  Hytt 412 ', description: ' Trasig läslampa  ' });
     await save(user);
 
-    await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' });
+    await screen.findByRole('heading', { level: 1, name: overviewHeading });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('http://localhost:5080/api/problems');
     expect(init.method).toBe('POST');
@@ -400,7 +427,7 @@ describe('Logga problem (V-3)', () => {
       severity: 'Medium',
       description: 'Trasig läslampa',
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(postCalls(fetchMock)).toHaveLength(1);
   });
 
   it('AK-1.1.1: går tillbaka till översikten med en kvittens, med avgången och tiderna i svensk tid', async () => {
@@ -414,7 +441,7 @@ describe('Logga problem (V-3)', () => {
     await save(user);
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' }),
+      await screen.findByRole('heading', { level: 1, name: overviewHeading }),
     ).toBeInTheDocument();
     const receipt = screen.getByRole('status');
     expect(receipt).toHaveTextContent('Problemet är sparat.');
@@ -451,7 +478,7 @@ describe('Logga problem (V-3)', () => {
     await act(() => router.navigate(-1));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' }),
+      await screen.findByRole('heading', { level: 1, name: overviewHeading }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expect(screen.queryByText('Problemet är sparat.')).not.toBeInTheDocument();
@@ -470,7 +497,7 @@ describe('Logga problem (V-3)', () => {
 
     await act(() => router.navigate(-1));
 
-    await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' });
+    await screen.findByRole('heading', { level: 1, name: overviewHeading });
     expect(screen.queryByText('Problemet är sparat.')).not.toBeInTheDocument();
   });
 
@@ -487,11 +514,11 @@ describe('Logga problem (V-3)', () => {
     await user.click(screen.getByRole('button', { name: 'Logga ut' }));
     await screen.findByRole('heading', { level: 1, name: 'Logga in' });
     act(() => signInAs('Skiftledare'));
-    await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' });
+    await screen.findByRole('heading', { level: 1, name: overviewHeading });
 
     await act(() => router.navigate(-1));
 
-    await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' });
+    await screen.findByRole('heading', { level: 1, name: overviewHeading });
     expect(screen.queryByText('Problemet är sparat.')).not.toBeInTheDocument();
     expect(screen.queryByText(/Hytt 412/)).not.toBeInTheDocument();
   });
@@ -525,7 +552,7 @@ describe('Logga problem (V-3)', () => {
     await user.click(screen.getByRole('button', { name: 'Logga ut' }));
     await screen.findByRole('heading', { level: 1, name: 'Logga in' });
     act(() => signInAs('Skiftledare'));
-    await screen.findByRole('heading', { level: 1, name: 'Översikt för enheten' });
+    await screen.findByRole('heading', { level: 1, name: overviewHeading });
     await openFormFromOverview(user);
 
     await respond(jsonResponse(201, savedOnShip));

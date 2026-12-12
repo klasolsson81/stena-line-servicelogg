@@ -153,7 +153,7 @@ public class ProblemServiceCloseTests
         Assert.Equal(ProblemOutcome.NotFound, result.Outcome);
     }
 
-    private ProblemService Service() => new(problems, departures, time);
+    private ProblemService Service() => new(problems, departures, new FakeUnitRepository(), time);
 
     private Problem OnShip(int shipId = ShipId) =>
         Saved(new Problem

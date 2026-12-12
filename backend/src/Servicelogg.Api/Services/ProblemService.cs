@@ -4,7 +4,8 @@ using Servicelogg.Api.Repositories;
 
 namespace Servicelogg.Api.Services;
 
-public class ProblemService(IProblemRepository problems, IDepartureRepository departures, TimeProvider timeProvider)
+public class ProblemService(
+    IProblemRepository problems, IDepartureRepository departures, IUnitRepository units, TimeProvider timeProvider)
     : IProblemService
 {
     // The server sets everything but the four fields from the form: the unit and the creator from the token, and the
@@ -164,5 +165,33 @@ public class ProblemService(IProblemRepository problems, IDepartureRepository de
         return user.Unit is { } unit
             ? problems.FindOpenOnUnitAsync(id, unit, cancellationToken)
             : Task.FromResult<Problem?>(null);
+    }
+
+    public async Task<UnitProblemsDto?> GetOpenAsync(
+        CurrentUser user, Unit unit, CancellationToken cancellationToken)
+    {
+        if (await units.FindNameAsync(unit, cancellationToken) is not { } name)
+        {
+            return null;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var currentDeparture = unit.Type == UnitType.Ship
+            ? await departures.FindCurrentAsync(unit.Id, now, cancellationToken)
+            : null;
+        var departureId = await CurrentDepartureIdAsync(user, now, cancellationToken);
+        var open = await problems.ListOpenOnUnitAsync(unit, cancellationToken);
+
+        // Severity is stored as text, which the database would sort by the alphabet. A unit has few open problems, so
+        // they are sorted here by the enum, where Low < Medium < High (AK-1.2.1).
+        return new UnitProblemsDto(
+            unit.Type,
+            unit.Id,
+            name,
+            currentDeparture is null ? null : DepartureRefDto.Of(currentDeparture),
+            open.OrderByDescending(p => p.Severity)
+                .ThenBy(p => p.CreatedAt)
+                .Select(p => ProblemDto.From(p, CanEdit(user, p, departureId, now)))
+                .ToList());
     }
 }

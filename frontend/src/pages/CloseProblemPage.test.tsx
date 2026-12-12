@@ -1,6 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '../lib/queryClient';
+import { openProblemsKey } from '../problems/openProblems';
 import { signInAs } from '../test/accounts';
 import { jsonResponse } from '../test/http';
 import { renderAt } from '../test/renderAt';
@@ -44,17 +46,46 @@ const closed = {
   canEdit: false,
 };
 
+// GET /api/problems for the overview after the closing, with the unit's open problems.
+function overview(problems: object[]) {
+  return {
+    unitType: 'Ship',
+    unitId: 1,
+    unitName: 'M/S Nordvind',
+    currentDeparture: null,
+    problems,
+  };
+}
+
+function isListRequest(url: string) {
+  return new URL(url).pathname === '/api/problems';
+}
+
 function problemDetails(status: number, body: object = {}) {
   return jsonResponse(status, { status, ...body }, 'application/problem+json');
 }
 
 type Answer = Response | (() => Response | Promise<Response>);
 
-// GET answers with the problems in turn, the last one again for any later GET. POST answers with close.
-function serve({ get, close }: { get: Answer[]; close?: Answer }) {
+// GET answers with the problems in turn, the last one again for any later GET. POST answers with close,
+// and the overview's list with list.
+function serve({
+  get,
+  close,
+  list = () => jsonResponse(200, overview([])),
+}: {
+  get: Answer[];
+  close?: Answer;
+  list?: Answer;
+}) {
   let gets = 0;
-  const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
-    const answer = init?.method === 'POST' ? close : get[Math.min(gets++, get.length - 1)];
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    const answer =
+      init?.method === 'POST'
+        ? close
+        : isListRequest(url)
+          ? list
+          : get[Math.min(gets++, get.length - 1)];
     if (!answer) return Promise.resolve(new Response(null, { status: 204 }));
     return Promise.resolve(typeof answer === 'function' ? answer() : answer.clone());
   });
@@ -158,6 +189,36 @@ describe('Stäng problem (V-5)', () => {
     expect(receipt).toHaveTextContent('Teknik/wifi, Hytt 412.');
     expect(receipt).toHaveTextContent('Åtgärdad: Bytt trasig säkring');
     expect(receipt).toHaveFocus();
+  });
+
+  it('AK-2.1.1: hämtar om listan i V-2, så att det stängda problemet inte står kvar där', async () => {
+    let answerList: (response: Response) => void = () => {};
+    serve({
+      get: [jsonResponse(200, problem)],
+      close: jsonResponse(200, closed),
+      list: () =>
+        new Promise<Response>((resolve) => {
+          answerList = resolve;
+        }),
+    });
+    // The overview was opened before V-5, so its list with the problem is in the cache.
+    const queryClient = createQueryClient();
+    queryClient.setQueryData([...openProblemsKey, ''], overview([problem]));
+    signInAs('Skiftledare');
+    renderAt(`/problems/${id}/close`, queryClient);
+    const user = userEvent.setup();
+
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Stängningsnotering' }),
+      'Bytt trasig säkring',
+    );
+    await user.click(closeButton());
+
+    await screen.findByText('Problemet är stängt och arkiverat.');
+    expect(screen.queryByRole('list', { name: /Öppna problem/ })).not.toBeInTheDocument();
+
+    answerList(jsonResponse(200, overview([])));
+    expect(await screen.findByText('Inga öppna problem på enheten.')).toBeVisible();
   });
 
   it('AK-2.1.2: stänger som Kan inte åtgärdas ombord', async () => {
