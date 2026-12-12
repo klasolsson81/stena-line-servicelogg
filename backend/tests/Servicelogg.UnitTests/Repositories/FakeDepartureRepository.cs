@@ -30,4 +30,14 @@ public class FakeDepartureRepository : IDepartureRepository
                 ToTerminal = new Terminal { Name = "Terminal Frederikshavn" },
             }
             : null;
+
+    // The ships of the current departures.
+    public Task<int?> FindShipIdAsync(int departureId, CancellationToken cancellationToken) =>
+        Task.FromResult(CurrentByShip.Where(pair => pair.Value == departureId).Select(pair => (int?)pair.Key)
+            .FirstOrDefault());
+
+    // Only the current departure, since the fake knows no others.
+    public async Task<IReadOnlyList<Departure>> ListCurrentDayAsync(
+        int shipId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await FindCurrentAsync(shipId, now, cancellationToken) is { } current ? [current] : [];
 }

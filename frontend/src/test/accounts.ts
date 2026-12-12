@@ -19,6 +19,10 @@ export const claimsFor: Record<Role, Record<string, string | number>> = {
   Ruttansvarig: { sub: 'e4d3c2b1-a0f9-4e8d-9c7b-6a5f4e3d2c1b', role: 'Ruttansvarig' },
 };
 
+// The shift leader in claimsFor works in a terminal. Passenger messages belong to a departure, so only a
+// shift leader on a ship writes them (KF-7, KF-13).
+export const shipShiftLeaderClaims = { ...claimsFor.Skiftledare, unit_type: 'Ship', unit_id: 1 };
+
 export const testRefreshToken = 'pahittad-refresh-token';
 
 export function fakeAccessToken(claims: object): string {
@@ -31,6 +35,13 @@ export function tokenFor(role: Role): string {
 
 export function signInAs(role: Role) {
   startSession({ accessToken: tokenFor(role), refreshToken: testRefreshToken });
+}
+
+export function signInAsShipShiftLeader() {
+  startSession({
+    accessToken: fakeAccessToken(shipShiftLeaderClaims),
+    refreshToken: testRefreshToken,
+  });
 }
 
 function base64Url(value: object): string {

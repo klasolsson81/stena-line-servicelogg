@@ -10,6 +10,7 @@ import { LoginPage } from './pages/LoginPage';
 import { LogProblemPage } from './pages/LogProblemPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OverviewPage } from './pages/OverviewPage';
+import { PassengerMessagesPage } from './pages/PassengerMessagesPage';
 import { ProblemPage } from './pages/ProblemPage';
 import { RecurringProblemsPage } from './pages/RecurringProblemsPage';
 import { paths } from './paths';
@@ -64,6 +65,14 @@ export const routes: RouteObject[] = [
                 element: (
                   <RequireRole ability="searchArchive">
                     <ArchivePage />
+                  </RequireRole>
+                ),
+              },
+              {
+                path: paths.passengerMessages,
+                element: (
+                  <RequireRole ability="writePassengerMessages">
+                    <PassengerMessagesPage />
                   </RequireRole>
                 ),
               },
