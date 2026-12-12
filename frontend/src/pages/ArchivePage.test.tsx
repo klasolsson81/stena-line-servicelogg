@@ -84,12 +84,13 @@ const twoHits: ArchiveAnswer = () => jsonResponse(200, page([newest, oldest]));
 async function openView(
   archive: ArchiveAnswer = twoHits,
   units: Record<string, () => Response> = {},
+  path = '/archive',
 ) {
   signInAs('Ruttansvarig');
   const fetchMock = serve(archive, units);
-  renderAt('/archive');
-  await screen.findByRole('heading', { level: 1, name: 'Arkiv och sök' });
-  return fetchMock;
+  const router = renderAt(path);
+  await screen.findByRole('heading', { level: 1, name: 'Arkiv: stängda problem' });
+  return Object.assign(fetchMock, { router });
 }
 
 function archiveRequests(fetchMock: ReturnType<typeof serve>) {
@@ -108,7 +109,7 @@ function resultRows() {
   return within(table).getAllByRole('row').slice(1);
 }
 
-describe('V-8 Arkiv och sök', () => {
+describe('V-8 Arkiv: stängda problem', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-12T10:00:00Z'));
@@ -352,6 +353,122 @@ describe('V-8 Arkiv och sök', () => {
     await waitFor(() => expect(resultRows()).toHaveLength(2));
   });
 
+  // The heading is made new at every search, which a screen reader does not announce. The live region stays.
+  it('AK-3.2.1: träffantalet står i en live-region som finns kvar mellan sökningarna', async () => {
+    const user = userEvent.setup();
+    await openView((params) =>
+      params.get('category') === 'Cleaning'
+        ? jsonResponse(200, page([oldest]))
+        : jsonResponse(200, page([newest, oldest])),
+    );
+    await screen.findByRole('table');
+    const live = screen.getByRole('status');
+    expect(live).toHaveTextContent('2 träffar, senast stängda först');
+    expect(
+      screen.getByRole('heading', { level: 2, name: '2 träffar, senast stängda först' }),
+    ).not.toHaveAttribute('aria-live');
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Kategori' }), 'Städ');
+    await user.click(screen.getByRole('button', { name: 'Sök' }));
+
+    await waitFor(() => expect(live).toHaveTextContent('1 träff, senast stängda först'));
+    expect(live).toBeInTheDocument();
+  });
+
+  it('AK-3.2.1: en träff som flyttat sig mellan sidorna visas bara en gång', async () => {
+    const user = userEvent.setup();
+    await openView((params) =>
+      params.get('page') === '2'
+        ? jsonResponse(200, page([oldest, third], 3, 2))
+        : jsonResponse(200, page([newest, oldest], 3, 1)),
+    );
+    await screen.findByRole('table');
+
+    await user.click(screen.getByRole('button', { name: 'Visa fler' }));
+
+    await waitFor(() => expect(resultRows()).toHaveLength(3));
+    expect(resultRows().map((row) => within(row).getAllByRole('cell')[3]!.textContent)).toEqual([
+      'Hytt 7312',
+      'Väntehallen',
+      'Skylt däck 7',
+    ]);
+  });
+
+  it('AK-3.2.1: Sök med oförändrade filter hämtar om', async () => {
+    const user = userEvent.setup();
+    const fetchMock = await openView();
+    await screen.findByRole('table');
+    expect(archiveRequests(fetchMock)).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Sök' }));
+
+    await waitFor(() => expect(archiveRequests(fetchMock)).toHaveLength(2));
+  });
+
+  it('AK-3.2.1: filtren står i adressen, så de finns kvar när man kommer tillbaka', async () => {
+    const user = userEvent.setup();
+    const fetchMock = await openView();
+    await screen.findByRole('table');
+    expect(fetchMock.router.state.location.search).toBe('');
+
+    await user.type(screen.getByRole('searchbox'), 'hytt');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Enhet' }), 'Terminal Göteborg');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), 'Hela arkivet');
+    await user.click(screen.getByRole('button', { name: 'Sök' }));
+
+    await waitFor(() =>
+      expect(
+        Object.fromEntries(new URLSearchParams(fetchMock.router.state.location.search)),
+      ).toEqual({
+        q: 'hytt',
+        unit: 'terminal:1',
+        period: 'all',
+      }),
+    );
+  });
+
+  it('AK-3.2.1: filtren i adressen fyller formuläret och styr sökningen', async () => {
+    const fetchMock = await openView(
+      twoHits,
+      {},
+      '/archive?q=hytt&unit=ship%3A2&category=Cabin&status=Fixed&period=30',
+    );
+    await screen.findByRole('table');
+
+    expect(screen.getByRole('searchbox')).toHaveValue('hytt');
+    expect(screen.getByRole('combobox', { name: 'Enhet' })).toHaveDisplayValue('M/S Sydvind');
+    expect(screen.getByRole('combobox', { name: 'Kategori' })).toHaveDisplayValue('Hytt');
+    expect(screen.getByRole('combobox', { name: 'Läge' })).toHaveDisplayValue('Åtgärdad');
+    expect(screen.getByRole('combobox', { name: 'Period' })).toHaveDisplayValue(
+      'Senaste 30 dagarna',
+    );
+    expect(Object.fromEntries(lastRequest(fetchMock))).toEqual({
+      q: 'hytt',
+      shipId: '2',
+      category: 'Cabin',
+      status: 'Fixed',
+      from: '2026-11-12',
+      page: '1',
+      pageSize: '20',
+    });
+  });
+
+  it('AK-3.2.1: ett filter i adressen som inte finns räknas inte, och de andra gäller', async () => {
+    const fetchMock = await openView(
+      twoHits,
+      {},
+      '/archive?category=Nonsense&status=Open&period=7&unit=ship%3A0&q=hytt',
+    );
+    await screen.findByRole('table');
+
+    expect(Object.fromEntries(lastRequest(fetchMock))).toEqual({
+      q: 'hytt',
+      from: '2025-12-12',
+      page: '1',
+      pageSize: '20',
+    });
+  });
+
   it('AK-3.2.1: visar tomtillståndet när inget matchar', async () => {
     await openView(() => jsonResponse(200, page([])));
 
@@ -406,14 +523,14 @@ describe('V-8 Arkiv och sök', () => {
     vi.stubGlobal('fetch', vi.fn(neverResponds));
     renderAt('/archive');
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Laddar');
+    expect(await screen.findByText('Laddar')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
   it.each([
     [500, 'Något gick fel på servern.'],
     [403, 'Du har inte behörighet till det här.'],
-    [400, 'Kontrollera de markerade fälten.'],
+    [400, 'Sökningen gick inte att göra. Ändra sökvillkoren och försök igen.'],
   ])('visar fel %i med Försök igen, och försöket hämtar om', async (status, message) => {
     const user = userEvent.setup();
     let answer = () => problemDetails(status);

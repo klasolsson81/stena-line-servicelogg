@@ -96,21 +96,84 @@ public partial class ArchiveControllerTests(PostgresFixture postgres)
     }
 
     // % and _ are wildcards in LIKE, and in a search text they are only characters.
+    // The percent sign, the underscore and the backslash are text in the search, and nothing else.
     [Theory]
-    [InlineData("%")]
-    [InlineData("_")]
-    [InlineData("\\")]
+    [InlineData("%", 1)]
+    [InlineData("_", 0)]
+    [InlineData("\\", 1)]
+    [InlineData("C:\\temp", 1)]
+    [InlineData("\\%", 0)]
+    [InlineData("100\\%", 0)]
     [Trait("Krav", "AK-3.2.1")]
-    public async Task Wildcard_characters_in_the_search_text_match_nothing_but_themselves(string text)
+    public async Task Wildcard_characters_in_the_search_text_match_nothing_but_themselves(string text, int hits)
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
         var client = await api.LoggedInAs(SeedAccounts.EvaNyman);
-        await AddClosedAsync(api, Nordvind, "Plats 100% säker", api.Time.GetUtcNow().AddDays(-3), "Klart");
+        var createdAt = api.Time.GetUtcNow().AddDays(-3);
+        await AddClosedAsync(api, Nordvind, "Plats 100% säker", createdAt, "Klart");
+        await AddClosedAsync(api, Nordvind, "Plats med fil", createdAt, "Filen ligger i C:\\temp");
 
         var page = await SearchAsync(client, $"?q={Uri.EscapeDataString(text)}");
 
-        var expected = text == "%" ? 1 : 0;
-        Assert.Equal(expected, page["totalCount"]!.GetValue<int>());
+        Assert.Equal(hits, page["totalCount"]!.GetValue<int>());
+    }
+
+    // Problems that were closed at the same time are ordered by their id, so that a page never repeats or skips one.
+    [Fact]
+    [Trait("Krav", "AK-3.2.1")]
+    public async Task Problems_closed_at_the_same_time_are_in_the_order_of_their_ids_across_pages()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var client = await api.LoggedInAs(SeedAccounts.EvaNyman);
+        var createdAt = api.Time.GetUtcNow().AddDays(-3);
+        for (var i = 0; i < 5; i++)
+        {
+            await AddClosedAsync(api, Nordvind, $"Samtidigt {i}", createdAt, "Klart");
+        }
+
+        var all = Items(await SearchAsync(client, "?q=Samtidigt&pageSize=50")).Select(item => Text(item, "id")!).ToList();
+        var pages = new List<string>();
+        foreach (var page in new[] { 1, 2, 3 })
+        {
+            pages.AddRange(Items(await SearchAsync(client, $"?q=Samtidigt&page={page}&pageSize=2"))
+                .Select(item => Text(item, "id")!));
+        }
+
+        // Postgres orders uuid by its bytes, which is the order of the lower case text of the id.
+        Assert.Equal(all.Order(StringComparer.Ordinal), all);
+        Assert.Equal(all, pages);
+        Assert.Equal(5, pages.Distinct().Count());
+    }
+
+    // The last day that a date can be gives a period without an end, and not a 500.
+    [Fact]
+    [Trait("Krav", "AK-3.2.1")]
+    public async Task A_period_that_ends_on_the_last_possible_day_is_valid()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var client = await api.LoggedInAs(SeedAccounts.EvaNyman);
+
+        var page = await SearchAsync(client, "?to=9999-12-31");
+
+        Assert.True(page["totalCount"]!.GetValue<int>() > 0);
+    }
+
+    // Open is not a status in the archive, so it is not in the list of what the status may be either.
+    [Fact]
+    [Trait("Krav", "AK-3.2.1")]
+    public async Task The_message_for_a_wrong_status_lists_the_closed_statuses_only()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var client = await api.LoggedInAs(SeedAccounts.EvaNyman);
+
+        var response = await client.GetAsync("/api/archive?status=Closed", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var message = (await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))!
+            ["errors"]!["status"]![0]!.GetValue<string>();
+        Assert.Contains("Fixed", message);
+        Assert.Contains("CannotBeFixedOnboard", message);
+        Assert.DoesNotContain("Open", message);
     }
 
     [Fact]
@@ -351,6 +414,9 @@ public partial class ArchiveControllerTests(PostgresFixture postgres)
     [InlineData("?page=abc", "page")]
     [InlineData("?pageSize=0", "pageSize")]
     [InlineData("?pageSize=51", "pageSize")]
+    [InlineData("?q=%00", "q")]
+    [InlineData("?q=hytt%001", "q")]
+    [InlineData("?q=%1F", "q")]
     [Trait("Krav", "AK-3.2.1")]
     public async Task An_invalid_filter_gives_400_with_the_field(string query, string field)
     {

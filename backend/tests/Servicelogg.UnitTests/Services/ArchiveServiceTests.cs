@@ -23,6 +23,17 @@ public class ArchiveServiceTests
         Assert.Equal(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), filter.ClosedBefore);
     }
 
+    // The last day that a date can be has no next day to count to, so the period then has no end.
+    [Fact]
+    [Trait("Krav", "AK-3.2.1")]
+    public async Task A_period_that_ends_on_the_last_possible_day_has_no_end_and_is_not_an_error()
+    {
+        await Service().SearchAsync(
+            new ArchiveQuery { To = DateOnly.MaxValue }, TestContext.Current.CancellationToken);
+
+        Assert.Null(archive.AskedFilter!.ClosedBefore);
+    }
+
     [Fact]
     [Trait("Krav", "AK-3.2.1")]
     public async Task Without_a_period_the_archive_has_no_limit_in_time()

@@ -27,7 +27,7 @@ describe('routes', () => {
     [`/problems/${problemId}/close`, 'Stäng problem', 'Skiftledare'],
     ['/handover-notes/new', 'Skriv överlämningsanteckning', 'Skiftledare'],
     ['/recurring-problems', 'Topp fem återkommande per fartyg', 'Ruttansvarig'],
-    ['/archive', 'Arkiv och sök', 'Ruttansvarig'],
+    ['/archive', 'Arkiv: stängda problem', 'Ruttansvarig'],
   ] as const)('visar %s som vyn %s för %s i den gemensamma layouten', async (path, view, role) => {
     signInAs(role);
 

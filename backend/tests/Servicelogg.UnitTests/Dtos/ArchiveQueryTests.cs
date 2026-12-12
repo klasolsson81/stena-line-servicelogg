@@ -135,6 +135,26 @@ public class ArchiveQueryTests
         Assert.Contains(nameof(ArchiveQuery.Q), Errors(new ArchiveQuery { Q = new string('a', 101) }));
     }
 
+    // Postgres refuses the NUL character in text (22021), which would be a 500, and the other control characters
+    // cannot be typed in the search field either.
+    [Theory]
+    [InlineData("\0")]
+    [InlineData("hytt\0")]
+    [InlineData("\u001f")]
+    [InlineData("rad1\nrad2")]
+    [Trait("Krav", "AK-3.2.1")]
+    public void A_search_text_with_a_control_character_is_invalid(string text)
+    {
+        Assert.Contains(nameof(ArchiveQuery.Q), Errors(new ArchiveQuery { Q = text }));
+    }
+
+    [Fact]
+    [Trait("Krav", "AK-3.2.1")]
+    public void A_search_text_with_letters_digits_spaces_and_punctuation_is_valid()
+    {
+        Assert.Empty(Errors(new ArchiveQuery { Q = "Hytt 3105, åäö: 100% (C:\\temp)" }));
+    }
+
     private static List<string> Errors(ArchiveQuery query)
     {
         var results = new List<ValidationResult>();
