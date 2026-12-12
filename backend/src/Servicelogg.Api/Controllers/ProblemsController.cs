@@ -30,4 +30,21 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
         var problem = await problemService.GetAsync(CurrentUser.From(User), id, cancellationToken);
         return problem is null ? NotFound() : Ok(problem);
     }
+
+    // Staff correct their own open problem during the shift, shift leaders every open problem on their unit (US-1.3).
+    // The policy gives 403 to the route manager, and the service decides the rest.
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = Policies.UnitStaff)]
+    public async Task<ActionResult<ProblemDto>> Update(
+        Guid id, UpdateProblemRequest request, CancellationToken cancellationToken)
+    {
+        var result = await problemService.UpdateAsync(CurrentUser.From(User), id, request, cancellationToken);
+        return result.Outcome switch
+        {
+            ProblemOutcome.Done => Ok(result.Problem),
+            ProblemOutcome.Forbidden => Problem(
+                title: "Bara skiftledaren får ändra problemet nu.", statusCode: StatusCodes.Status403Forbidden),
+            _ => NotFound(),
+        };
+    }
 }
