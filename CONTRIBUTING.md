@@ -419,8 +419,9 @@ Reglerna gäller backend och frontend och sattes i
 
 - **Varje acceptanskriterium och varje missbruksberättelse har minst ett test**, även det som ska nekas. I backend
   märks testet med `[Trait("Krav", "AK-x.y.z")]` eller `[Trait("Abuse", "MB-n.k")]`, så att
-  `dotnet test --filter "Krav=AK-x.y.z"` kör testerna för ett krav. I frontend börjar testets namn med id:t (se
-  [Frontend](#frontend)).
+  `dotnet test --filter "Krav=AK-x.y.z"` kör testerna för ett krav. Ett mätvärde (M-1, M-2) märks på samma sätt med
+  `[Trait("Krav", "M-<n>")]`, så att `dotnet test --filter "Krav=M-1"` kör dem. I frontend börjar testets namn med
+  id:t (se [Frontend](#frontend)).
 - **Testet committas rött innan koden gör det grönt.** Ett test som aldrig har varit rött visar inte att det kan fånga
   felet. Commiten med det röda testet får prefixet `test:` och kommer före commiten som gör testet grönt, så att det
   syns i historiken. Prövar testet något som redan fungerar, bryts koden tillfälligt tills testet blir rött.
