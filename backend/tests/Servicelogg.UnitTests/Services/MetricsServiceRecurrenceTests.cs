@@ -147,10 +147,12 @@ public class MetricsServiceRecurrenceTests
         Report(ShipId, ProblemCategory.Cabin, " HYTT 7312", InPeriod, 1);
         Report(ShipId, ProblemCategory.Cleaning, "Toalett däck 6", InPeriod, 1);
         Report(ShipId, ProblemCategory.Cabin, "Hytt 7312", InEarlier, 5);
+        Report(ShipId, ProblemCategory.Cleaning, "Toalett däck 6", InEarlier, 2);
 
         var ship = (await Metrics()).RecurringProblems.Ships.Single(s => s.ShipId == ShipId);
 
-        Assert.Equal((1, 2), (ship.RecurringCombinationsNow, ship.TopFiveReports));
+        // Two combinations recurred before and one now, so the number of the period is not the one of the earlier period.
+        Assert.Equal((2, 1, 2), (ship.RecurringCombinations, ship.RecurringCombinationsNow, ship.TopFiveReports));
     }
 
     // The top five list shows five combinations, so the reports of a sixth are not part of the number. It is the number
@@ -171,13 +173,13 @@ public class MetricsServiceRecurrenceTests
         Assert.Equal((6, 25), (ship.RecurringCombinationsNow, ship.TopFiveReports));
     }
 
-    // The numbers are the ship's: a terminal and another ship with the same combination do not add to them, and a ship
-    // without problems has none.
+    // The numbers are the ship's: a terminal and another ship with the same combination do not add to them.
     [Fact]
     [Trait("Krav", "M-2")]
-    public async Task The_numbers_of_a_ship_leave_out_terminals_and_other_ships_and_a_ship_without_problems_has_none()
+    public async Task The_numbers_of_a_ship_leave_out_terminals_and_other_ships()
     {
         Report(ShipId, ProblemCategory.Cabin, "Hytt 7312", InPeriod, 2);
+        Report(OtherShipId, ProblemCategory.Cabin, "Hytt 7312", InPeriod, 3);
         for (var i = 0; i < 4; i++)
         {
             repository.Problems.Add(Problem(null, ProblemCategory.Cabin, "Hytt 7312", InPeriod, terminalId: ShipId));
@@ -186,8 +188,19 @@ public class MetricsServiceRecurrenceTests
         var ships = (await Metrics()).RecurringProblems.Ships;
 
         Assert.Equal(
-            [(ShipId, 1, 2), (OtherShipId, 0, 0)],
+            [(ShipId, 1, 2), (OtherShipId, 1, 3)],
             ships.Select(ship => (ship.ShipId, ship.RecurringCombinationsNow, ship.TopFiveReports)));
+    }
+
+    [Fact]
+    [Trait("Krav", "M-2")]
+    public async Task A_ship_without_problems_has_no_recurring_combinations_and_no_top_five_reports()
+    {
+        Report(ShipId, ProblemCategory.Cabin, "Hytt 7312", InPeriod, 2);
+
+        var ship = (await Metrics()).RecurringProblems.Ships.Single(s => s.ShipId == OtherShipId);
+
+        Assert.Equal((0, 0, 0), (ship.RecurringCombinations, ship.RecurringCombinationsNow, ship.TopFiveReports));
     }
 
     // The earlier period ends where the period starts: a problem logged at that moment belongs to the period, and
