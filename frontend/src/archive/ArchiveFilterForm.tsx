@@ -38,8 +38,8 @@ export function ArchiveFilterForm({
   const form = useRef<HTMLFormElement>(null);
 
   // The fields are not controlled, so a search by the user leaves them as they are, and so does the focus. When
-  // the filters change from the outside (Bakåt or Framåt) the form no longer shows them, and the fields are set to them. (A reset would not do: React does not move the default
-  // of a select after it has been made.)
+  // the filters change from the outside (Bakåt or Framåt) the form no longer shows them, and the fields are set
+  // to them. A reset would not do, since React does not move the default of a select after it has been made.
   const shown = searchFromFilters(filters).toString();
   useEffect(() => {
     const element = form.current;
