@@ -31,6 +31,7 @@ builder.Services.AddUnits();
 builder.Services.AddMeasures();
 builder.Services.AddHandoverNotes();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddPublicDepartures();
 
 var app = builder.Build();
 
