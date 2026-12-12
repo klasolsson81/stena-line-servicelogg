@@ -375,8 +375,8 @@ public class HandoverNotesControllerTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    // The ship's open problem from the first departure (AVG-101 in AK-2.2.1) is not copied or moved when the next (AVG-102) becomes the current departure, so any
-    // user on the ship still reads the same problem in the list in V-2, under the new departure. The behaviour was
+    // The ship's open problem from the first departure is not copied or moved when the next departure becomes the
+    // current one, so any user on the ship still reads the same problem in the list in V-2, under the new departure. The behaviour was
     // there before the handover note and passed before this code was written.
     [Fact]
     [Trait("Krav", "AK-2.2.1")]
@@ -396,7 +396,7 @@ public class HandoverNotesControllerTests(PostgresFixture postgres)
         var firstDeparture = Text(problem["reportedDeparture"], "code");
         var before = await api.CountProblemsAsync();
 
-        // 10:45 in Stockholm: AVG-101 has arrived and AVG-102 is the ship's current departure.
+        // 10:45 in Stockholm: the first departure has arrived and the next one is the ship's current departure.
         api.Time.Advance(TimeSpan.FromHours(2));
         var nextShift = await api.LoggedInAs(SeedAccounts.SaraEk);
         var response = await nextShift.GetAsync("/api/problems", TestContext.Current.CancellationToken);

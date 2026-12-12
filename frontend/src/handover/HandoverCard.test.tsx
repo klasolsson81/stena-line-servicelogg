@@ -241,12 +241,7 @@ describe('Överlämningskortet i översikten (V-2)', () => {
     const answers: Record<string, unknown> = {
       '/api/ships': [{ id: 1, name: 'M/S Nordvind' }],
       '/api/terminals': [{ id: 2, name: 'Terminal Göteborg' }],
-      '/api/problems?shipId=1': {
-        unitType: 'Ship',
-        unitId: 1,
-        unitName: 'M/S Nordvind',
-        problems: [],
-      },
+      '/api/problems?shipId=1': withProblems,
       '/api/problems?terminalId=2': {
         unitType: 'Terminal',
         unitId: 2,
@@ -273,6 +268,8 @@ describe('Överlämningskortet i översikten (V-2)', () => {
     renderAt('/');
 
     expect(await (await findCard()).findByText('Fartygets anteckning.')).toBeVisible();
+    const list = await screen.findByRole('list', { name: /Öppna problem/ });
+    expect(isBefore(screen.getByRole('region', { name: cardName }), list)).toBe(true);
     await user.click(screen.getByRole('link', { name: 'Terminal Göteborg' }));
 
     expect(await (await findCard()).findByText('Terminalens anteckning.')).toBeVisible();
