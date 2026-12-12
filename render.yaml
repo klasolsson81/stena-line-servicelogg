@@ -1,11 +1,12 @@
 # Blueprint for Render Hobby (free). See docs/drift.md for how it is used and what Klas fills in by hand.
 #
+# Render builds a service's address from its name, so servicelogg-demo-api is servicelogg-demo-api.onrender.com.
 # The two onrender.com addresses below are written out because the CORS origin, the Content-Security-Policy and
 # VITE_API_URL all need them, and a Blueprint has no way to refer to another service's public address. If Render has to
 # give a service another subdomain because the name is taken, change the three places that use it (docs/drift.md).
 
 databases:
-  - name: servicelogg-db
+  - name: servicelogg-demo-db
     plan: free
     region: frankfurt
     databaseName: servicelogg
@@ -17,7 +18,7 @@ databases:
 
 services:
   - type: web
-    name: servicelogg-api
+    name: servicelogg-demo-api
     runtime: docker
     plan: free
     region: frankfurt
@@ -44,7 +45,7 @@ services:
         value: "10000"
 
   - type: web
-    name: servicelogg-web
+    name: servicelogg-demo-web
     runtime: static
     buildCommand: cd frontend && npm ci && npm run build
     staticPublishPath: frontend/dist

@@ -39,10 +39,11 @@ Allt beskrivs i [`render.yaml`](../render.yaml), en Blueprint som Render läser 
 
 | Tjänst | Typ | Namn | Adress |
 |---|---|---|---|
-| API | Web Service, Docker, gratis | `servicelogg-api` | `https://servicelogg-demo-api.onrender.com` |
-| Frontend | Static Site, gratis | `servicelogg-web` | `https://servicelogg-demo-web.onrender.com` |
-| Databas | Render Postgres 17, gratis | `servicelogg-db` | Bara Renders privata nät |
+| API | Web Service, Docker, gratis | `servicelogg-demo-api` | `https://servicelogg-demo-api.onrender.com` |
+| Frontend | Static Site, gratis | `servicelogg-demo-web` | `https://servicelogg-demo-web.onrender.com` |
+| Databas | Render Postgres 17, gratis | `servicelogg-demo-db` | Bara Renders privata nät |
 
+Render bildar adressen av tjänstens namn (`<namn>.onrender.com`), så namnen i `render.yaml` och adresserna måste hänga ihop.
 Alla tre ligger i Frankfurt, så att API:t når databasen över det privata nätet.
 
 - **API:t** byggs av [`backend/Dockerfile`](../backend/Dockerfile), samma fil som docker compose använder (#14).
@@ -109,7 +110,7 @@ från nu. Avgångar, enheter, användare och roller rörs inte. **Slå på den b
 eftersom varje start med flaggan på också tar bort det som användare har skapat. API:t loggar en varning varje gång den
 används. Så här slås den på:
 
-1. Render → `servicelogg-api` → Environment → lägg till `Seed__ResetDemoData` med värdet `true` → Save. Tjänsten
+1. Render → `servicelogg-demo-api` → Environment → lägg till `Seed__ResetDemoData` med värdet `true` → Save. Tjänsten
    startar om.
 2. Kontrollera i loggen att varningen om att demodatan seedades om finns med.
 3. Ändra värdet till `false` (eller ta bort variabeln) efter demon. Det startar om tjänsten en gång till, utan att
@@ -121,16 +122,16 @@ Görs en gång. Kontot hos Render finns redan, med tvåstegsverifiering. Kräver
 får läsa det.
 
 1. **Skapa Blueprinten.** Render → New → Blueprint → välj repot `stena-line-servicelogg` och branchen `main` →
-   filen `render.yaml` läses in. Render visar tre resurser: `servicelogg-db`, `servicelogg-api` och `servicelogg-web`.
+   filen `render.yaml` läses in. Render visar tre resurser: `servicelogg-demo-db`, `servicelogg-demo-api` och `servicelogg-demo-web`.
 2. **Fyll i de två hemligheterna** som Render frågar efter:
    - `Jwt__Key`: en nyckel från `openssl rand -base64 48`. Den skrivs inte i chatten eller i repot.
    - `ConnectionStrings__Default`: databasen finns inte än, så skriv `Host=ska-fyllas-i` nu. Det rätta värdet sätts i
      steg 4.
 3. **Skapa.** Render skapar databasen först och bygger sedan API:t och frontenden. Den första driftsättningen av API:t
    misslyckas eller blir aldrig frisk, eftersom connection string inte stämmer än. Det är väntat.
-4. **Sätt connection string.** Render → `servicelogg-db` → Info (alla värden hör till den här databasen): läs
+4. **Sätt connection string.** Render → `servicelogg-demo-db` → Info (alla värden hör till den här databasen): läs
    Internal Hostname (börjar på `dpg-`), Port, Database och Username, och Password. Skriv så här på en rad i
-   `servicelogg-api` → Environment → `ConnectionStrings__Default`:
+   `servicelogg-demo-api` → Environment → `ConnectionStrings__Default`:
 
    ```text
    Host=<Internal Hostname>;Port=5432;Database=<Database>;Username=<Username>;Password=<Password>
@@ -138,10 +139,10 @@ får läsa det.
 
    Använd den interna adressen, inte den externa, som är avstängd. Databasens namn och användare kan ha fått ett
    suffix av Render, så kopiera dem från sidan. Lösenordet får inte innehålla semikolon. Save, och tjänsten startar om.
-5. **Kontrollera adresserna.** Render → `servicelogg-api` och `servicelogg-web` visar sina adresser. De ska vara de
+5. **Kontrollera adresserna.** Render → `servicelogg-demo-api` och `servicelogg-demo-web` visar sina adresser. De ska vara de
    som står i [Vad som körs](#vad-som-körs). Är de det inte, ändra som beskrivs där, och push:a till `main`.
 6. **Kontrollera.** `https://servicelogg-demo-api.onrender.com/health` ska svara 200 `Healthy` (första anropet efter
-   en start kan ta upp till en minut), och frontenden ska visa inloggningen. Loggen i `servicelogg-api` visar
+   en start kan ta upp till en minut), och frontenden ska visa inloggningen. Loggen i `servicelogg-demo-api` visar
    migreringarna och seeden vid första starten.
 7. **Deploy hooks.** Render → varje tjänst → Settings → Deploy Hook → kopiera adressen, och lägg in den som GitHub
    Secret (`RENDER_DEPLOY_HOOK_API` och `RENDER_DEPLOY_HOOK_WEB`, Settings → Secrets and variables → Actions). Adressen
@@ -157,7 +158,7 @@ automatisk driftsättning avstängd, så en push startar ingen driftsättning av
 
 ## Loggar och /health
 
-- **Loggar:** Render → `servicelogg-api` → Logs. Samma logg visas i terminalen med `docker compose logs api` lokalt.
+- **Loggar:** Render → `servicelogg-demo-api` → Logs. Samma logg visas i terminalen med `docker compose logs api` lokalt.
   EF Core loggar varje SQL-sats på nivån Information, så första starten ger cirka 12 000 rader. Sök efter
   `Seed:ResetDemoData` eller `warn` för det viktiga.
 - **`/health`:** `GET https://servicelogg-demo-api.onrender.com/health` svarar 200 och texten `Healthy` utan inloggning.
