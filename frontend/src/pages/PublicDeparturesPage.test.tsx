@@ -79,6 +79,25 @@ describe('Publik avgångssida (V-10)', () => {
     expect(headers.every((h) => !h.has('Authorization'))).toBe(true);
   });
 
+  // The departure that the visitor goes back to is already fetched, so its messages are shown at once.
+  it('AK-3.4.1: flyttar fokus till meddelandena också när besökaren går tillbaka till en avgång', async () => {
+    stubApi({
+      [list]: jsonResponse(200, [sydvind, nordvind]),
+      'GET /api/public/departures/101': jsonResponse(200, { ...nordvind, messages: [restaurant] }),
+      'GET /api/public/departures/202': jsonResponse(200, { ...sydvind, messages: [payment] }),
+    });
+    const user = userEvent.setup();
+    renderAt('/departures/101');
+    expect(await screen.findByText(restaurant.text)).toBeVisible();
+
+    await user.click(within(departures()).getByRole('link', { name: /08:00/ }));
+    expect(await screen.findByText(payment.text)).toBeVisible();
+    await user.click(within(departures()).getByRole('link', { name: /14:00/ }));
+
+    expect(await screen.findByText(restaurant.text)).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Meddelanden för din avgång' })).toHaveFocus();
+  });
+
   it('AK-3.4.1: visar avgångens fartyg, tid och terminaler och när meddelandet publicerades', async () => {
     stubApi({
       [list]: jsonResponse(200, [nordvind]),
