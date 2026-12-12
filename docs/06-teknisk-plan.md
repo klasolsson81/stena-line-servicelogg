@@ -736,7 +736,7 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
 - **`GET /api/recurring-problems`** ger 0–5 rader, sorterade med högst `count` först. Vid lika antal visas den grupp
   som senast rapporterades först, enligt `lastReportedAt` (AK-3.1.2). En tom lista visas som tomtillståndet i UC-4.A3
   (AK-3.1.3). Ett fartyg som inte finns ger 404.
-- **`GET /api/archive`** söker bland stängda problem, sorterade med det senast stängda först.
+- **`GET /api/archive`** söker bland stängda problem, sorterade med det senast stängda först. Lika stängningstid avgörs av id, så en sida aldrig upprepar eller hoppar över ett problem. Status `Open` avvisas med 400, och felmeddelandet nämner bara de två stängda lägena.
 - **`GET /api/departures`** returnerar fartygets avgångar som inte har ankommit, med den pågående markerad
   (`isCurrent`) och med avgångarnas meddelanden, även dolda.
 - **Avgångsmeddelanden** publiceras, redigeras och döljs bara på det egna fartygets pågående avgång (UC-5.H, UC-5.A1,
@@ -786,7 +786,7 @@ anteckning eller ett meddelande visas med visningsnamnet (`AppUser.DisplayName`)
 | `MetricsDto` | `from`, `to`, `fixedWithinShift`, `highOpenOverShift` | `from` och `to` är de 30 dygn som mätvärdena gäller, räknat från anropets tid (UTC). `fixedWithinShift` och `highOpenOverShift` är `RatioDto`, M-1:s två andelar |
 | `RatioDto` | `count`, `total`, `percent`, `noDataYet` | `percent` är `count` av `total` i procent med en decimal. Är `total` 0 är `noDataYet` sant och `percent` null, så att "ingen data än" skiljs från 0 % |
 | `RecurringProblemDto` | `category`, `location`, `count`, `openCount`, `lastReportedAt`, `problemIds` | `count` är minst 2. `openCount` är hur många av dem som är öppna nu. `lastReportedAt` är det senaste `createdAt` i gruppen och avgör ordningen vid lika antal. `location` är den senast rapporterade stavningen. `problemIds` leder till `GET /api/problems/{id}` |
-| `ArchiveQuery` | `q`, `category`, `status`, `shipId`, `terminalId`, `from`, `to`, `page`, `pageSize` | Alla valfria. `q` söker i plats, beskrivning och stängningsnotering. `status` är `Fixed` eller `CannotBeFixedOnboard`. `from` och `to` gäller `closedAt`. `pageSize` högst 50 |
+| `ArchiveQuery` | `q`, `category`, `status`, `shipId`, `terminalId`, `from`, `to`, `page`, `pageSize` | Alla valfria. `q` söker i plats, beskrivning och stängningsnotering. `status` är `Fixed` eller `CannotBeFixedOnboard`. `from` och `to` gäller `closedAt`. `pageSize` högst 50. `from` och `to` är hela dygn i UTC (`yyyy-MM-dd`) och båda ingår, så `to=2026-11-30` tar med allt som stängdes före 1 dec 00:00 UTC. En period utan `to` har inget slut, och `to=9999-12-31` ger samma sak. `q` får inte innehålla styrtecken, eftersom Postgres avvisar NUL-tecknet |
 | `PagedResult<ProblemDto>` | `items`, `page`, `pageSize`, `totalCount` | |
 | `ShipDepartureDto` | `id`, `code`, `from`, `to`, `departsAt`, `arrivesAt`, `isCurrent`, `messages` | `messages` är `PassengerMessageDto[]` |
 | `CreatePassengerMessageRequest` | `text` | 1–200 tecken efter `Trim` (30 nov 8, 4 dec 9, UC-5.F1, AK-3.3.3). Texten sparas och returneras oförändrad, bortsett från `Trim`. Den tolkas aldrig som HTML, och frontend visar den som text (MB-5.1, MB-5.2) |
