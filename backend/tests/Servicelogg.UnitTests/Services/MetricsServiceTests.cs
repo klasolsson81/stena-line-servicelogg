@@ -17,7 +17,7 @@ public class MetricsServiceTests
     // 09:00 in Stockholm.
     private static readonly DateTimeOffset Now = new(2026, 12, 10, 8, 0, 0, TimeSpan.Zero);
 
-    private readonly FakeTimeProvider time = new(Now);
+    private FakeTimeProvider time = new(Now);
     private readonly FakeMetricsRepository repository = new();
     private readonly FakeDepartureRepository departures = new();
 
@@ -94,7 +94,7 @@ public class MetricsServiceTests
     [Trait("Krav", "M-1")]
     public async Task When_summer_time_begins_the_eight_hours_are_elapsed_hours_and_not_hours_on_the_clock()
     {
-        time.SetUtcNow(new DateTimeOffset(2026, 3, 30, 12, 0, 0, TimeSpan.Zero));
+        time = new FakeTimeProvider(new DateTimeOffset(2026, 3, 30, 12, 0, 0, TimeSpan.Zero));
         var problem = Logged(ProblemSeverity.Low, new DateTimeOffset(2026, 3, 29, 1, 30, 0, TimeSpan.FromHours(1)),
             terminalId: TerminalId);
         Close(problem, ProblemStatus.Fixed, new DateTimeOffset(2026, 3, 29, 9, 30, 0, TimeSpan.FromHours(2)), null);
@@ -110,7 +110,7 @@ public class MetricsServiceTests
     [Trait("Krav", "M-1")]
     public async Task When_summer_time_ends_the_eight_hours_are_elapsed_hours_and_not_hours_on_the_clock()
     {
-        time.SetUtcNow(new DateTimeOffset(2026, 10, 26, 12, 0, 0, TimeSpan.Zero));
+        time = new FakeTimeProvider(new DateTimeOffset(2026, 10, 26, 12, 0, 0, TimeSpan.Zero));
         var problem = Logged(ProblemSeverity.Low, new DateTimeOffset(2026, 10, 25, 2, 30, 0, TimeSpan.FromHours(2)),
             terminalId: TerminalId);
         Close(problem, ProblemStatus.Fixed, new DateTimeOffset(2026, 10, 25, 8, 30, 0, TimeSpan.FromHours(1)), null);
