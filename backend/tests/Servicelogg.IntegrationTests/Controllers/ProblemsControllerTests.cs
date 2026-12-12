@@ -24,12 +24,12 @@ public class ProblemsControllerTests(PostgresFixture postgres)
     private const string ValidJson =
         """{ "category": "Cabin", "location": "Hytt 412", "severity": "Medium", "description": "Trasig läslampa" }""";
 
-    // ProblemDto in this story. isFlagged and canEdit come with their rules in US-2.3 and US-1.3.
+    // ProblemDto. isFlagged comes with its rule in US-2.3.
     private static readonly string[] ProblemFields =
     [
-        "assigneeName", "category", "closedAt", "closedByName", "closingNote", "createdAt", "createdByName",
-        "description", "id", "location", "reportedDeparture", "resolvedDeparture", "severity", "status", "unitId",
-        "unitName", "unitType",
+        "assigneeName", "canEdit", "category", "closedAt", "closedByName", "closingNote", "createdAt",
+        "createdByName", "description", "id", "location", "reportedDeparture", "resolvedDeparture", "severity",
+        "status", "unitId", "unitName", "unitType",
     ];
 
     [Theory]
@@ -448,6 +448,7 @@ public class ProblemsControllerTests(PostgresFixture postgres)
     // The answer is the same as for a problem that does not exist, so it does not tell that the problem is there.
     [Theory]
     [Trait("Abuse", "MB-1.1")]
+    [Trait("Krav", "AK-1.2.3")]
     [InlineData(SeedAccounts.MalinLind, Nordvind, Sydvind)]
     [InlineData(SeedAccounts.MalinLind, Nordvind, Gothenburg)]
     [InlineData(SeedAccounts.HenrikBerg, Nordvind, Sydvind)]

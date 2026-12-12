@@ -31,4 +31,31 @@ public class Problem
     public string? ClosedById { get; set; }
     public AppUser? ClosedBy { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
+
+    // Closed is archived: the problem keeps what was reported and gets the status, the note, who closed it, when and,
+    // on a ship, on which departure (KF-6, US-2.1). Nothing reopens it.
+    public void Close(
+        ProblemStatus status, string closingNote, string closedById, DateTimeOffset closedAt, int? resolvedDepartureId)
+    {
+        if (Status != ProblemStatus.Open)
+        {
+            throw new InvalidOperationException("Only an open problem can be closed.");
+        }
+
+        if (status == ProblemStatus.Open)
+        {
+            throw new ArgumentException("A problem is closed as fixed or as not fixable onboard.", nameof(status));
+        }
+
+        if (string.IsNullOrWhiteSpace(closingNote))
+        {
+            throw new ArgumentException("A problem is not closed without a note (AK-2.1.3).", nameof(closingNote));
+        }
+
+        Status = status;
+        ClosingNote = closingNote.Trim();
+        ClosedById = closedById;
+        ClosedAt = closedAt;
+        ResolvedDepartureId = resolvedDepartureId;
+    }
 }

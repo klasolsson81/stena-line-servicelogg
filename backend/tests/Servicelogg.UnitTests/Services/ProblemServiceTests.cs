@@ -115,7 +115,7 @@ public class ProblemServiceTests
         Assert.Null(problem);
     }
 
-    private ProblemService Service() => new(problems, departures, time);
+    private ProblemService Service() => new(problems, departures, new FakeUnitRepository(), time);
 
     private Problem Saved(ProblemStatus status, int? shipId = null, int? terminalId = null)
     {

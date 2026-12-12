@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { getSession, type Role } from './auth/session';
 import { apiFetch } from './lib/apiClient';
 import { signInAs, testRefreshToken } from './test/accounts';
-import { jsonResponse } from './test/http';
+import { jsonResponse, neverResponds } from './test/http';
 import { renderAt } from './test/renderAt';
 
 const problemId = '3f2b8c1e-6a4d-4f5e-9b7a-2c1d0e9f8a7b';
@@ -19,11 +19,20 @@ const internalPaths = [
   '/archive',
 ];
 
+// The overview fetches its list (US-1.2), so the tests of Logga ut look only at the call to logout.
+function isLogout(url: string) {
+  return url.endsWith('/api/auth/logout');
+}
+
+function logoutCalls(fetchMock: ReturnType<typeof vi.fn>) {
+  return fetchMock.mock.calls.filter(([url]) => isLogout(url as string));
+}
+
 describe('routes', () => {
   it.each([
     ['/', 'Översikt för enheten', 'Personal'],
     ['/problems/new', 'Logga problem', 'Personal'],
-    [`/problems/${problemId}`, 'Problemdetalj och redigera', 'Personal'],
+    [`/problems/${problemId}`, 'Problem', 'Personal'],
     [`/problems/${problemId}/close`, 'Stäng problem', 'Skiftledare'],
     ['/handover-notes/new', 'Skriv överlämningsanteckning', 'Skiftledare'],
     ['/recurring-problems', 'Topp fem återkommande per fartyg', 'Ruttansvarig'],
@@ -106,13 +115,13 @@ describe('inloggningen i routerna', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
-    renderAt('/problems/new');
+    renderAt('/');
 
     await user.click(await screen.findByRole('button', { name: 'Logga ut' }));
 
     await screen.findByRole('heading', { level: 1, name: 'Logga in' });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(logoutCalls(fetchMock)).toHaveLength(1);
+    const [url, init] = logoutCalls(fetchMock)[0] as [string, RequestInit];
     expect(url).toBe('http://localhost:5080/api/auth/logout');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toEqual({ refreshToken: testRefreshToken });
@@ -124,17 +133,19 @@ describe('inloggningen i routerna', () => {
 
   it('visar inte Du har loggats ut när logout svarar 401, eftersom anropet saknar access token', async () => {
     signInAs('Personal');
-    const fetchMock = vi.fn().mockResolvedValue(unauthorized());
+    const fetchMock = vi.fn((url: string, init: RequestInit) =>
+      isLogout(url) ? Promise.resolve(unauthorized()) : neverResponds(url, init),
+    );
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
-    renderAt('/problems/new');
+    renderAt('/');
 
     await user.click(await screen.findByRole('button', { name: 'Logga ut' }));
     await settle();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Logga in' })).toHaveFocus();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(logoutCalls(fetchMock)).toHaveLength(1);
     expect(getSession()).toBeNull();
   });
 
@@ -143,15 +154,14 @@ describe('inloggningen i routerna', () => {
     let respond: (response: Response) => void = () => undefined;
     vi.stubGlobal(
       'fetch',
-      // Only logout is answered by the test. The overview's own call for the handover note never answers.
-      vi.fn((url: string) =>
-        url.endsWith('/api/auth/logout')
+      vi.fn((url: string, init: RequestInit) =>
+        isLogout(url)
           ? new Promise<Response>((resolve) => (respond = resolve))
-          : new Promise<Response>(() => undefined),
+          : neverResponds(url, init),
       ),
     );
     const user = userEvent.setup();
-    renderAt('/problems/new');
+    renderAt('/');
 
     await user.click(await screen.findByRole('button', { name: 'Logga ut' }));
     await screen.findByRole('heading', { level: 1, name: 'Logga in' });

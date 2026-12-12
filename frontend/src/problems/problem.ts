@@ -45,20 +45,22 @@ export interface Problem {
   createdAt: string;
   closedByName: string | null;
   closedAt: string | null;
+  // Whether the signed-in user may change the problem, as the API decides it (US-1.3).
+  canEdit: boolean;
 }
 
-// CreateProblemRequest in the API: only the four fields of the form. The server takes the unit,
-// the departure and the creator from the token.
-export interface NewProblem {
+// CreateProblemRequest and UpdateProblemRequest in the API: only the four fields of the form. The
+// server takes the unit, the departure and the creator from the token.
+export interface ProblemFields {
   category: ProblemCategory;
   location: string;
   severity: ProblemSeverity;
   description: string;
 }
 
-// The longest texts that CreateProblemRequest accepts. The fields stop there, so the text is never too
+// The longest texts that the API accepts. The fields stop there, so the text is never too
 // long, also without the spaces around it.
-export const maxLengths = { location: 100, description: 500 };
+export const maxLengths = { location: 100, description: 500, closingNote: 500 };
 
 // The query cache's key for one problem. The cache is emptied when the session ends (lib/queryClient.ts).
 export const problemKey = (id: string) => ['problems', id] as const;

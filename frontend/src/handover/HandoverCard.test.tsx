@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { signInAs } from '../test/accounts';
 import { jsonResponse } from '../test/http';
 import { renderAt } from '../test/renderAt';
@@ -118,8 +118,9 @@ describe('Överlämningskortet i översikten (V-2)', () => {
 
     renderAt('/');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
-    expect(screen.getByRole('button', { name: 'Försök igen' })).toBeVisible();
+    const card = await findCard();
+    expect(await card.findByRole('alert')).toHaveTextContent(message);
+    expect(card.getByRole('button', { name: 'Försök igen' })).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: 'Översikt för enheten' })).toBeVisible();
   });
 
@@ -130,11 +131,55 @@ describe('Överlämningskortet i översikten (V-2)', () => {
     signInAs('Personal');
     const user = userEvent.setup();
     renderAt('/');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Det gick inte att nå servern.');
+    const card = await findCard();
+    expect(await card.findByRole('alert')).toHaveTextContent('Det gick inte att nå servern.');
 
     answer = () => jsonResponse(200, note);
-    await user.click(screen.getByRole('button', { name: 'Försök igen' }));
+    await user.click(card.getByRole('button', { name: 'Försök igen' }));
 
-    expect(await (await findCard()).findByText(note.text)).toBeVisible();
+    expect(await card.findByText(note.text)).toBeVisible();
+  });
+
+  it('AK-2.2.3: visar för Ruttansvarig anteckningen för den valda enheten, utan Skriv ny', async () => {
+    const answers: Record<string, unknown> = {
+      '/api/ships': [{ id: 1, name: 'M/S Nordvind' }],
+      '/api/terminals': [{ id: 2, name: 'Terminal Göteborg' }],
+      '/api/problems?shipId=1': {
+        unitType: 'Ship',
+        unitId: 1,
+        unitName: 'M/S Nordvind',
+        problems: [],
+      },
+      '/api/problems?terminalId=2': {
+        unitType: 'Terminal',
+        unitId: 2,
+        unitName: 'Terminal Göteborg',
+        problems: [],
+      },
+      '/api/handover-notes/latest?shipId=1': { ...note, text: 'Fartygets anteckning.' },
+      '/api/handover-notes/latest?terminalId=2': { ...note, text: 'Terminalens anteckning.' },
+    };
+    const requested: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const { pathname, search } = new URL(url);
+        requested.push(pathname + search);
+        const body = answers[pathname + search];
+        return Promise.resolve(
+          body ? jsonResponse(200, body) : new Response(null, { status: 204 }),
+        );
+      }),
+    );
+    signInAs('Ruttansvarig');
+    const user = userEvent.setup();
+    renderAt('/');
+
+    expect(await (await findCard()).findByText('Fartygets anteckning.')).toBeVisible();
+    await user.click(screen.getByRole('link', { name: 'Terminal Göteborg' }));
+
+    expect(await (await findCard()).findByText('Terminalens anteckning.')).toBeVisible();
+    expect(requested).toContain('/api/handover-notes/latest?terminalId=2');
+    expect(screen.queryByRole('link', { name: 'Skriv ny' })).not.toBeInTheDocument();
   });
 });

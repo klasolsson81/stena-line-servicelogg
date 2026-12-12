@@ -212,8 +212,22 @@ Koden följer modellen ovan, med de här skillnaderna från #38 och #74:
   koderna i acceptanskriterierna, till exempel `AVG-101`.
 - **Rollerna** heter `Personal`, `Skiftledare` och `Ruttansvarig` i Identitys rolltabell och i claimet `role`. I koden
   nås de som `Roles.Staff`, `Roles.ShiftLeader` och `Roles.RouteManager`.
-- **`ProblemDto` saknar än så länge `isFlagged` och `canEdit`** (#74). Fälten kommer med reglerna de bygger på:
-  flaggan för Hög som varit öppet mer än ett skift med US-2.3, och regeln för vem som får rätta med US-1.3.
+- **`shipId` eller `terminalId` som inte är ett heltal ger 400 för alla roller** i `GET /api/problems` (#75). Ramverket
+  läser queryn före controllern, så också Personal och Skiftledare får 400 för `?shipId=abc`. Ett heltal läses
+  aldrig för dem, och svaret är då 200 med den egna enheten (MB-1.3).
+- **`ProblemDto` saknar än så länge `isFlagged`** (#74). Fältet kommer med flaggan för Hög som varit öppet mer än ett
+  skift i US-2.3. `canEdit` kom med US-1.3 (#76).
+- **Skiftregeln är domänklassen `ShiftRule`** (#76). `ShiftRule.HasEnded(problem, currentDepartureId, now)` säger om
+  skiftet som problemet loggades under har slutat: ombord när `ReportedDepartureId` inte längre är fartygets pågående
+  avgång, i terminalen när 8 timmar eller mer har gått sedan `CreatedAt`. De 8 timmarna är förfluten tid, oberoende av
+  sommartid: natten när sommartiden börjar slutar skiftet när klockan visar 9 timmar senare. US-1.3 låter skaparen
+  rätta problemet tills dess, och US-2.3 markerar ett öppet problem med Hög efter det.
+- **`canEdit` räknas utan egna frågor** (#76). `ProblemService.CanEdit(user, problem, currentDepartureId, now)` är
+  synkron, och tjänsten hämtar fartygets pågående avgång en gång per anrop med `CurrentDepartureIdAsync`. En lista
+  får då samma antal frågor oavsett hur många problem den har.
+- **En ändring eller stängning sparas bara om problemet fortfarande är öppet** (#76). `Problem.Status` är en
+  concurrency token, så EF Core skriver `WHERE "Status" = 'Open'`. Har en skiftledare stängt problemet efter att det
+  lästes ändras ingen rad, och svaret blir 404 som för en ändring som skickas efter stängningen.
 
 ## Arkitektur
 
