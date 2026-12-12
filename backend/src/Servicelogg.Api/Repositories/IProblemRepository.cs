@@ -8,6 +8,10 @@ public interface IProblemRepository
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 
+    // Saves the changes to a problem that is still open in the database. False, and nothing saved, when someone else
+    // closed it after it was read.
+    Task<bool> SaveIfStillOpenAsync(CancellationToken cancellationToken);
+
     // Any problem on the route, open or closed, with its unit, departures and people.
     Task<Problem?> FindAsync(Guid id, CancellationToken cancellationToken);
 

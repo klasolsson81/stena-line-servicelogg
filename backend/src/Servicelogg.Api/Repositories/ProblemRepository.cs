@@ -11,6 +11,21 @@ public class ProblemRepository(AppDbContext db) : IProblemRepository
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 
+    // Status is a concurrency token, so the UPDATE has "Status" = 'Open' in its WHERE clause and changes no row when
+    // the problem was closed after it was read.
+    public async Task<bool> SaveIfStillOpenAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    }
+
     public Task<Problem?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         WithDetails().FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 

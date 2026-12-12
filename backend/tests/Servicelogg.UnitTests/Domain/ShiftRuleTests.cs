@@ -62,6 +62,23 @@ public class ShiftRuleTests
         Assert.False(ShiftRule.HasEnded(InTerminal(), currentDepartureId: null, CreatedAt));
     }
 
+    // Summer time begins at 02:00 on 28 March 2027 in Stockholm. A problem created at midnight is 8 hours old at 07:00
+    // UTC, when the clock in Stockholm says 09:00: the shift is 8 hours of elapsed time, not of clock time.
+    [Theory]
+    [Trait("Krav", "AK-1.3.2")]
+    [InlineData("2027-03-28T06:59:59Z", false)]
+    [InlineData("2027-03-28T07:00:00Z", true)]
+    public void In_a_terminal_the_shift_is_eight_hours_of_elapsed_time_also_when_summer_time_begins(
+        string now, bool ended)
+    {
+        var problem = InTerminal();
+        problem.CreatedAt = DateTimeOffset.Parse("2027-03-27T23:00:00Z", CultureInfo.InvariantCulture);
+
+        var at = DateTimeOffset.Parse(now, CultureInfo.InvariantCulture);
+
+        Assert.Equal(ended, ShiftRule.HasEnded(problem, currentDepartureId: null, at));
+    }
+
     private static Problem OnShip() => new()
     {
         ShipId = 1,

@@ -25,6 +25,7 @@ interface ChoiceGroupProps<T extends string> {
   // of its own, for choices with a hint.
   layout: 'grid' | 'stacked' | 'list';
   note?: ReactNode;
+  required?: boolean;
   error?: string;
   firstRef?: Ref<HTMLInputElement>;
 }
@@ -36,6 +37,10 @@ const breakAfterSlash = (label: string) =>
     .flatMap((part, index) => (index === 0 ? [part] : ['/', <wbr key={index} />, part]));
 
 const columns = { grid: 'grid-cols-2', stacked: 'grid-cols-3', list: 'grid-cols-1' };
+
+// A choice that cannot be made has the background of a locked text field. The chosen one keeps its
+// colours, so it still shows what is chosen.
+const lockedWhenDisabled = 'peer-[:disabled:not(:checked)]:bg-bg';
 
 const accentWhenSelected =
   'peer-checked:border-accent peer-checked:bg-accent-subtle peer-checked:text-accent-strong';
@@ -50,6 +55,7 @@ export function ChoiceGroup<T extends string>({
   onChange,
   layout,
   note,
+  required = true,
   error,
   firstRef,
 }: ChoiceGroupProps<T>) {
@@ -61,14 +67,14 @@ export function ChoiceGroup<T extends string>({
   return (
     <fieldset
       role="radiogroup"
-      aria-required="true"
+      aria-required={required}
       aria-invalid={error ? true : undefined}
       aria-describedby={describedBy(note !== undefined && noteId, error && errorId)}
       className="flex flex-col gap-2"
     >
       <legend className="mb-2 text-lg font-bold">
         {legend}
-        <RequiredMark />
+        {required && <RequiredMark />}
       </legend>
       <div className={`grid gap-2 ${columns[layout]}`}>
         {choices.map((choice, index) => (
@@ -87,7 +93,7 @@ export function ChoiceGroup<T extends string>({
             <span
               className={`flex w-full min-w-0 items-center gap-2 rounded border bg-surface px-3 py-2 font-bold peer-checked:border-3 peer-checked:px-[calc(--spacing(3)-2px)] peer-checked:py-[calc(--spacing(2)-2px)] peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
                 stacked ? 'min-h-20 flex-col justify-center gap-1' : 'min-h-14'
-              } ${error ? 'border-high' : 'border-line-strong'} ${choice.className ?? ''} ${
+              } ${error ? 'border-high' : 'border-line-strong'} ${lockedWhenDisabled} ${choice.className ?? ''} ${
                 choice.selectedClassName ?? accentWhenSelected
               }`}
             >

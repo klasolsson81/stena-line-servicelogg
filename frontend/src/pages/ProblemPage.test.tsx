@@ -68,6 +68,12 @@ function putCalls(fetchMock: ReturnType<typeof vi.fn>) {
   );
 }
 
+function getCalls(fetchMock: ReturnType<typeof vi.fn>) {
+  return fetchMock.mock.calls.filter(
+    ([, init]) => ((init as RequestInit | undefined)?.method ?? 'GET') === 'GET',
+  );
+}
+
 async function openAs(role: Role) {
   signInAs(role);
   renderAt(`/problems/${id}`);
@@ -277,5 +283,110 @@ describe('Problem (V-4)', () => {
     await user.click(await screen.findByRole('button', { name: 'Försök igen' }));
 
     expect(await screen.findByRole('textbox', { name: 'Plats' })).toHaveValue('Hytt 412');
+  });
+
+  it('AK-1.3.5: skiftledaren ändrar en kollegas problem och sparar', async () => {
+    const fetchMock = serve({
+      get: [jsonResponse(200, { ...problem, createdByName: 'Sara Ek' })],
+      save: jsonResponse(200, { ...changed, createdByName: 'Sara Ek' }),
+    });
+    const user = userEvent.setup();
+    await openAs('Skiftledare');
+
+    await user.click(screen.getByRole('radio', { name: 'Hög' }));
+    await user.click(screen.getByRole('button', { name: 'Spara ändringar' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Ändringarna är sparade.');
+    const [[url, init]] = putCalls(fetchMock) as [[string, RequestInit]];
+    expect(url).toBe(`http://localhost:5080/api/problems/${id}`);
+    expect(JSON.parse(init.body as string)).toEqual({
+      category: 'Cabin',
+      location: 'Hytt 412',
+      severity: 'High',
+      description: 'Trasig läslampa',
+    });
+  });
+
+  it('visar problemets egna värden, inte det osparade, när ett nekat sparande låser formuläret', async () => {
+    serve({
+      get: [jsonResponse(200, problem), jsonResponse(200, { ...problem, canEdit: false })],
+      save: problemDetails(403),
+    });
+    const user = userEvent.setup();
+    await openAs('Personal');
+
+    await user.clear(screen.getByRole('textbox', { name: 'Plats' }));
+    await user.type(screen.getByRole('textbox', { name: 'Plats' }), 'Hytt 999');
+    await user.click(screen.getByRole('radio', { name: 'Hög' }));
+    await user.click(screen.getByRole('button', { name: 'Spara ändringar' }));
+
+    await screen.findByText('Bara skiftledaren kan ändra problemet nu.');
+    expect(screen.getByRole('textbox', { name: 'Plats' })).toHaveValue('Hytt 412');
+    expect(screen.getByRole('radio', { name: 'Medel' })).toBeChecked();
+  });
+
+  it('säger att ändringen inte sparades och låser formuläret när problemet har stängts under tiden', async () => {
+    const fetchMock = serve({ get: [jsonResponse(200, problem)], save: problemDetails(404) });
+    const user = userEvent.setup();
+    await openAs('Personal');
+
+    await user.clear(screen.getByRole('textbox', { name: 'Plats' }));
+    await user.type(screen.getByRole('textbox', { name: 'Plats' }), 'Hytt 999');
+    await user.click(screen.getByRole('button', { name: 'Spara ändringar' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Problemet finns inte längre bland de öppna problemen. Det kan ha stängts. Ändringen sparades inte.',
+    );
+    expect(alert).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Plats' })).toHaveValue('Hytt 412');
+    for (const field of fieldsOf()) expect(field).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Spara ändringar' })).not.toBeInTheDocument();
+    expect(getCalls(fetchMock)).toHaveLength(1);
+  });
+
+  it('läser inte om problemet när sparandet får 500', async () => {
+    const fetchMock = serve({ get: [jsonResponse(200, problem)], save: problemDetails(500) });
+    const user = userEvent.setup();
+    await openAs('Personal');
+
+    await user.click(screen.getByRole('button', { name: 'Spara ändringar' }));
+
+    await screen.findByRole('alert');
+    expect(getCalls(fetchMock)).toHaveLength(1);
+  });
+
+  it('tar bort Ändringarna är sparade när användaren ändrar igen', async () => {
+    serve({ get: [jsonResponse(200, problem)], save: jsonResponse(200, problem) });
+    const user = userEvent.setup();
+    await openAs('Personal');
+
+    await user.click(screen.getByRole('button', { name: 'Spara ändringar' }));
+    await screen.findByRole('status');
+    await user.type(screen.getByRole('textbox', { name: 'Beskrivning' }), ' igen');
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('visar inte stjärnor, tips eller säkerhetsnotisen i läsläget', async () => {
+    serve({ get: [jsonResponse(200, { ...problem, canEdit: false })] });
+
+    await openAs('Personal');
+
+    expect(screen.queryByText('*')).not.toBeInTheDocument();
+    expect(screen.queryByText(/säkerhetsrapportering/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Plats' })).not.toHaveAccessibleDescription();
+    expect(screen.getByRole('textbox', { name: 'Beskrivning' })).not.toHaveAccessibleDescription();
+  });
+
+  it('säger inte "på din enhet" när problemet inte hittas, eftersom Ruttansvarig inte har någon', async () => {
+    serve({ get: [problemDetails(404)] });
+    signInAs('Ruttansvarig');
+
+    renderAt(`/problems/${id}`);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Problemet hittades inte.');
+    expect(alert).not.toHaveTextContent('din enhet');
   });
 });

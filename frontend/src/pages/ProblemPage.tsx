@@ -88,10 +88,14 @@ function ProblemEditor({ problem }: { problem: Problem }) {
   const message =
     Object.keys(missing).length > 0 ? texts.errors.invalidFields : errorMessage(update.error);
   const departure = problem.reportedDeparture;
+  // A 404 when saving means that the problem has been closed or has left the unit since the view was
+  // opened. The view stays, with the message, instead of turning into the one for a problem not found.
+  const gone = update.error instanceof ApiError && update.error.status === 404;
+  const editable = problem.canEdit && !gone;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (update.isPending || !problem.canEdit) return;
+    if (update.isPending || !editable) return;
     update.reset();
 
     const { fields, missing: nowMissing } = checkAnswers(answers);
@@ -107,9 +111,13 @@ function ProblemEditor({ problem }: { problem: Problem }) {
           queryClient.setQueryData(problemKey(saved.id), saved);
           setAnswers(answersOf(saved));
         },
-        // The shift may have ended, or a shift leader may have closed the problem, since the view
-        // was opened. A new read shows what the user may do now.
-        onError: () => void queryClient.invalidateQueries({ queryKey: problemKey(problem.id) }),
+        // The shift may have ended since the view was opened. A new read shows what the user may do
+        // now. Other errors change nothing on the server, so the problem is not read again.
+        onError: (error) => {
+          if (error instanceof ApiError && error.status === 403) {
+            void queryClient.invalidateQueries({ queryKey: problemKey(problem.id) });
+          }
+        },
       },
     );
   }
@@ -138,8 +146,8 @@ function ProblemEditor({ problem }: { problem: Problem }) {
           <MessageText message={message} />
         </Alert>
       )}
-      <Permission problem={problem} role={role} />
-      {problem.status === 'Open' && can(role, 'closeProblem') && (
+      {!gone && <Permission problem={problem} role={role} />}
+      {!gone && problem.status === 'Open' && can(role, 'closeProblem') && (
         <Link
           to={paths.closeProblem(problem.id)}
           className={`${buttonClassName('secondary')} w-full md:w-auto md:self-start`}
@@ -148,14 +156,19 @@ function ProblemEditor({ problem }: { problem: Problem }) {
         </Link>
       )}
       <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
+        {/* A locked form shows the problem as the server has it, never a draft that was not saved. */}
         <ProblemFieldset
-          answers={answers}
-          onChange={setAnswers}
-          errors={fieldErrors}
+          answers={editable ? answers : answersOf(problem)}
+          onChange={(next) => {
+            setAnswers(next);
+            // The receipt is about what was saved, so it goes when the user changes something again.
+            if (update.isSuccess) update.reset();
+          }}
+          errors={editable ? fieldErrors : {}}
           {...fieldRefs}
-          readOnly={!problem.canEdit}
+          readOnly={!editable}
         />
-        {problem.canEdit && (
+        {editable && (
           <BottomActions>
             {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
             <button
