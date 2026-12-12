@@ -1,3 +1,4 @@
+import { Info } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { Notice } from '../components/Notice';
 import { Page } from '../components/Page';
@@ -27,7 +28,9 @@ export function RecurringProblemsPage() {
         query={ships}
         skeleton={<Skeleton className="h-48 w-full" />}
         isEmpty={(list) => list.length === 0}
-        empty={<Notice icon={null}>{recurringTexts.noShips}</Notice>}
+        empty={
+          <Notice icon={<Info aria-hidden="true" size={24} />}>{recurringTexts.noShips}</Notice>
+        }
       >
         {(list) => <TopFive ships={list} />}
       </QueryState>
@@ -49,7 +52,7 @@ function TopFive({ ships }: { ships: Unit[] }) {
         skeleton={<Skeleton className="h-64 w-full" />}
         isEmpty={(rows) => rows.length === 0}
         empty={
-          <Notice icon={null}>
+          <Notice icon={<Info aria-hidden="true" size={24} />}>
             <p className="font-bold">{recurringTexts.empty.title(selected.name)}</p>
             <p>{recurringTexts.empty.detail}</p>
           </Notice>

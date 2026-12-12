@@ -50,8 +50,8 @@ export function Occurrences({
   const texts = recurringTexts.occurrences;
   return (
     <div className="flex flex-col items-start gap-2">
-      <div className="w-full overflow-x-auto">
-        <table className="w-full min-w-xl text-sm">
+      <div className="w-full">
+        <table className="w-full text-sm">
           <caption className="sr-only">{texts.caption(row.location)}</caption>
           <thead>
             <tr className="border-b border-line">
