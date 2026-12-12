@@ -70,11 +70,9 @@ public class ProblemService(
             : Task.FromResult<Problem?>(null);
     }
 
-    public async Task<UnitProblemsDto?> GetOpenAsync(
-        CurrentUser user, UnitQuery query, CancellationToken cancellationToken)
+    public async Task<UnitProblemsDto?> GetOpenAsync(Unit unit, CancellationToken cancellationToken)
     {
-        var unit = user.Role == Roles.RouteManager ? query.Chosen() : user.Unit;
-        if (unit is null || await units.FindNameAsync(unit, cancellationToken) is not { } name)
+        if (await units.FindNameAsync(unit, cancellationToken) is not { } name)
         {
             return null;
         }

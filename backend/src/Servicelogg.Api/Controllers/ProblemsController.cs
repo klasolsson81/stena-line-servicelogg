@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Servicelogg.Api.Domain;
 using Servicelogg.Api.Dtos;
 using Servicelogg.Api.Services;
 using Servicelogg.Api.Setup;
@@ -32,21 +31,20 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
         return problem is null ? NotFound() : Ok(problem);
     }
 
-    // Every role sees an overview, so the fallback policy is enough. The route manager chooses the unit with exactly
-    // one of shipId and terminalId. Staff and shift leaders always get their own unit, and their query is not read
-    // (MB-1.3). A unit that does not exist gives 404.
+    // Every role sees an overview, so the fallback policy is enough. UnitChoice decides the unit (MB-1.3), and a
+    // unit that does not exist gives 404.
     [HttpGet]
     public async Task<ActionResult<UnitProblemsDto>> GetOpen(
         [FromQuery] UnitQuery query, CancellationToken cancellationToken)
     {
-        var user = CurrentUser.From(User);
-        if (user.Role == Roles.RouteManager && query.Chosen() is null)
+        var choice = UnitChoice.For(CurrentUser.From(User), query);
+        if (!choice.IsValid)
         {
-            ModelState.AddModelError("unit", "Ange precis ett av shipId och terminalId.");
+            ModelState.AddModelError("unit", UnitChoice.Error);
             return ValidationProblem(ModelState);
         }
 
-        var overview = await problemService.GetOpenAsync(user, query, cancellationToken);
+        var overview = choice.Unit is { } unit ? await problemService.GetOpenAsync(unit, cancellationToken) : null;
         return overview is null ? NotFound() : Ok(overview);
     }
 }
