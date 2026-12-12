@@ -15,6 +15,7 @@ demo. Det finns ingen riktig persondata i driften.
 - [Driftsätta en ändring](#driftsätta-en-ändring)
 - [Loggar och /health](#loggar-och-health)
 - [Gratisnivåns gränser](#gratisnivåns-gränser)
+- [Kontroll i drift](#kontroll-i-drift)
 - [Säkerheten i driften](#säkerheten-i-driften)
 
 ## Valet av plattform
@@ -215,6 +216,48 @@ uppskattning.
 - **Disken är tillfällig** ([Free](https://render.com/docs/free)). API:t sparar ingen fil, så det spelar ingen roll.
   ASP.NET Cores DataProtection-nycklar försvinner vid varje omstart, och inloggningens JWT påverkas inte eftersom den
   signeras med `Jwt__Key` (egen slutsats ur koden).
+
+## Kontroll i drift
+
+Mätt den 12 dec 2026 kl. 18:20–18:45 UTC med `curl` och i webbläsaren mot den egna driftsatta appen, som kör
+`472a073` (driftsatt av [körningen av `deploy.yml`](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49008118690)
+efter mergen av #121). Inloggningarna använder de påhittade demokontona från seeden. Tiderna är totaltid för anropet
+från min dator och är enstaka mätningar, inte ett prestandatest.
+
+| Kontroll | Resultat |
+|---|---|
+| `GET /health` | 200, 0,14–0,20 s (tre anrop). Frontenden svarar 200 på 0,14 s. |
+| Inloggning, fyra roller | 200 för Personal ombord (`malin.lind`), Personal i terminal (`patrik.holm`), Skiftledare (`henrik.berg`) och Ruttansvarig (`eva.nyman`), på 0,7–1,5 s. Fel lösenord ger 401. |
+| `GET /api/problems` utan token | 401, med `application/problem+json`. |
+| Listan över öppna problem | Malin och Henrik får M/S Nordvind (avgången `AVG-261212-N3`, 7 öppna problem). Patrik får Terminal Göteborg (2 öppna). Eva måste välja enhet: utan `shipId` eller `terminalId` ger listan 400, och med `shipId=1` får hon M/S Nordvind (7) och med `terminalId=2` Terminal Frederikshavn (1). Anropen tar 0,13–0,33 s. |
+| CORS | Ett preflight-anrop från `https://servicelogg-demo-web.onrender.com` får `access-control-allow-origin` med just den adressen. Från `https://evil.example` blir svaret 204 utan något `access-control-allow-origin`. |
+| Frontendens headers | `Content-Security-Policy` med `script-src 'self'` och `connect-src` bara mot API:t, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` och `Referrer-Policy: no-referrer`. HTTP omdirigeras med 301 till HTTPS. |
+| Djuplänkar | `/archive` och `/problems/abc` svarar 200 `text/html` (rewrite till `index.html`). Utan inloggning visar webbläsaren inloggningssidan, utan fel i konsolen, så CSP:n stoppar inte appen. |
+| `keep-awake.yml` | En körning med `workflow_dispatch` blev grön ([49011291429](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49011291429)) och anropade `/health`, så anropet och slutdatumet fungerar. Den schemalagda körningen har däremot inte kommit: 1,5 timme efter mergen fanns ingen körning med `event: schedule` i repot, fast workflowen är aktiv, cron-uttrycket giltigt och Actions på. Orsaken är inte fastställd. GitHub kallar schemat *best effort* och släpper körningar när det är belastat, särskilt på hela och tiondels minuter, så uttrycket byttes från `*/10` till `4,14,24,34,44,54`. Att det löser det är inte bevisat. |
+| Kallstart | 28,4 s från anropet till svaret (`curl -w`, `/health` 200), en mätning kl. 19:20 UTC. Renders logg visar att den gamla instansen stängdes och att en ny lyssnade 23 s senare. Nästa anrop tog 0,16 s. Gratisnivån anger cirka en minut ([Free](https://render.com/docs/free)). |
+| Databasen | Seeden finns i drift: listorna ovan har avgångar och problem. Databasen nås bara internt, så det går inte att mäta utifrån. |
+
+**Det som inte mättes:**
+
+- **Inloggning i webbläsaren.** Jag skrev inte in något lösenord i formuläret. Kombinationen frontend, CSP, CORS och API
+  är prövad med preflight-anropet och med att sidan laddar, men inte med en inloggning i webbläsaren.
+- **Klientens adress i API:t** (`ForwardedHeaders__ForwardLimit` 2, se [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17)).
+  Den mäts med en temporär loggrad som visar `RemoteIpAddress`, och det kräver en driftsättning av tillfällig kod. Det är
+  inte gjort.
+
+**Inför en demo:** schemat är best effort, och ett API som somnar tar nästan en halv minut att väcka (mätt ovan). Anropa
+`/health` en stund före demon, eller starta körningen av [`keep-awake.yml`](../.github/workflows/keep-awake.yml) för hand
+(Actions → Keep awake → Run workflow), och kontrollera att svaret är snabbt innan någon tittar.
+
+**Noterat till #17, och inte lagat här:**
+
+- **API:t saknar säkerhetsheaders.** Svaren från API:t har bara `Content-Type` och Cloudflares headers, ingen
+  `Strict-Transport-Security`, `X-Content-Type-Options` eller liknande. Headrarna sattes bara för frontenden i `render.yaml`.
+- **Data Protection-nycklarna sparas okrypterat.** Loggen i Render visar vid varje start meddelandet *No XML encryptor configured*
+  (nivå info): nycklarna för ASP.NET Cores Data Protection ligger okrypterade i containern och försvinner vid varje omstart. JWT:n påverkas inte,
+  men det ska bedömas i säkerhetsgenomgången.
+- **HSTS:** frontenden skickar `max-age=315360000; includeSubdomains; preload`, inte `max-age=31536000` som `render.yaml`
+  anger. Värdet kommer från Render, så vårt värde är inte det som visas.
 
 ## Säkerheten i driften
 
