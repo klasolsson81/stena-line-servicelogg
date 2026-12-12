@@ -3,9 +3,10 @@ import { ArrowRight, Plus } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { can } from '../auth/access';
 import { useSignedInSession } from '../auth/session';
-import { BottomActions } from '../components/BottomActions';
+import { BottomActions, BottomActionsSpacer } from '../components/BottomActions';
 import { buttonClassName } from '../components/button';
 import { Page } from '../components/Page';
+import { HandoverCard } from '../handover/HandoverCard';
 import { QueryState } from '../components/QueryState';
 import { Skeleton } from '../components/Skeleton';
 import { formatDateTime } from '../lib/time';
@@ -37,8 +38,9 @@ function UnitOverview() {
   return (
     <Page title={overview.data?.unitName ?? texts.title}>
       {savedProblem && <SavedProblemNotice problem={savedProblem} />}
+      <HandoverCard listFailed={overview.data === undefined && overview.error !== null} />
       {can(role, 'logProblem') && (
-        <BottomActions>
+        <BottomActions spacer={false}>
           <Link to={paths.logProblem} className={`${buttonClassName('primary')} w-full md:w-auto`}>
             <Plus aria-hidden="true" size={24} />
             {texts.logProblem}
@@ -46,6 +48,7 @@ function UnitOverview() {
         </BottomActions>
       )}
       <UnitProblemsState query={overview} />
+      {can(role, 'logProblem') && <BottomActionsSpacer />}
     </Page>
   );
 }
@@ -74,7 +77,13 @@ function ReadOnlyOverview() {
               hrefFor={(unit) => paths.overview + unitSearch(unit)}
             />
             {selected ? (
-              <UnitProblemsState query={overview} />
+              <div className="flex flex-col gap-6">
+                <HandoverCard
+                  unit={selected}
+                  listFailed={overview.data === undefined && overview.error !== null}
+                />
+                <UnitProblemsState query={overview} />
+              </div>
             ) : (
               <p className="text-text-muted">{unitTexts.noUnits}</p>
             )}
