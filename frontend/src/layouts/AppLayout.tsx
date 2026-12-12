@@ -3,17 +3,25 @@ import { can, type Ability } from '../auth/access';
 import { logOut } from '../auth/login';
 import { useSignedInSession } from '../auth/session';
 import { sessionTexts } from '../auth/texts';
+import { passengerMessagesTexts } from '../messages/texts';
 import { paths } from '../paths';
 
 const navItems: { to: string; label: string; ability?: Ability }[] = [
   { to: paths.overview, label: 'Översikt' },
+  {
+    to: paths.passengerMessages,
+    label: passengerMessagesTexts.navLabel,
+    ability: 'writePassengerMessages',
+  },
   { to: paths.recurringProblems, label: 'Topp fem', ability: 'viewRecurringProblems' },
   { to: paths.archive, label: 'Arkiv', ability: 'searchArchive' },
 ];
 
 export function AppLayout() {
-  const { role } = useSignedInSession();
-  const visibleItems = navItems.filter((item) => !item.ability || can(role, item.ability));
+  const { role, unitType } = useSignedInSession();
+  const visibleItems = navItems.filter(
+    (item) => !item.ability || can(role, item.ability, unitType),
+  );
 
   return (
     <div className="flex min-h-dvh flex-col">
