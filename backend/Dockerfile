@@ -11,10 +11,17 @@ COPY src/Servicelogg.Api/ src/Servicelogg.Api/
 RUN dotnet publish src/Servicelogg.Api --no-restore -c Release -o /app
 
 # NuGetAudit does not check the runtime in the image, so it is pinned to a patch without known vulnerabilities.
-# This Ubuntu image has tzdata and ICU, which Europe/Stockholm needs. The chiseled and Alpine images do not.
+# This Ubuntu image has tzdata and ICU, which Europe/Stockholm needs. The chiseled-extra image has them too, but no
+# shell and no apt, so a fixed OS package cannot be installed there, and the Alpine and plain chiseled images lack them.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
 WORKDIR /app
 COPY --from=build /app .
+
+# The image is rebuilt from the base image's last release, so libc6 is raised to the fixed version of the OS package
+# (CVE-2026-136270, high). Remove this when the base image has it. It has to run as root, so before USER.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade libc6 \
+    && rm -rf /var/lib/apt/lists/*
 
 # The base image sets ASPNETCORE_HTTP_PORTS=8080 and the non-root user APP_UID.
 EXPOSE 8080

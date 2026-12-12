@@ -344,7 +344,10 @@ Kräver bara Docker med Compose v2, till exempel Docker Desktop. API:t och front
    docker compose up --build
    ```
 
-3. Öppna `http://localhost:8080`.
+3. Öppna `http://localhost:8080` och logga in som till exempel `malin.lind@servicelogg.test` med lösenordet
+   `Servicelogg-Demo-2026`. Det är påhittat, och alla seedade konton har samma lösenord. Kontona, med roll och enhet,
+   står i [den tekniska planen](docs/06-teknisk-plan.md#databasen), och lösenordet i
+   [`SeedAccounts.cs`](backend/src/Servicelogg.Api/Data/Seed/SeedAccounts.cs).
 
 | Tjänst | Adress | Byggs från |
 |---|---|---|
@@ -463,8 +466,10 @@ minuter ([#41](https://github.com/klasolsson81/stena-line-servicelogg/issues/41)
 
 ```bash
 curl -X POST http://localhost:5080/api/auth/login -H "Content-Type: application/json" \
-  -d '{ "email": "malin.lind@servicelogg.test", "password": "<lösenordet>" }'
+  -d '{ "email": "malin.lind@servicelogg.test", "password": "Servicelogg-Demo-2026" }'
 ```
+
+Porten 5080 gäller `dotnet run`. Med docker compose lyssnar API:t på `http://localhost:8081`.
 
 ```json
 { "accessToken": "eyJhbGciOiJIUzI1NiIs…", "expiresAt": "2026-12-10T08:15:00+00:00", "refreshToken": "…" }
