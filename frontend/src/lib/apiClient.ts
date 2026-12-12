@@ -114,12 +114,15 @@ async function repeatAfterRenewal(
   unauthorized: Reply,
 ): Promise<Reply> {
   const sameSession = () => getSessionGeneration() === sentWith.generation;
+  // The session has already ended when the 401 arrives: do not renew for someone else's session.
   if (!sameSession()) return unauthorized;
 
   // Another call may have renewed the pair while this call's answer was on its way.
   const alreadyRenewed = getSession()?.accessToken !== sentWith.accessToken;
   if (!alreadyRenewed && !(await renewSession())) return unauthorized;
 
+  // Defence in depth: the session can also be replaced while the renewal runs or is awaited. Then the token
+  // in the session belongs to someone else, and the call is not repeated with it.
   const renewedToken = getSession()?.accessToken;
   if (!renewedToken || !sameSession()) return unauthorized;
 
