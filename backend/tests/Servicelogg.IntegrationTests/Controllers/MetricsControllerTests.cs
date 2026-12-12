@@ -188,6 +188,8 @@ public class MetricsControllerTests(PostgresFixture postgres)
                 (bool)first["reduction"]!["noDataYet"]!,
                 (bool)second["reduction"]!["noDataYet"]!));
         Assert.Equal(earlierStart, (DateTimeOffset)recurrence["previousFrom"]!);
+        Assert.Equal((1, 2), ((int)first["recurringCombinationsNow"]!, (int)first["topFiveReports"]!));
+        Assert.Equal((0, 0), ((int)second["recurringCombinationsNow"]!, (int)second["topFiveReports"]!));
     }
 
     // The measures follow up the whole route, so they belong to the route manager (docs/06).

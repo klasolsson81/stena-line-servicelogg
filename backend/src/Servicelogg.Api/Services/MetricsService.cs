@@ -46,7 +46,7 @@ public class MetricsService(
             new ReductionDto(perShip.Sum(s => s.Counts.Before), perShip.Sum(s => s.Counts.Now)),
             perShip
                 .Select(s => new ShipRecurrenceDto(
-                    s.Ship.Id, s.Ship.Name, s.Counts.Combinations, new ReductionDto(s.Counts.Before, s.Counts.Now)))
+                    s.Ship.Id, s.Ship.Name, s.Counts.Combinations, new ReductionDto(s.Counts.Before, s.Counts.Now), 0, 0))
                 .ToList());
     }
 

@@ -137,6 +137,59 @@ public class MetricsServiceRecurrenceTests
         Assert.Equal((2, 1), (recurrence.Reduction.Before, recurrence.Reduction.Now));
     }
 
+    // The combinations that occur at least twice in the period, which is the rolling window in "Vad som mäts" of docs/06.
+    // A combination reported once is not one of them, and the place is normalized as in the top five list.
+    [Fact]
+    [Trait("Krav", "M-2")]
+    public async Task The_recurring_combinations_now_are_those_reported_at_least_twice_in_the_period()
+    {
+        Report(ShipId, ProblemCategory.Cabin, "Hytt 7312", InPeriod, 1);
+        Report(ShipId, ProblemCategory.Cabin, " HYTT 7312", InPeriod, 1);
+        Report(ShipId, ProblemCategory.Cleaning, "Toalett däck 6", InPeriod, 1);
+        Report(ShipId, ProblemCategory.Cabin, "Hytt 7312", InEarlier, 5);
+
+        var ship = (await Metrics()).RecurringProblems.Ships.Single(s => s.ShipId == ShipId);
+
+        Assert.Equal((1, 2), (ship.RecurringCombinationsNow, ship.TopFiveReports));
+    }
+
+    // The top five list shows five combinations, so the reports of a sixth are not part of the number. It is the number
+    // of the list in V-7: the most reported combinations of the period.
+    [Fact]
+    [Trait("Krav", "M-2")]
+    public async Task The_top_five_reports_are_the_reports_of_the_five_most_reported_combinations()
+    {
+        Report(ShipId, ProblemCategory.Cabin, "Hytt 1", InPeriod, 7);
+        Report(ShipId, ProblemCategory.Cabin, "Hytt 2", InPeriod, 6);
+        Report(ShipId, ProblemCategory.Cabin, "Hytt 3", InPeriod, 5);
+        Report(ShipId, ProblemCategory.Cabin, "Hytt 4", InPeriod, 4);
+        Report(ShipId, ProblemCategory.Cabin, "Hytt 5", InPeriod, 3);
+        Report(ShipId, ProblemCategory.Cabin, "Hytt 6", InPeriod, 2);
+
+        var ship = (await Metrics()).RecurringProblems.Ships.Single(s => s.ShipId == ShipId);
+
+        Assert.Equal((6, 25), (ship.RecurringCombinationsNow, ship.TopFiveReports));
+    }
+
+    // The numbers are the ship's: a terminal and another ship with the same combination do not add to them, and a ship
+    // without problems has none.
+    [Fact]
+    [Trait("Krav", "M-2")]
+    public async Task The_numbers_of_a_ship_leave_out_terminals_and_other_ships_and_a_ship_without_problems_has_none()
+    {
+        Report(ShipId, ProblemCategory.Cabin, "Hytt 7312", InPeriod, 2);
+        for (var i = 0; i < 4; i++)
+        {
+            repository.Problems.Add(Problem(null, ProblemCategory.Cabin, "Hytt 7312", InPeriod, terminalId: ShipId));
+        }
+
+        var ships = (await Metrics()).RecurringProblems.Ships;
+
+        Assert.Equal(
+            [(ShipId, 1, 2), (OtherShipId, 0, 0)],
+            ships.Select(ship => (ship.ShipId, ship.RecurringCombinationsNow, ship.TopFiveReports)));
+    }
+
     // The earlier period ends where the period starts: a problem logged at that moment belongs to the period, and
     // one logged a moment before it to the earlier period. The start of the earlier period is its own.
     [Fact]
