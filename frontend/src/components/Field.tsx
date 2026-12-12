@@ -37,9 +37,12 @@ export function Field({ label, required, hint, error, liveError, children }: Fie
         'aria-describedby': describedBy(hint && hintId, error && errorId),
       })}
       {hint && <FieldHint id={hintId}>{hint}</FieldHint>}
-      {/* A live region is read only when its text changes, so it is there before the error is. */}
+      {/* A live region is read only when its text changes, so it is there before the error is. While it is
+          empty, the negative margin takes back the gap above it, so it does not move the hint. */}
       {liveError ? (
-        <div aria-live="polite">{error && <FieldError id={errorId}>{error}</FieldError>}</div>
+        <div aria-live="polite" className="empty:-mt-2">
+          {error && <FieldError id={errorId}>{error}</FieldError>}
+        </div>
       ) : (
         error && <FieldError id={errorId}>{error}</FieldError>
       )}
