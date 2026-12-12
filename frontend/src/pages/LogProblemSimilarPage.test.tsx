@@ -86,7 +86,10 @@ async function fillInTheRest(user: UserEvent) {
   await user.type(screen.getByRole('textbox', { name: 'Beskrivning' }), 'Kranen droppar');
 }
 
-const warning = () => screen.findByRole('status', { name: /Liknande öppet problem finns/ });
+// The visible card. The announcement is a separate live region that is always on the page.
+const warning = async () =>
+  (await screen.findByRole('link', { name: /Hytt, Hytt 402/ })).closest('li') as HTMLElement;
+const announcement = () => screen.getByRole('status');
 
 describe('Logga problem: varning vid liknande öppet problem (V-3, UC-1.A3)', () => {
   it('AK-1.4.1: varnar med en länk till det öppna problemet när kategori och plats är ifyllda', async () => {
@@ -96,10 +99,10 @@ describe('Logga problem: varning vid liknande öppet problem (V-3, UC-1.A3)', ()
 
     await pickCategoryAndLocation(user);
 
-    const notice = await warning();
-    expect(notice).toHaveTextContent('Hytt, Hytt 402');
-    expect(notice).toHaveTextContent('Kranen i badrummet droppar');
-    expect(notice).toHaveTextContent('Sara Ek');
+    const item = await warning();
+    expect(item).toHaveTextContent('Hytt, Hytt 402');
+    expect(item).toHaveTextContent('Kranen i badrummet droppar');
+    expect(item).toHaveTextContent('Sara Ek');
     expect(screen.getByRole('link', { name: /Hytt, Hytt 402/ })).toHaveAttribute(
       'href',
       `/problems/${existing.id}`,
@@ -108,6 +111,23 @@ describe('Logga problem: varning vid liknande öppet problem (V-3, UC-1.A3)', ()
     const [url] = callsTo(fetchMock, 'GET', '/api/problems/similar')[0] ?? [];
     expect(new URL(url as string).searchParams.get('category')).toBe('Cabin');
     expect(new URL(url as string).searchParams.get('location')).toBe('hytt 402');
+  });
+
+  it('AK-1.4.1: live-regionen finns på sidan före svaret och får varningen och knappens nya namn efteråt', async () => {
+    stubServer(jsonResponse(200, [existing]));
+    const user = userEvent.setup();
+    await openForm();
+    const region = announcement();
+    expect(region).toBeEmptyDOMElement();
+
+    await pickCategoryAndLocation(user);
+    await warning();
+
+    // The same element as before: a status that is mounted with its text already in it is not read out.
+    expect(announcement()).toBe(region);
+    expect(region).toHaveTextContent('Liknande öppet problem finns');
+    expect(region).toHaveTextContent('Spara ändå');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
   it('AK-1.4.1: användaren kan ändå skicka in, med samma fyra fält som annars', async () => {
@@ -130,6 +150,21 @@ describe('Logga problem: varning vid liknande öppet problem (V-3, UC-1.A3)', ()
     });
   });
 
+  it('AK-1.4.1: efter Spara ändå frågar sidan inte igen medan den lämnas', async () => {
+    const fetchMock = stubServer(jsonResponse(200, [existing]));
+    const user = userEvent.setup();
+    await openForm();
+    await pickCategoryAndLocation(user);
+    await warning();
+    await fillInTheRest(user);
+    const asked = callsTo(fetchMock, 'GET', '/api/problems/similar').length;
+
+    await user.click(screen.getByRole('button', { name: 'Spara ändå' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'M/S Nordvind' })).toBeVisible();
+    expect(callsTo(fetchMock, 'GET', '/api/problems/similar')).toHaveLength(asked);
+  });
+
   it('AK-1.4.1: användaren kan avbryta, och inget problem sparas', async () => {
     const fetchMock = stubServer(jsonResponse(200, [existing]));
     const user = userEvent.setup();
@@ -143,6 +178,22 @@ describe('Logga problem: varning vid liknande öppet problem (V-3, UC-1.A3)', ()
     expect(callsTo(fetchMock, 'POST', '/api/problems')).toHaveLength(0);
   });
 
+  it('AK-1.4.1: efter Avbryt säger översikten att inget sparades, och fokus står på meddelandet', async () => {
+    stubServer(jsonResponse(200, [existing]));
+    const user = userEvent.setup();
+    await openForm();
+    await pickCategoryAndLocation(user);
+    await warning();
+
+    await user.click(screen.getByRole('link', { name: 'Avbryt' }));
+
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent(
+      'Inget nytt problem sparades. Det liknande problemet finns i listan.',
+    );
+    expect(notice).toHaveFocus();
+  });
+
   it('AK-1.4.1: ger ingen varning och inget extra tryck när inget liknande problem finns', async () => {
     const fetchMock = stubServer(jsonResponse(200, []));
     const user = userEvent.setup();
@@ -151,9 +202,10 @@ describe('Logga problem: varning vid liknande öppet problem (V-3, UC-1.A3)', ()
     await pickCategoryAndLocation(user, 'Hytt 999');
     await waitFor(() => expect(callsTo(fetchMock, 'GET', '/api/problems/similar')).toHaveLength(1));
     await fillInTheRest(user);
+    expect(announcement()).toBeEmptyDOMElement();
+    expect(screen.queryByRole('link', { name: /Hytt, Hytt 402/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Spara problem' }));
 
-    expect(screen.queryByRole('status', { name: /Liknande öppet problem finns/ })).toBeNull();
     await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/problems')).toHaveLength(1));
   });
 
@@ -191,9 +243,10 @@ describe('Logga problem: varning vid liknande öppet problem (V-3, UC-1.A3)', ()
     );
     await fillInTheRest(user);
 
+    expect(announcement()).toBeEmptyDOMElement();
+    expect(screen.queryByRole('link', { name: /Hytt, Hytt 402/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Spara problem' }));
 
     await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/problems')).toHaveLength(1));
-    expect(screen.queryByRole('status', { name: /Liknande öppet problem finns/ })).toBeNull();
   });
 });
