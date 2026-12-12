@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { ApiError } from '../lib/apiClient';
 import { Alert } from './Alert';
 import { buttonClassName } from './button';
+import { queryStateTexts as texts } from './texts';
 
 // What QueryState reads of a query. A UseQueryResult fits, and so do several queries shown as one.
 export interface Loadable<T> {
@@ -57,7 +58,7 @@ export function QueryState<T>({
 
   return (
     <div role="status">
-      <span className="sr-only">Laddar</span>
+      <span className="sr-only">{texts.loading}</span>
       {skeleton}
     </div>
   );
@@ -84,13 +85,15 @@ function LoadError({
         className={`${buttonClassName('secondary')} aria-disabled:cursor-wait aria-disabled:opacity-50`}
         onClick={retrying ? undefined : onRetry}
       >
-        {retrying ? 'Försöker igen' : 'Försök igen'}
+        {retrying ? texts.retrying : texts.retry}
       </button>
     </Alert>
   );
 }
 
 function messageFor(error: Error, errorTexts: QueryStateProps<unknown>['errorTexts']) {
-  if (!(error instanceof ApiError)) return 'Något gick fel.';
-  return (error.status !== null && errorTexts?.[error.status]) || error.message;
+  if (!(error instanceof ApiError)) return texts.failed;
+  if (error.status === null) return error.message;
+  if (error.status === 400) return errorTexts?.[400] ?? texts.rejected;
+  return errorTexts?.[error.status] ?? error.message;
 }

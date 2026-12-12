@@ -125,6 +125,19 @@ describe('QueryState', () => {
     expect(within(alert).getByRole('button', { name: 'Försök igen' })).toBeInTheDocument();
   });
 
+  it('säger inte att fält är markerade vid 400, eftersom en vy som hämtar saknar fält', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(400, { title: 'Bad Request', status: 400 })),
+    );
+
+    renderList();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Det gick inte att hämta uppgifterna.');
+    expect(alert).not.toHaveTextContent('markerade fälten');
+  });
+
   it('gör ett nytt anrop när Försök igen används', async () => {
     const fetchMock = vi
       .fn()
