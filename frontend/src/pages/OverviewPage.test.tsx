@@ -128,8 +128,8 @@ describe('Översikt för enheten (V-2)', () => {
 
     renderAt('/');
 
-    const [first] = await screen.findAllByRole('listitem');
-    const row = within(first);
+    await screen.findByRole('heading', { level: 1, name: 'M/S Nordvind' });
+    const row = within(problemRows()[0]);
     expect(row.getByText('Hytt 7312')).toBeVisible();
     expect(row.getByText('Beskrivning av Hytt 7312')).toBeVisible();
     expect(row.getByText('Hytt')).toBeVisible();
@@ -279,12 +279,14 @@ describe('Översikt för enheten (V-2) för Ruttansvarig', () => {
     renderAt('/');
     const units = await screen.findByRole('navigation', { name: 'Enheter på rutten' });
 
-    await user.click(within(units).getByRole('link', { name: 'Terminal Göteborg' }));
+    await user.click(await within(units).findByRole('link', { name: 'Terminal Göteborg' }));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Terminal Göteborg' }),
     ).toBeVisible();
-    expect(within(units).getByRole('link', { name: 'Terminal Göteborg' })).toHaveAttribute(
+    // Each address gets its own overview, so the navigation is a new element.
+    const unitsAfter = screen.getByRole('navigation', { name: 'Enheter på rutten' });
+    expect(within(unitsAfter).getByRole('link', { name: 'Terminal Göteborg' })).toHaveAttribute(
       'aria-current',
       'page',
     );

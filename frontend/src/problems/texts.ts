@@ -76,3 +76,18 @@ export const savedProblemTexts = {
       ? `Loggat ${time} på ${unitName}, avgången ${departure.time} från ${departure.from} till ${departure.to}.`
       : `Loggat ${time} på ${unitName}.`,
 };
+
+// Microcopy from the prototype's V-2 (docs/05-design/prototyp).
+export const overviewTexts = {
+  title: 'Översikt för enheten',
+  departure: (time: string) => `Avgång ${time}`,
+  // Read between the terminals instead of the arrow.
+  to: 'till',
+  listTitle: 'Öppna problem',
+  order: 'Hög först',
+  empty: 'Inga öppna problem på enheten.',
+  assignee: (name: string) => `Ansvarig: ${name}`,
+  readOnly:
+    'Läsläge: du ser alla fartyg och terminaler men kan inte logga, ändra eller stänga problem.',
+  logProblem: 'Logga problem',
+};
