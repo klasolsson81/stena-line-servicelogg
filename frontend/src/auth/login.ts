@@ -11,9 +11,8 @@ export interface Credentials {
   password: string;
 }
 
-// The response also has expiresAt. Version 1.0 does not renew the access token: an expired one gives
-// 401, apiFetch ends the session, and the user logs in again. The refresh token is only for Logga ut
-// (docs/06-teknisk-plan.md, Refresh token och utloggning).
+// The response also has expiresAt. The client does not use it: apiFetch renews the pair when the API
+// answers 401, and the refresh token is also for Logga ut (docs/06-teknisk-plan.md, Tokenlagringen).
 export async function logIn(credentials: Credentials): Promise<Session> {
   const tokens = await apiFetch<Tokens>('/api/auth/login', {
     method: 'POST',
