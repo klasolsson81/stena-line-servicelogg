@@ -342,11 +342,12 @@ public partial class ArchiveControllerTests(PostgresFixture postgres)
         var item = Items(JsonNode.Parse(body)!.AsObject())[0];
         Assert.Equal(
             ["assigneeName", "canEdit", "category", "closedAt", "closedByName", "closingNote", "createdAt",
-                "createdByName", "description", "id", "location", "reportedDeparture", "resolvedDeparture",
-                "severity", "status", "unitId", "unitName", "unitType"],
+                "createdByName", "description", "id", "isFlagged", "location", "reportedDeparture",
+                "resolvedDeparture", "severity", "status", "unitId", "unitName", "unitType"],
             item.Select(field => field.Key).Order(StringComparer.Ordinal));
         // The route manager only reads, so nothing in the archive can be edited (AK-3.2.2).
         Assert.False(item["canEdit"]!.GetValue<bool>());
+        Assert.False(item["isFlagged"]!.GetValue<bool>());
     }
 
     [Theory]

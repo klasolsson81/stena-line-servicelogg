@@ -6,12 +6,13 @@ namespace Servicelogg.Api.Services;
 public class ArchiveService(IArchiveRepository archive) : IArchiveService
 {
     // The archive is only for the route manager, who never edits, so no problem in it can be edited (AK-3.2.2).
+    // A closed problem is never flagged either, as in the answer to the closing.
     public async Task<PagedResult<ProblemDto>> SearchAsync(ArchiveQuery query, CancellationToken cancellationToken)
     {
         var page = await archive.SearchAsync(
             ToFilter(query), (query.Page - 1) * query.PageSize, query.PageSize, cancellationToken);
         return new PagedResult<ProblemDto>(
-            [.. page.Problems.Select(problem => ProblemDto.From(problem, canEdit: false))],
+            [.. page.Problems.Select(problem => ProblemDto.From(problem, canEdit: false, isFlagged: false))],
             query.Page,
             query.PageSize,
             page.TotalCount);
