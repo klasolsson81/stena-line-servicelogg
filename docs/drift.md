@@ -233,20 +233,21 @@ från min dator och är enstaka mätningar, inte ett prestandatest.
 | CORS | Ett preflight-anrop från `https://servicelogg-demo-web.onrender.com` får `access-control-allow-origin` med just den adressen. Från `https://evil.example` blir svaret 204 utan något `access-control-allow-origin`. |
 | Frontendens headers | `Content-Security-Policy` med `script-src 'self'` och `connect-src` bara mot API:t, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` och `Referrer-Policy: no-referrer`. HTTP omdirigeras med 301 till HTTPS. |
 | Djuplänkar | `/archive` och `/problems/abc` svarar 200 `text/html` (rewrite till `index.html`). Utan inloggning visar webbläsaren inloggningssidan, utan fel i konsolen, så CSP:n stoppar inte appen. |
-| `keep-awake.yml` | En körning med `workflow_dispatch` blev grön ([49011291429](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49011291429)) och anropade `/health`. Ingen schemalagd körning hade börjat när jag mätte, och GitHub kan fördröja schemalagda körningar. Det återstår att se att en körning kommer av sig själv. |
+| `keep-awake.yml` | En körning med `workflow_dispatch` blev grön ([49011291429](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49011291429)) och anropade `/health`, så anropet och slutdatumet fungerar. Den schemalagda körningen har däremot inte kommit: 1,5 timme efter mergen fanns ingen körning med `event: schedule` i repot, fast workflowen är aktiv, cron-uttrycket giltigt och Actions på. Orsaken är inte fastställd. GitHub kallar schemat *best effort* och släpper körningar när det är belastat, särskilt på hela och tiondels minuter, så uttrycket byttes från `*/10` till `4,14,24,34,44,54`. Att det löser det är inte bevisat. |
+| Kallstart | 28,4 s från anropet till svaret (`curl -w`, `/health` 200), en mätning kl. 19:20 UTC. Renders logg visar att den gamla instansen stängdes och att en ny lyssnade 23 s senare. Nästa anrop tog 0,16 s. Gratisnivån anger cirka en minut ([Free](https://render.com/docs/free)). |
 | Databasen | Seeden finns i drift: listorna ovan har avgångar och problem. Databasen nås bara internt, så det går inte att mäta utifrån. |
 
 **Det som inte mättes:**
 
-- **Kallstarten.** Jag försökte två gånger, efter 18 och efter 19 minuter utan anrop från mig, och API:t svarade båda
-  gångerna på 0,18 s. Renders logg visar ingen avstängning efter driftsättningen kl. 18:09, men någon annan kan ha
-  anropat tjänsten under tiden, så det visar inte att den inte somnar. Gratisnivån anger cirka en minut för en kallstart
-  ([Free](https://render.com/docs/free), hämtad 12 dec 2026). Det värdet är inte mätt här.
 - **Inloggning i webbläsaren.** Jag skrev inte in något lösenord i formuläret. Kombinationen frontend, CSP, CORS och API
   är prövad med preflight-anropet och med att sidan laddar, men inte med en inloggning i webbläsaren.
 - **Klientens adress i API:t** (`ForwardedHeaders__ForwardLimit` 2, se [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17)).
   Den mäts med en temporär loggrad som visar `RemoteIpAddress`, och det kräver en driftsättning av tillfällig kod. Det är
   inte gjort.
+
+**Inför en demo:** schemat är best effort, och ett API som somnar tar nästan en halv minut att väcka (mätt ovan). Anropa
+`/health` en stund före demon, eller starta körningen av [`keep-awake.yml`](../.github/workflows/keep-awake.yml) för hand
+(Actions → Keep awake → Run workflow), och kontrollera att svaret är snabbt innan någon tittar.
 
 **Noterat till #17, och inte lagat här:**
 
