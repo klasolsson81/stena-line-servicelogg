@@ -32,6 +32,7 @@ builder.Services.AddAuthorizationPolicies();
 builder.Services.AddRateLimits();
 builder.Services.AddProblems();
 builder.Services.AddRecurringProblems();
+builder.Services.AddArchive();
 builder.Services.AddUnits();
 builder.Services.AddMeasures();
 builder.Services.AddHandoverNotes();

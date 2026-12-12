@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using Servicelogg.Api.Data.Seed;
 using Servicelogg.Api.Domain;
 
@@ -263,7 +262,7 @@ public class RecurringProblemsControllerTests(PostgresFixture postgres)
         var client = await api.LoggedInAs(SeedAccounts.MalinLind);
         var shipId = await api.ShipIdAsync(Nordvind);
         var token = client.DefaultRequestHeaders.Authorization!.Parameter!;
-        client.DefaultRequestHeaders.Authorization = new("Bearer", WithRole(token, Roles.RouteManager));
+        client.DefaultRequestHeaders.Authorization = new("Bearer", TokenTampering.WithRole(token, Roles.RouteManager));
 
         var response = await GetTopFiveAsync(client, shipId);
 
@@ -387,14 +386,4 @@ public class RecurringProblemsControllerTests(PostgresFixture postgres)
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
             return 0;
         });
-
-    // The token with another role in the payload and the old signature, as an attacker without the key can make it.
-    private static string WithRole(string token, string role)
-    {
-        var parts = token.Split('.');
-        var payload = JsonNode.Parse(Base64UrlEncoder.Decode(parts[1]))!.AsObject();
-        payload["role"] = role;
-        parts[1] = Base64UrlEncoder.Encode(payload.ToJsonString());
-        return string.Join('.', parts);
-    }
 }

@@ -15,12 +15,21 @@ interface QueryStateProps<T> {
   skeleton: ReactNode;
   isEmpty?: (data: NonNullable<T>) => boolean;
   empty?: ReactNode;
+  // The text for an API status, where the one from the client is not the right one for this view.
+  errorTexts?: Partial<Record<number, string>>;
   children: (data: NonNullable<T>) => ReactNode;
 }
 
 // Data first, then the error, otherwise loading. Data that is already shown stays when a
 // background refetch fails, and null (an empty answer such as 204) is shown as empty.
-export function QueryState<T>({ query, skeleton, isEmpty, empty, children }: QueryStateProps<T>) {
+export function QueryState<T>({
+  query,
+  skeleton,
+  isEmpty,
+  empty,
+  errorTexts,
+  children,
+}: QueryStateProps<T>) {
   // TanStack Query clears the error when a refetch starts without data. The error is kept here
   // during Försök igen, so the error box and the focused button stay instead of the skeleton.
   const [retryingAfter, setRetryingAfter] = useState<Error | null>(null);
@@ -36,7 +45,14 @@ export function QueryState<T>({ query, skeleton, isEmpty, empty, children }: Que
       setRetryingAfter(error);
       void query.refetch().finally(() => setRetryingAfter(null));
     };
-    return <LoadError error={error} retrying={retryingAfter !== null} onRetry={retry} />;
+    return (
+      <LoadError
+        error={error}
+        errorTexts={errorTexts}
+        retrying={retryingAfter !== null}
+        onRetry={retry}
+      />
+    );
   }
 
   return (
@@ -49,16 +65,18 @@ export function QueryState<T>({ query, skeleton, isEmpty, empty, children }: Que
 
 function LoadError({
   error,
+  errorTexts,
   retrying,
   onRetry,
 }: {
   error: Error;
+  errorTexts: QueryStateProps<unknown>['errorTexts'];
   retrying: boolean;
   onRetry: () => void;
 }) {
   return (
     <Alert>
-      <p>{error instanceof ApiError ? error.message : 'Något gick fel.'}</p>
+      <p>{messageFor(error, errorTexts)}</p>
       {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
       <button
         type="button"
@@ -70,4 +88,9 @@ function LoadError({
       </button>
     </Alert>
   );
+}
+
+function messageFor(error: Error, errorTexts: QueryStateProps<unknown>['errorTexts']) {
+  if (!(error instanceof ApiError)) return 'Något gick fel.';
+  return (error.status !== null && errorTexts?.[error.status]) || error.message;
 }

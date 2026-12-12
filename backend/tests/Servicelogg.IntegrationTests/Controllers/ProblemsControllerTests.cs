@@ -24,12 +24,12 @@ public class ProblemsControllerTests(PostgresFixture postgres)
     private const string ValidJson =
         """{ "category": "Cabin", "location": "Hytt 412", "severity": "Medium", "description": "Trasig läslampa" }""";
 
-    // ProblemDto. isFlagged comes with its rule in US-2.3.
+    // The fields of ProblemDto.
     private static readonly string[] ProblemFields =
     [
         "assigneeName", "canEdit", "category", "closedAt", "closedByName", "closingNote", "createdAt",
-        "createdByName", "description", "id", "location", "reportedDeparture", "resolvedDeparture", "severity",
-        "status", "unitId", "unitName", "unitType",
+        "createdByName", "description", "id", "isFlagged", "location", "reportedDeparture", "resolvedDeparture",
+        "severity", "status", "unitId", "unitName", "unitType",
     ];
 
     [Theory]

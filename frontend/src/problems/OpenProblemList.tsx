@@ -1,3 +1,4 @@
+import { Clock } from 'lucide-react';
 import { useId } from 'react';
 import { Link } from 'react-router';
 import { Severity } from '../components/Severity';
@@ -42,6 +43,7 @@ function ProblemRow({ problem }: { problem: Problem }) {
       to={paths.problem(problem.id)}
       className={`flex flex-col gap-1 border-l-4 px-4 py-3 text-text no-underline outline-inset hover:bg-bg ${severities[problem.severity].edge}`}
     >
+      {problem.isFlagged && <OverdueFlag />}
       <span className="flex items-center justify-between gap-3">
         <Severity severity={problem.severity} />{' '}
         <span className="text-sm text-text-muted">{formatDateTime(problem.createdAt)}</span>
@@ -57,5 +59,15 @@ function ProblemRow({ problem }: { problem: Problem }) {
         <span className="text-sm text-text-muted">{texts.assignee(problem.assigneeName)}</span>
       )}
     </Link>
+  );
+}
+
+// The mark from B Fält across the top of the row, with colour, text and icon (US-2.3, WCAG 1.4.1).
+function OverdueFlag() {
+  return (
+    <span className="-mx-4 -mt-3 mb-2 flex items-center gap-2 bg-high-subtle px-4 py-2 text-sm font-bold text-high">
+      <Clock aria-hidden="true" size={20} className="shrink-0" />
+      {texts.overdue}
+    </span>
   );
 }

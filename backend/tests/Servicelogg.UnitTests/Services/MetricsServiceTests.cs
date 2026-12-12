@@ -197,7 +197,7 @@ public class MetricsServiceTests
             metrics.FixedWithinShift.Count, metrics.FixedWithinShift.Total, metrics.FixedWithinShift.Percent));
     }
 
-    private MetricsService Service() => new(repository, departures, time);
+    private MetricsService Service() => new(repository, departures, new FakeUnitRepository(), time);
 
     private Problem Logged(
         ProblemSeverity severity, DateTimeOffset createdAt, int? shipId = null, int? reportedDepartureId = null,

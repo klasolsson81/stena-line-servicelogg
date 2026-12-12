@@ -59,8 +59,9 @@ public class ProblemService(
         }
 
         var now = timeProvider.GetUtcNow();
-        var currentDepartureId = await CurrentDepartureIdAsync(user, now, cancellationToken);
-        return ProblemDto.From(problem, CanEdit(user, problem, currentDepartureId, now));
+        var departureId = await ShipDepartureIdAsync(problem, now, cancellationToken);
+        return ProblemDto.From(
+            problem, CanEdit(user, problem, departureId, now), ShiftRule.IsFlagged(problem, departureId, now));
     }
 
     // Only the four fields of the form change. The unit, the departure, the creator, the time and the status stay
@@ -77,7 +78,8 @@ public class ProblemService(
         }
 
         var now = timeProvider.GetUtcNow();
-        if (!CanEdit(user, problem, await CurrentDepartureIdAsync(user, now, cancellationToken), now))
+        var departureId = await ShipDepartureIdAsync(problem, now, cancellationToken);
+        if (!CanEdit(user, problem, departureId, now))
         {
             return ProblemResult.Forbidden;
         }
@@ -91,7 +93,8 @@ public class ProblemService(
         // A shift leader may have closed the problem since it was read. It is then not changed, and the answer is the
         // 404 that a change sent after the close gets.
         return await problems.SaveIfStillOpenAsync(cancellationToken)
-            ? ProblemResult.Done(ProblemDto.From(problem, canEdit: true))
+            ? ProblemResult.Done(
+                ProblemDto.From(problem, canEdit: true, ShiftRule.IsFlagged(problem, departureId, now)))
             : ProblemResult.NotFound;
     }
 
@@ -131,13 +134,13 @@ public class ProblemService(
         // The closed problem is read again with the departure it was resolved on and the closer's name.
         var closed = await problems.FindAsync(id, cancellationToken)
             ?? throw new InvalidOperationException("A problem is never deleted.");
-        return ProblemResult.Done(ProblemDto.From(closed, canEdit: false));
+        return ProblemResult.Done(ProblemDto.From(closed, canEdit: false, isFlagged: false));
     }
 
     // An open problem may be changed by a shift leader, and by the staff member who created it until the shift has
     // ended (US-1.3, KF-6, KF-11). Staff and shift leaders only ever get the open problems on their own unit, and the
     // route manager changes nothing. It asks nothing, so a list of problems needs no query per problem: the list asks
-    // for the current departure once with CurrentDepartureIdAsync and passes it for every problem.
+    // for the ship's current departure once and passes it for every problem.
     private static bool CanEdit(CurrentUser user, Problem problem, int? currentDepartureId, DateTimeOffset now) =>
         problem.Status == ProblemStatus.Open
         && (user.Role == Roles.ShiftLeader
@@ -145,13 +148,11 @@ public class ProblemService(
                 && problem.CreatedById == user.Id
                 && !ShiftRule.HasEnded(problem, currentDepartureId, now)));
 
-    // The current departure of the user's ship. Only staff on a ship need it for CanEdit, since a shift leader's right
-    // does not end with the shift and a terminal's shift is counted in hours.
-    private async Task<int?> CurrentDepartureIdAsync(
-        CurrentUser user, DateTimeOffset now, CancellationToken cancellationToken) =>
-        user is { Role: Roles.Staff, Unit: { Type: UnitType.Ship } ship }
-            ? await departures.FindCurrentIdAsync(ship.Id, now, cancellationToken)
-            : null;
+    // The current departure of the problem's ship, for CanEdit and the flag. Staff only see the problems on their own
+    // unit, so for them it is their own ship's current departure. A terminal has no departures.
+    private async Task<int?> ShipDepartureIdAsync(
+        Problem problem, DateTimeOffset now, CancellationToken cancellationToken) =>
+        problem.ShipId is { } shipId ? await departures.FindCurrentIdAsync(shipId, now, cancellationToken) : null;
 
     // The route manager sees the whole route, also the closed problems. Staff and shift leaders see the open problems
     // on their own unit (#33). A user who is neither sees nothing.
@@ -179,7 +180,7 @@ public class ProblemService(
         var currentDeparture = unit.Type == UnitType.Ship
             ? await departures.FindCurrentAsync(unit.Id, now, cancellationToken)
             : null;
-        var departureId = await CurrentDepartureIdAsync(user, now, cancellationToken);
+        var departureId = currentDeparture?.Id;
         var open = await problems.ListOpenOnUnitAsync(unit, cancellationToken);
 
         // Severity is stored as text, which the database would sort by the alphabet. A unit has few open problems, so
@@ -191,7 +192,8 @@ public class ProblemService(
             currentDeparture is null ? null : DepartureRefDto.Of(currentDeparture),
             open.OrderByDescending(p => p.Severity)
                 .ThenBy(p => p.CreatedAt)
-                .Select(p => ProblemDto.From(p, CanEdit(user, p, departureId, now)))
+                .Select(p => ProblemDto.From(
+                    p, CanEdit(user, p, departureId, now), ShiftRule.IsFlagged(p, departureId, now)))
                 .ToList());
     }
 }

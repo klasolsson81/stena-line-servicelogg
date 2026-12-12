@@ -215,16 +215,18 @@ Koden följer modellen ovan, med de här skillnaderna från #38 och #74:
 - **`shipId` eller `terminalId` som inte är ett heltal ger 400 för alla roller** i `GET /api/problems` (#75). Ramverket
   läser queryn före controllern, så också Personal och Skiftledare får 400 för `?shipId=abc`. Ett heltal läses
   aldrig för dem, och svaret är då 200 med den egna enheten (MB-1.3).
-- **`ProblemDto` saknar än så länge `isFlagged`** (#74). Fältet kommer med flaggan för Hög som varit öppet mer än ett
-  skift i US-2.3. `canEdit` kom med US-1.3 (#76).
 - **Skiftregeln är domänklassen `ShiftRule`** (#76). `ShiftRule.HasEnded(problem, currentDepartureId, now)` säger om
   skiftet som problemet loggades under har slutat: ombord när `ReportedDepartureId` inte längre är fartygets pågående
   avgång, i terminalen när 8 timmar eller mer har gått sedan `CreatedAt`. De 8 timmarna är förfluten tid, oberoende av
   sommartid: natten när sommartiden börjar slutar skiftet när klockan visar 9 timmar senare. US-1.3 låter skaparen
   rätta problemet tills dess, och US-2.3 markerar ett öppet problem med Hög efter det.
-- **`canEdit` räknas utan egna frågor** (#76). `ProblemService.CanEdit(user, problem, currentDepartureId, now)` är
-  synkron, och tjänsten hämtar fartygets pågående avgång en gång per anrop med `CurrentDepartureIdAsync`. En lista
-  får då samma antal frågor oavsett hur många problem den har.
+- **`canEdit` och `isFlagged` räknas utan egna frågor** (#76, #80). `ProblemService.CanEdit(user, problem,
+  currentDepartureId, now)` och `ShiftRule.IsFlagged(problem, currentDepartureId, now)` är synkrona. Tjänsten hämtar
+  den pågående avgången för problemets fartyg en gång per anrop, och listan i `GET /api/problems` använder enhetens
+  avgång, som den redan hämtar till rubriken. En lista får då samma antal frågor oavsett hur många problem den har.
+- **`isFlagged` räknas för alla som ser problemet** (#80), också för Ruttansvarig och i `GET /api/problems/{id}`.
+  Det är sant för ett öppet problem med Hög vars skift har slutat enligt `ShiftRule`, och falskt för ett stängt
+  problem.
 - **En ändring eller stängning sparas bara om problemet fortfarande är öppet** (#76). `Problem.Status` är en
   concurrency token, så EF Core skriver `WHERE "Status" = 'Open'`. Har en skiftledare stängt problemet efter att det
   lästes ändras ingen rad, och svaret blir 404 som för en ändring som skickas efter stängningen.
@@ -734,7 +736,7 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
 - **`GET /api/recurring-problems`** ger 0–5 rader, sorterade med högst `count` först. Vid lika antal visas den grupp
   som senast rapporterades först, enligt `lastReportedAt` (AK-3.1.2). En tom lista visas som tomtillståndet i UC-4.A3
   (AK-3.1.3). Ett fartyg som inte finns ger 404.
-- **`GET /api/archive`** söker bland stängda problem, sorterade med det senast stängda först.
+- **`GET /api/archive`** söker bland stängda problem, sorterade med det senast stängda först. Lika stängningstid avgörs av id, så en sida aldrig upprepar eller hoppar över ett problem. Status `Open` avvisas med 400, och felmeddelandet nämner bara de två stängda lägena.
 - **`GET /api/departures`** returnerar fartygets avgångar som inte har ankommit, med den pågående markerad
   (`isCurrent`) och med avgångarnas meddelanden, även dolda.
 - **Avgångsmeddelanden** publiceras, redigeras och döljs bara på det egna fartygets pågående avgång (UC-5.H, UC-5.A1,
@@ -755,7 +757,9 @@ felsvar skickas som ProblemDetails. Reglerna nedan gäller alla endpoints.
   `Retry-After`.
 - **`GET /api/metrics`** räknar fram mätvärdena i [Mätvärden](#mätvärden) ur de problem som appen redan lagrar (#16),
   så att leveransmätningen och uppföljningen gör samma beräkning. Svaret gäller de senaste 30 dygnen, från `from` till
-  `to`. Varje andel är en `RatioDto`, och utan problem att räkna på är den `noDataYet` med `percent` null, aldrig 0 %.
+  `to`, och M-2 jämför dem med de 30 dygnen före, från `recurringProblems.previousFrom` till `from`. Varje andel är en
+  `RatioDto` och varje minskning en `ReductionDto`, och utan något att räkna på är den `noDataYet` med `percent`
+  null, aldrig 0 %.
   Bara Ruttansvarig når den, och Personal och Skiftledare får 403.
 
 ### DTO:er
@@ -781,10 +785,13 @@ anteckning eller ett meddelande visas med visningsnamnet (`AppUser.DisplayName`)
 | `CreateHandoverNoteRequest` | `text` | 1–1000 tecken efter `Trim` |
 | `HandoverNoteDto` | `id`, `text`, `authorName`, `createdAt` | `authorName` är skiftledarens visningsnamn |
 | `UnitDto` | `id`, `name` | För fartyg och terminaler |
-| `MetricsDto` | `from`, `to`, `fixedWithinShift`, `highOpenOverShift` | `from` och `to` är de 30 dygn som mätvärdena gäller, räknat från anropets tid (UTC). `fixedWithinShift` och `highOpenOverShift` är `RatioDto`, M-1:s två andelar |
+| `MetricsDto` | `from`, `to`, `fixedWithinShift`, `highOpenOverShift`, `recurringProblems` | `from` och `to` är de 30 dygn som mätvärdena gäller, räknat från anropets tid (UTC). `fixedWithinShift` och `highOpenOverShift` är `RatioDto`, M-1:s två andelar. `recurringProblems` är `RecurrenceDto`, M-2 |
+| `RecurrenceDto` | `previousFrom`, `reduction`, `ships` | `previousFrom` är starten på de 30 dygnen före perioden, som slutar där perioden börjar. `reduction` är `ReductionDto` för hela rutten, summerad över fartygen. `ships` är `ShipRecurrenceDto[]`, ett per fartyg sorterat på namn, också de utan problem |
+| `ShipRecurrenceDto` | `shipId`, `shipName`, `recurringCombinations`, `reduction`, `recurringCombinationsNow`, `topFiveReports` | `recurringCombinations` är hur många kombinationer av `category` och normaliserad `location` som anmäldes minst två gånger på fartyget under de 30 dygnen före perioden, och `recurringCombinationsNow` hur många under perioden, det rullande 30-dagarsfönstret i "Vad som mäts". `topFiveReports` är summan av `count` i fartygets topp fem-lista för perioden, alltså samma rangordning, gräns och fem rader som `GET /api/recurring-problems` visar i V-7. Hela rutten har inte talen summerade: topp fem-listan hör till ett fartyg |
+| `ReductionDto` | `before`, `now`, `percent`, `noDataYet` | `before` är antalet anmälningar av de kombinationerna före perioden och `now` antalet av samma kombinationer under perioden. `percent` är minskningen i procent med en decimal, negativ vid en ökning. Är `before` 0 är `noDataYet` sant och `percent` null |
 | `RatioDto` | `count`, `total`, `percent`, `noDataYet` | `percent` är `count` av `total` i procent med en decimal. Är `total` 0 är `noDataYet` sant och `percent` null, så att "ingen data än" skiljs från 0 % |
 | `RecurringProblemDto` | `category`, `location`, `count`, `openCount`, `lastReportedAt`, `problemIds` | `count` är minst 2. `openCount` är hur många av dem som är öppna nu. `lastReportedAt` är det senaste `createdAt` i gruppen och avgör ordningen vid lika antal. `location` är den senast rapporterade stavningen. `problemIds` leder till `GET /api/problems/{id}` |
-| `ArchiveQuery` | `q`, `category`, `status`, `shipId`, `terminalId`, `from`, `to`, `page`, `pageSize` | Alla valfria. `q` söker i plats, beskrivning och stängningsnotering. `status` är `Fixed` eller `CannotBeFixedOnboard`. `from` och `to` gäller `closedAt`. `pageSize` högst 50 |
+| `ArchiveQuery` | `q`, `category`, `status`, `shipId`, `terminalId`, `from`, `to`, `page`, `pageSize` | Alla valfria. `q` söker i plats, beskrivning och stängningsnotering. `status` är `Fixed` eller `CannotBeFixedOnboard`. `from` och `to` gäller `closedAt`. `pageSize` högst 50. `from` och `to` är hela dygn i UTC (`yyyy-MM-dd`) och båda ingår, så `to=2026-11-30` tar med allt som stängdes före 1 dec 00:00 UTC. En period utan `to` har inget slut, och `to=9999-12-31` ger samma sak. `q` får inte innehålla styrtecken, eftersom Postgres avvisar NUL-tecknet |
 | `PagedResult<ProblemDto>` | `items`, `page`, `pageSize`, `totalCount` | |
 | `ShipDepartureDto` | `id`, `code`, `from`, `to`, `departsAt`, `arrivesAt`, `isCurrent`, `messages` | `messages` är `PassengerMessageDto[]` |
 | `CreatePassengerMessageRequest` | `text` | 1–200 tecken efter `Trim` (30 nov 8, 4 dec 9, UC-5.F1, AK-3.3.3). Texten sparas och returneras oförändrad, bortsett från `Trim`. Den tolkas aldrig som HTML, och frontend visar den som text (MB-5.1, MB-5.2) |
@@ -968,6 +975,6 @@ Valideringsfel (400) och övriga statuskoder hör till endpointlistan (#9).
 - **Nuläge:** Ingen data än (källa: KF-9 anger 5–15 problem per avgång och KF-10 att samma hytt kan anmälas tio gånger, men digital 30-dagarshistorik saknas). Vid leveransmätningen i #16 (v50) verifieras mätmetoden mot den driftsatta appens påhittade testdata, och i skarp drift tas en första baslinje fram efter de första 30 dagarnas loggning.
 - **Mål:** Minst 50 % minskning av antalet upprepade anmälningar på samma kategori och plats efter att en åtgärd eller landlagning beställts utifrån topp fem-listan.
 - **Tidsram:** Mätmetoden verifieras vid leveransen (#16, v50) mot den driftsatta appens påhittade testdata. Baslinjen fastställs efter de första 30 dagarnas skarp drift, och målet utvärderas efter 60 och 90 dagars skarp drift i produktionsmiljön.
-- **Mätmetod:** Hämtas i produktionsmiljön via endpointen `GET /api/recurring-problems?shipId={shipId}` (som grupperar problem per fartyg på `Category` och normaliserad `Location` över de senaste 30 dygnen, inklusive stängda med status `CannotBeFixedOnboard`). Endpointen visar bara de fem vanligaste kombinationerna under de senaste 30 dygnen, så övriga kombinationer och föregående 30-dagarsperiod räknas fram på samma sätt med en fråga mot problemen i databasen. Räknas genom att jämföra antalet förekomster per `(Category, Location)`-par under aktuell 30-dagarsperiod mot föregående 30-dagarsperiod: $\frac{\text{antal förekomster period 1} - \text{antal förekomster period 2}}{\text{antal förekomster period 1}} \times 100$, där period 1 är den föregående 30-dagarsperioden och period 2 den aktuella. Om period 1 saknar förekomster (nämnaren $= 0$) visas `"ingen data än"` i stället för `0 %` minskning, så att tom historik skiljs från utebliven förbättring.
-- **Krav på domänmodell och endpoints:** Kräver att `Problem` lagrar `ShipId`, `Category`, `Location` och `CreatedAt` (UTC) samt stödjer aggregerings-endpointen `GET /api/recurring-problems` (finns redan i planen).
+- **Mätmetod:** Appen räknar fram minskningen själv, och Ruttansvarig hämtar den i produktionsmiljön med `GET /api/metrics` (#16), per fartyg och för hela rutten. Till skillnad från topp fem-listan i `GET /api/recurring-problems?shipId={shipId}` räknas alla kombinationer, inte bara de fem vanligaste. Grupperingen och normaliseringen av platsen (`ProblemLocation.Normalize`, KF-12) och gränsen på minst två förekomster är desamma som i topp fem-listan, och alla problem räknas, även stängda. Det som räknas är de upprepade anmälningarna: de kombinationer som anmäldes minst två gånger under föregående 30-dagarsperiod (period 1), deras förekomster i period 1 och förekomsterna av samma kombinationer under den aktuella perioden (period 2). Perioderna ligger tätt mot varandra: period 1 börjar 60 dygn före anropet och slutar där period 2 börjar, 30 dygn före anropet. Terminalernas problem ingår inte, eftersom kombinationerna räknas per fartyg. Räknas genom att jämföra antalet förekomster per `(Category, Location)`-par under aktuell 30-dagarsperiod mot föregående 30-dagarsperiod: $\frac{\text{antal förekomster period 1} - \text{antal förekomster period 2}}{\text{antal förekomster period 1}} \times 100$, där period 1 är den föregående 30-dagarsperioden och period 2 den aktuella. Om period 1 saknar förekomster av återkommande kombinationer (nämnaren $= 0$) visas `"ingen data än"` i stället för `0 %` minskning, så att tom historik skiljs från utebliven förbättring.
+- **Krav på domänmodell och endpoints:** Kräver att `Problem` lagrar `ShipId`, `Category`, `Location` och `CreatedAt` (UTC) samt stödjer aggregerings-endpointen `GET /api/recurring-problems` (finns redan i planen) och endpointen `GET /api/metrics` som räknar fram minskningen.
 - **Uppföljning efter leverans:** Följs upp vid leveransredovisningen (#16) och därefter månadsvis av ruttansvarig i samband med driftgenomgång och beställning av landunderhåll (KF-4).
