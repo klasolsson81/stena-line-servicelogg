@@ -122,7 +122,8 @@ Görs en gång. Kontot hos Render finns redan, med tvåstegsverifiering, och Ren
 åtkomst bara till det här repot (`klasolsson81/stena-line-servicelogg`, inga andra).
 
 1. **Skapa Blueprinten från det kopplade repot.** Render → New → Blueprint → välj `klasolsson81/stena-line-servicelogg`
-   → branchen `main`. Filen `render.yaml` läses in. Render visar tre resurser: `servicelogg-demo-db`,
+   → branchen `main`. Ge Blueprinten namnet `servicelogg` (det namnet används nedan). Filen `render.yaml` läses in.
+   Render visar tre resurser: `servicelogg-demo-db`,
    `servicelogg-demo-api` och `servicelogg-demo-web`.
 2. **Fyll i de två hemligheterna** som Render frågar efter:
    - `Jwt__Key`: en nyckel från `openssl rand -base64 48`. Den skrivs inte i chatten eller i repot.
@@ -141,13 +142,17 @@ Görs en gång. Kontot hos Render finns redan, med tvåstegsverifiering, och Ren
    Använd den interna adressen, inte den externa, som är avstängd. Databasens namn och användare kan ha fått ett
    suffix av Render, så kopiera dem från sidan. Lösenordet får inte innehålla semikolon. Save, och tjänsten startar om.
 5. **Kontrollera adresserna.** Render → `servicelogg-demo-api` och `servicelogg-demo-web` visar sina adresser. De ska vara de
-   som står i [Vad som körs](#vad-som-körs). Är de det inte, ändra som beskrivs där, och push:a till `main`.
+   som står i [Vad som körs](#vad-som-körs). Är de det inte, ändra som beskrivs där i en PR som mergas till `main` (rulesetet kräver PR), och kör sedan
+   Blueprintens synk (Blueprints → `servicelogg` → Manual sync) och driftsätt om.
 6. **Kontrollera.** `https://servicelogg-demo-api.onrender.com/health` ska svara 200 `Healthy` (första anropet efter
    en start kan ta upp till en minut), och frontenden ska visa inloggningen. Loggen i `servicelogg-demo-api` visar
    migreringarna och seeden vid första starten.
 7. **Deploy hooks.** Render → varje tjänst → Settings → Deploy Hook → kopiera adressen, och lägg in den som GitHub
    Secret (`RENDER_DEPLOY_HOOK_API` och `RENDER_DEPLOY_HOOK_WEB`, Settings → Secrets and variables → Actions). Adressen
    räcker för att starta en driftsättning, så den delas inte och skrivs inte ut. Den kan bytas med *Regenerate hook*.
+8. **Länkarna.** Lägg länken till frontenden i README, på raden *Driftsatt app*, och länken till den första körningen av
+   [`deploy.yml`](../.github/workflows/deploy.yml) som driftsatte en merge, i #15. Resultatet av kontrollerna i den
+   driftsatta appen skrivs i PR:en för #47.
 
 Databasen skapas av API:t när det startar första gången. Inget görs för hand i den.
 
@@ -160,7 +165,7 @@ Deploy latest commit.
 - **Push startar ingen driftsättning.** Båda tjänsterna har `autoDeployTrigger: "off"` i `render.yaml`
   ([specen](https://render.com/docs/blueprint-spec)), så en push till `main` driftsätter inte av sig själv. Det är CI
   som anropar hooken, och bara när den är grön.
-- **Blueprintens synk är en annan inställning.** *Auto Sync* sitter på Blueprinten (Settings), inte på tjänsterna, och
+- **Blueprintens synk är en annan inställning.** *Auto Sync* sitter på Blueprinten `servicelogg` (Settings), inte på tjänsterna, och
   `autoDeployTrigger` styr den inte. Med Auto Sync på (standard) hämtar Render en ändring i `render.yaml` vid push till
   `main` och uppdaterar de resurser som ändrats ([render.com/docs/infrastructure-as-code](https://render.com/docs/infrastructure-as-code)).
   En push som inte rör `render.yaml` startar ingen synk.
@@ -184,23 +189,32 @@ Deploy latest commit.
 
 ## Gratisnivåns gränser
 
-- **API:t somnar** efter 15 minuter utan trafik, och nästa anrop väntar cirka en minut medan det startar. Ett schemalagt
-  workflow, [`keep-awake.yml`](../.github/workflows/keep-awake.yml), anropar `/health` var 10:e minut. Det har
-  `permissions: {}`, har ingen hemlighet och slutar anropa efter 2026-12-31.
-- **Timmarna.** Gratisnivån ger 750 timmar per månad och arbetsyta. Ett API som aldrig somnar kör alla timmar i en
-  månad (744 i en månad på 31 dagar), så det ryms bara med en enda gratis Web Service i arbetsytan. Frontenden är en
-  Static Site och räknas inte. Skapa ingen fler gratis Web Service i samma arbetsyta.
-- **Render förbjuder inte anropen, men tillåter dem inte uttryckligen heller.** Renders villkor och dokumentation
-  nämner varken att hålla en tjänst vaken eller att den som gör det bryter mot något. Policyn om godtagbar användning
-  förbjuder att kringgå begränsningar och att belasta tjänsten oskäligt, och ett anrop var tionde minut är en liten
-  last, men Render avgör själv hur de tolkas och kan stänga av ett konto utan förvarning. Därför är det en demo-lösning
-  med slutdatum. Reserven är en gratis tjänst som UptimeRobot, eller att starta API:t för hand före demon (det tar en
-  minut).
-- **Databasen** tas bort 30 dagar efter att den skapades, efter ytterligare 14 dagar att uppgradera. Den har ingen
-  säkerhetskopia, och bara en gratis databas får finnas i arbetsytan. Det räcker för leveransen och presentationen,
-  och datan är påhittad och skapas om av seeden. En ny databas skapas genom att köra Blueprinten igen.
-- **Disken är tillfällig.** API:t sparar ingen fil, så det spelar ingen roll. ASP.NET Cores DataProtection-nycklar
-  försvinner vid varje omstart, och inloggningens JWT påverkas inte eftersom den signeras med `Jwt__Key`.
+Källorna är Renders egna sidor, hämtade 12 dec 2026: [Free](https://render.com/docs/free) (sömn, timmar, databasens
+livslängd), [Deploy hooks](https://render.com/docs/deploy-hooks), [villkoren](https://render.com/terms) och
+[policyn om godtagbar användning](https://render.com/acceptable-use). Det som saknar källa är markerat som en
+uppskattning.
+
+- **API:t somnar** efter 15 minuter utan trafik, och nästa anrop väntar cirka en minut medan det startar
+  ([Free](https://render.com/docs/free), hämtad 12 dec 2026). Ett schemalagt workflow,
+  [`keep-awake.yml`](../.github/workflows/keep-awake.yml), anropar `/health` var 10:e minut. Det har `permissions: {}`,
+  har ingen hemlighet och slutar anropa efter 2026-12-31.
+- **Timmarna.** Gratisnivån ger 750 timmar per månad och arbetsyta, och bara tjänster som kör räknas
+  ([Free](https://render.com/docs/free), hämtad 12 dec 2026). Ett API som aldrig somnar kör alla timmar i en månad (744 i
+  en månad på 31 dagar, egen uträkning), så det ryms bara med en enda gratis Web Service i arbetsytan. Frontenden är en
+  Static Site och räknas inte som en körande tjänst. Skapa ingen fler gratis Web Service i samma arbetsyta.
+- **Render förbjuder inte anropen, men tillåter dem inte uttryckligen heller.** Villkoren och dokumentationen nämner
+  varken att hålla en tjänst vaken eller att den som gör det bryter mot något (hämtade 12 dec 2026). Policyn om
+  godtagbar användning förbjuder att kringgå begränsningar och att belasta tjänsten oskäligt. Ett anrop var tionde
+  minut är en liten last (uppskattning), men Render avgör själv hur policyn tolkas och kan stänga av ett konto. Därför är
+  det en demo-lösning med slutdatum. Reserven är en gratis tjänst som UptimeRobot, eller att starta API:t för hand före
+  demon (det tar en minut).
+- **Databasen** tas bort 30 dagar efter att den skapades, efter ytterligare 14 dagar att uppgradera. Den har 1 GB, ingen
+  säkerhetskopia, och bara en gratis databas får finnas i arbetsytan ([Free](https://render.com/docs/free), hämtad 12
+  dec 2026). Det räcker för leveransen och presentationen, och datan är påhittad och skapas om av seeden. En ny databas
+  skapas genom att köra Blueprinten igen.
+- **Disken är tillfällig** ([Free](https://render.com/docs/free)). API:t sparar ingen fil, så det spelar ingen roll.
+  ASP.NET Cores DataProtection-nycklar försvinner vid varje omstart, och inloggningens JWT påverkas inte eftersom den
+  signeras med `Jwt__Key` (egen slutsats ur koden).
 
 ## Säkerheten i driften
 
