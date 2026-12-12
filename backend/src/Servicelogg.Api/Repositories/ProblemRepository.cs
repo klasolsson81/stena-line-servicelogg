@@ -11,15 +11,34 @@ public class ProblemRepository(AppDbContext db) : IProblemRepository
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 
+    // Status is a concurrency token, so the UPDATE has "Status" = 'Open' in its WHERE clause and changes no row when
+    // the problem was closed after it was read.
+    public async Task<bool> SaveIfStillOpenAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    }
+
     public Task<Problem?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         WithDetails().FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 
     // The unit and the status are part of the WHERE clause, so a problem outside them is never read (#42).
     public Task<Problem?> FindOpenOnUnitAsync(Guid id, Unit unit, CancellationToken cancellationToken) =>
-        WithDetails()
-            .Where(p => p.Status == ProblemStatus.Open)
-            .Where(OnUnit(unit))
-            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+        OpenOnUnit(WithDetails(), unit).FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+    // AsTracking after WithDetails' AsNoTracking: the last of them decides.
+    public Task<Problem?> FindOpenOnUnitToChangeAsync(Guid id, Unit unit, CancellationToken cancellationToken) =>
+        OpenOnUnit(WithDetails().AsTracking(), unit).FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+    private static IQueryable<Problem> OpenOnUnit(IQueryable<Problem> problems, Unit unit) =>
+        problems.Where(p => p.Status == ProblemStatus.Open).Where(OnUnit(unit));
 
     // Ships and terminals have ids of their own, so the unit's type decides which column its id is compared with.
     private static Expression<Func<Problem, bool>> OnUnit(Unit unit) => unit.Type switch
