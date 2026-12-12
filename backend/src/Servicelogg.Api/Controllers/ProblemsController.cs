@@ -84,6 +84,11 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
         };
     }
 
+    [HttpGet("similar")]
+    public async Task<ActionResult<List<ProblemDto>>> GetSimilar(
+        [FromQuery] SimilarProblemsQuery query, CancellationToken cancellationToken) =>
+        Ok(await problemService.GetSimilarAsync(CurrentUser.From(User), query, cancellationToken));
+
     private ObjectResult NoCurrentDeparture() =>
         Problem(title: "Fartyget har ingen pågående avgång.", statusCode: StatusCodes.Status409Conflict);
 }

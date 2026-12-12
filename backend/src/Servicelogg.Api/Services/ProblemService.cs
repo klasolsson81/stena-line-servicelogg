@@ -196,4 +196,8 @@ public class ProblemService(
                     p, CanEdit(user, p, departureId, now), ShiftRule.IsFlagged(p, departureId, now)))
                 .ToList());
     }
+
+    public Task<List<ProblemDto>> GetSimilarAsync(
+        CurrentUser user, SimilarProblemsQuery query, CancellationToken cancellationToken) =>
+        Task.FromResult(new List<ProblemDto>());
 }

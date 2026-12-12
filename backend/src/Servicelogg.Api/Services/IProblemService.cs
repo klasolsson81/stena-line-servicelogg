@@ -23,4 +23,9 @@ public interface IProblemService
     // when the user's ship has no current departure to resolve the problem on.
     Task<ProblemResult> CloseAsync(
         CurrentUser user, Guid id, CloseProblemRequest request, CancellationToken cancellationToken);
+
+    // The open problems on the user's unit with the same category and, once normalized, the same location, the oldest
+    // first (UC-1.A3). Empty when there is none.
+    Task<List<ProblemDto>> GetSimilarAsync(
+        CurrentUser user, SimilarProblemsQuery query, CancellationToken cancellationToken);
 }

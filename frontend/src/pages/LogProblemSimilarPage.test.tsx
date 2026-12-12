@@ -1,0 +1,199 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { signInAs } from '../test/accounts';
+import { jsonResponse } from '../test/http';
+import { renderAt } from '../test/renderAt';
+
+// The open problem that the API finds, as ProblemDto in the backend.
+const existing = {
+  id: '3f2a9c1e-5b7d-4e8a-9c0b-1d2e3f4a5b6c',
+  unitType: 'Ship',
+  unitId: 1,
+  unitName: 'M/S Nordvind',
+  reportedDeparture: null,
+  resolvedDeparture: null,
+  category: 'Cabin',
+  location: 'Hytt 402',
+  severity: 'Medium',
+  description: 'Kranen i badrummet droppar',
+  status: 'Open',
+  closingNote: null,
+  assigneeName: null,
+  createdByName: 'Sara Ek',
+  createdAt: '2026-12-09T13:32:00Z',
+  closedByName: null,
+  closedAt: null,
+  isFlagged: false,
+  canEdit: true,
+};
+
+const saved = { ...existing, id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', location: 'Hytt 402' };
+
+const emptyOverview = {
+  unitType: 'Ship',
+  unitId: 1,
+  unitName: 'M/S Nordvind',
+  currentDeparture: null,
+  problems: [],
+};
+
+type Answer = Response | (() => Response);
+
+// GET /api/problems/similar answers as the test says. The overview that follows a save or a cancel gets an
+// empty list, and the save gets the saved problem.
+function stubServer(similar: Answer) {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    const { pathname } = new URL(url);
+    const method = init?.method ?? 'GET';
+    if (method === 'GET' && pathname === '/api/problems/similar') {
+      return Promise.resolve(typeof similar === 'function' ? similar() : similar.clone());
+    }
+    if (method === 'GET' && pathname === '/api/problems') {
+      return Promise.resolve(jsonResponse(200, emptyOverview));
+    }
+    if (method === 'GET' && pathname.startsWith('/api/problems/')) {
+      return Promise.resolve(jsonResponse(200, existing));
+    }
+    if (method === 'POST' && pathname === '/api/problems') {
+      return Promise.resolve(jsonResponse(201, saved));
+    }
+    return Promise.reject(new Error(`Unexpected call: ${method} ${url}`));
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function callsTo(fetchMock: ReturnType<typeof vi.fn>, method: string, path: string) {
+  return (fetchMock.mock.calls as [string, RequestInit | undefined][]).filter(
+    ([url, init]) => (init?.method ?? 'GET') === method && new URL(url).pathname === path,
+  );
+}
+
+async function openForm() {
+  signInAs('Personal');
+  renderAt('/problems/new');
+  await screen.findByRole('heading', { level: 1, name: 'Logga problem' });
+}
+
+async function pickCategoryAndLocation(user: UserEvent, location = '  hytt 402 ') {
+  await user.click(screen.getByRole('radio', { name: 'Hytt' }));
+  await user.type(screen.getByRole('textbox', { name: 'Plats' }), location);
+}
+
+async function fillInTheRest(user: UserEvent) {
+  await user.click(screen.getByRole('radio', { name: 'Medel' }));
+  await user.type(screen.getByRole('textbox', { name: 'Beskrivning' }), 'Kranen droppar');
+}
+
+const warning = () => screen.findByRole('status', { name: /Liknande öppet problem finns/ });
+
+describe('Logga problem: varning vid liknande öppet problem (V-3, UC-1.A3)', () => {
+  it('AK-1.4.1: varnar med en länk till det öppna problemet när kategori och plats är ifyllda', async () => {
+    const fetchMock = stubServer(jsonResponse(200, [existing]));
+    const user = userEvent.setup();
+    await openForm();
+
+    await pickCategoryAndLocation(user);
+
+    const notice = await warning();
+    expect(notice).toHaveTextContent('Hytt, Hytt 402');
+    expect(notice).toHaveTextContent('Kranen i badrummet droppar');
+    expect(notice).toHaveTextContent('Sara Ek');
+    expect(screen.getByRole('link', { name: /Hytt, Hytt 402/ })).toHaveAttribute(
+      'href',
+      `/problems/${existing.id}`,
+    );
+    // The place is sent as the user wrote it, without the spaces around it. The API does the rest.
+    const [url] = callsTo(fetchMock, 'GET', '/api/problems/similar')[0] ?? [];
+    expect(new URL(url as string).searchParams.get('category')).toBe('Cabin');
+    expect(new URL(url as string).searchParams.get('location')).toBe('hytt 402');
+  });
+
+  it('AK-1.4.1: användaren kan ändå skicka in, med samma fyra fält som annars', async () => {
+    const fetchMock = stubServer(jsonResponse(200, [existing]));
+    const user = userEvent.setup();
+    await openForm();
+    await pickCategoryAndLocation(user);
+    await warning();
+    await fillInTheRest(user);
+
+    await user.click(screen.getByRole('button', { name: 'Spara ändå' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/problems')).toHaveLength(1));
+    const body = JSON.parse(callsTo(fetchMock, 'POST', '/api/problems')[0]?.[1]?.body as string);
+    expect(body).toEqual({
+      category: 'Cabin',
+      location: 'hytt 402',
+      severity: 'Medium',
+      description: 'Kranen droppar',
+    });
+  });
+
+  it('AK-1.4.1: användaren kan avbryta, och inget problem sparas', async () => {
+    const fetchMock = stubServer(jsonResponse(200, [existing]));
+    const user = userEvent.setup();
+    await openForm();
+    await pickCategoryAndLocation(user);
+    await warning();
+
+    await user.click(screen.getByRole('link', { name: 'Avbryt' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'M/S Nordvind' })).toBeVisible();
+    expect(callsTo(fetchMock, 'POST', '/api/problems')).toHaveLength(0);
+  });
+
+  it('AK-1.4.1: ger ingen varning och inget extra tryck när inget liknande problem finns', async () => {
+    const fetchMock = stubServer(jsonResponse(200, []));
+    const user = userEvent.setup();
+    await openForm();
+
+    await pickCategoryAndLocation(user, 'Hytt 999');
+    await waitFor(() => expect(callsTo(fetchMock, 'GET', '/api/problems/similar')).toHaveLength(1));
+    await fillInTheRest(user);
+    await user.click(screen.getByRole('button', { name: 'Spara problem' }));
+
+    expect(screen.queryByRole('status', { name: /Liknande öppet problem finns/ })).toBeNull();
+    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/problems')).toHaveLength(1));
+  });
+
+  it('frågar en gång när platsen är skriven, inte för varje tecken, och inte före kategorin', async () => {
+    const fetchMock = stubServer(jsonResponse(200, []));
+    const user = userEvent.setup();
+    await openForm();
+
+    await user.type(screen.getByRole('textbox', { name: 'Plats' }), 'Hytt 402');
+    await user.click(screen.getByRole('radio', { name: 'Hytt' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, 'GET', '/api/problems/similar')).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(callsTo(fetchMock, 'GET', '/api/problems/similar')).toHaveLength(1);
+  });
+
+  it('frågar inte när platsen bara är blanksteg', async () => {
+    const fetchMock = stubServer(jsonResponse(200, []));
+    const user = userEvent.setup();
+    await openForm();
+
+    await pickCategoryAndLocation(user, '   ');
+    await new Promise((resolve) => setTimeout(resolve, 600));
+
+    expect(callsTo(fetchMock, 'GET', '/api/problems/similar')).toHaveLength(0);
+  });
+
+  it('blockerar inte inskick när frågan misslyckas, och visar ingen varning', async () => {
+    const fetchMock = stubServer(jsonResponse(500, { status: 500 }));
+    const user = userEvent.setup();
+    await openForm();
+    await pickCategoryAndLocation(user);
+    await waitFor(() =>
+      expect(callsTo(fetchMock, 'GET', '/api/problems/similar')).not.toHaveLength(0),
+    );
+    await fillInTheRest(user);
+
+    await user.click(screen.getByRole('button', { name: 'Spara problem' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/problems')).toHaveLength(1));
+    expect(screen.queryByRole('status', { name: /Liknande öppet problem finns/ })).toBeNull();
+  });
+});
