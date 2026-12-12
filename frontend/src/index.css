@@ -95,6 +95,12 @@
     @apply text-accent underline underline-offset-3;
   }
 
+  /* Preflight makes a placeholder half transparent, which is 3.3:1 on white. Muted text is 7:1 (WCAG 1.4.3). */
+  ::placeholder {
+    color: var(--color-text-muted);
+    opacity: 1;
+  }
+
   :focus-visible {
     outline: var(--focus-width) solid var(--color-focus);
     outline-offset: 2px;
