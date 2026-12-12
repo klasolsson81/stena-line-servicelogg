@@ -13,6 +13,10 @@ import { formatDateTime } from '../lib/time';
 import { paths } from '../paths';
 import { OpenProblemList } from '../problems/OpenProblemList';
 import { useOpenProblems, type UnitProblems } from '../problems/openProblems';
+import {
+  CancelledProblemNotice,
+  type CancelledProblemState,
+} from '../problems/CancelledProblemNotice';
 import { SavedProblemNotice } from '../problems/SavedProblemNotice';
 import { overviewTexts as texts } from '../problems/texts';
 import { useSavedProblem } from '../problems/useSavedProblem';
@@ -34,11 +38,13 @@ export function OverviewPage() {
 function UnitOverview() {
   const { role } = useSignedInSession();
   const savedProblem = useSavedProblem();
+  const cancelled = (useLocation().state as Partial<CancelledProblemState> | null)?.nothingSaved;
   const overview = useOpenProblems();
   const mayLog = can(role, 'logProblem');
   return (
     <Page title={overview.data?.unitName ?? texts.title}>
       {savedProblem && <SavedProblemNotice problem={savedProblem} />}
+      {cancelled && <CancelledProblemNotice />}
       <HandoverCard listFailed={overview.data === undefined && overview.error !== null} />
       {mayLog && (
         <BottomActions spacer={false}>

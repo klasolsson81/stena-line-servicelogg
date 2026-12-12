@@ -229,6 +229,8 @@ export const similarProblemTexts = {
   what: (category: string, location: string) => `${category}, ${location}`,
   loggedBy: (time: string, createdBy: string) => `Loggat ${time} av ${createdBy}`,
   question: 'Vill du ändå spara ett nytt problem?',
+  announcement: 'Liknande öppet problem finns. Knappen heter nu Spara ändå.',
   submitAnyway: 'Spara ändå',
   cancel: 'Avbryt',
+  cancelled: 'Inget nytt problem sparades. Det liknande problemet finns i listan.',
 };

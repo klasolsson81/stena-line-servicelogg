@@ -11,6 +11,7 @@ import { apiErrorMessage } from '../lib/apiErrorMessage';
 import { focusInView } from '../lib/focus';
 import { rejectedFields } from '../lib/rejectedFields';
 import { paths } from '../paths';
+import type { CancelledProblemState } from '../problems/CancelledProblemNotice';
 import { createProblem } from '../problems/createProblem';
 import { openProblemsKey } from '../problems/openProblems';
 import { problemKey } from '../problems/problem';
@@ -81,7 +82,8 @@ export function LogProblemPage() {
           queryClient.setQueryData(problemKey(saved.id), saved);
           // The overview fetches the list again instead of showing it without the new problem.
           void queryClient.resetQueries({ queryKey: openProblemsKey });
-          queryClient.removeQueries({ queryKey: similarProblemsKey });
+          // The page is still mounted until the navigation, so the answer is marked old without a new read.
+          void queryClient.invalidateQueries({ queryKey: similarProblemsKey, refetchType: 'none' });
           void navigate(paths.overview, {
             replace: true,
             state: { savedProblemId: saved.id } satisfies SavedProblemState,
@@ -108,13 +110,21 @@ export function LogProblemPage() {
             errors={fieldErrors}
             {...fieldRefs}
           />
+          {/* Always on the page, so that a screen reader reads the text when it is filled in. */}
+          <p role="status" className="sr-only">
+            {similar.length > 0 ? similarProblemTexts.announcement : ''}
+          </p>
           {similar.length > 0 && <SimilarProblemWarning problems={similar} />}
           <p className="text-sm text-text-muted">{texts.requiredNote}</p>
           <BottomActions>
             {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
             <div className="flex gap-3">
               {similar.length > 0 && (
-                <Link to={paths.overview} className={`${buttonClassName()} flex-1 md:flex-none`}>
+                <Link
+                  to={paths.overview}
+                  state={{ nothingSaved: true } satisfies CancelledProblemState}
+                  className={`${buttonClassName()} flex-1 md:flex-none`}
+                >
                   {similarProblemTexts.cancel}
                 </Link>
               )}
