@@ -1,9 +1,5 @@
+import type { Message } from '../components/MessageText';
 import { apiErrorTitles } from '../lib/apiClient';
-
-export interface Message {
-  title: string;
-  detail?: string;
-}
 
 export const loginTexts = {
   appName: 'Servicelogg',

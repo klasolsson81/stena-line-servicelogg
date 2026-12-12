@@ -10,5 +10,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Not the customer's time zone, so a test of Europe/Stockholm fails also on a computer in Sweden.
+    env: { TZ: 'UTC' },
   },
 });
