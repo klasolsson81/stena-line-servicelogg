@@ -80,8 +80,8 @@ public class PublicRateLimitTests(PostgresFixture postgres)
         Assert.Equal([.. Enumerable.Repeat(HttpStatusCode.OK, Limit), HttpStatusCode.TooManyRequests], statuses);
     }
 
-    // Many passengers on board share the ship's wifi, but each of them reaches the API from an address of their own
-    // through Cloudflare. One client over the limit does not close the page for the others.
+    // Counted for everyone together, the limit would let one client close the page for every passenger. Both clients
+    // come through the same Cloudflare address, so the limit has to be counted on the address that Cloudflare added.
     [Fact]
     [Trait("Abuse", "MB-3.3")]
     public async Task Another_client_behind_the_same_proxies_has_a_limit_of_its_own()
