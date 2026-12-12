@@ -39,15 +39,23 @@ function problemDetails(status: number, body: object = {}) {
 
 type Answer = Response | (() => Response);
 
-// GET /api/problems/{id} answers with the problem, PUT .../assignee with save.
-function serve({ get, save }: { get: Response; save?: Answer }) {
+function answer(value: Answer) {
+  return Promise.resolve(typeof value === 'function' ? value() : value.clone());
+}
+
+// GET /api/problems/{id} answers with the problem, PUT .../assignee with save and PUT /api/problems/{id}
+// with update.
+function serve({ get, save, update }: { get: Answer; save?: Answer; update?: Answer }) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     const { pathname } = new URL(url);
     if (init?.method === 'PUT' && pathname === `/api/problems/${id}/assignee` && save) {
-      return Promise.resolve(typeof save === 'function' ? save() : save.clone());
+      return answer(save);
+    }
+    if (init?.method === 'PUT' && pathname === `/api/problems/${id}` && update) {
+      return answer(update);
     }
     if ((init?.method ?? 'GET') === 'GET' && pathname === `/api/problems/${id}`) {
-      return Promise.resolve(get.clone());
+      return answer(get);
     }
     return Promise.reject(new Error(`Unexpected call: ${init?.method ?? 'GET'} ${url}`));
   });
@@ -186,6 +194,50 @@ describe('Problem (V-4): ansvarig person (US-2.4)', () => {
       'Problemet finns inte längre bland de öppna problemen.',
     );
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Tilldela' })).toBeNull());
+  });
+
+  it('låser problemet när tilldelningen ger 404, så att det inte går att stänga eller ändra', async () => {
+    const closed = { ...problem, status: 'Closed', closingNote: 'Lagat', canEdit: false };
+    let reads = 0;
+    serve({
+      get: () => jsonResponse(200, reads++ === 0 ? problem : closed),
+      save: problemDetails(404),
+    });
+    const user = userEvent.setup();
+    await openAs('Skiftledare');
+
+    await user.click(screen.getByRole('button', { name: 'Tilldela' }));
+    await user.type(screen.getByRole('textbox', { name: 'Tilldela till' }), 'Jonas');
+    await user.click(screen.getByRole('button', { name: 'Spara ansvarig' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('finns inte längre');
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Stäng problem' })).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Spara ändringar' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Plats' })).toHaveAttribute('readonly');
+  });
+
+  it('har ett enda kvitto i taget: att spara problemet tar bort kvittot för ansvarig, och tvärtom', async () => {
+    serve({
+      get: jsonResponse(200, problem),
+      save: jsonResponse(200, assigned),
+      update: jsonResponse(200, assigned),
+    });
+    const user = userEvent.setup();
+    await openAs('Skiftledare');
+
+    await user.click(screen.getByRole('button', { name: 'Tilldela' }));
+    await user.type(screen.getByRole('textbox', { name: 'Tilldela till' }), 'Tekniker – Jonas');
+    await user.click(screen.getByRole('button', { name: 'Spara ansvarig' }));
+    expect(await screen.findByText('Tekniker – Jonas är ansvarig.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Spara ändringar' }));
+    expect(await screen.findByText('Ändringarna är sparade.')).toBeInTheDocument();
+    expect(screen.queryByText('Tekniker – Jonas är ansvarig.')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Byt ansvarig' }));
+    await user.click(screen.getByRole('button', { name: 'Spara ansvarig' }));
+    expect(await screen.findByText('Tekniker – Jonas är ansvarig.')).toBeInTheDocument();
+    expect(screen.queryByText('Ändringarna är sparade.')).not.toBeInTheDocument();
   });
 });
 
