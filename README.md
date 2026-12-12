@@ -290,9 +290,9 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
 ## Mätvärden
 
 De två mätvärdena kommer från förstudien ([#34](https://github.com/klasolsson81/stena-line-servicelogg/issues/34),
-[Mätvärden](docs/06-teknisk-plan.md#mätvärden)) och mäter kundnytta: om lösningen hjälper kunden, inte bara om
-systemet fungerar. Appen räknar fram dem själv ur de problem den lagrar, i `GET /api/metrics`, som bara Ruttansvarig
-når. Mätningen och hur den upprepas står i [docs/matning.md](docs/matning.md).
+[Mätvärden](docs/06-teknisk-plan.md#mätvärden)) och mäter kundnytta: om lösningen hjälper kunden, inte bara om systemet
+fungerar. Appen räknar fram dem själv ur de problem den lagrar, i `GET /api/metrics`, som bara Ruttansvarig når.
+Mätningen och hur den upprepas står i [docs/matning.md](docs/matning.md).
 
 | | Krav (nuläge, mål, tidsram) | Metod | Uppmätt | Målet nås? |
 |---|---|---|---|---|
@@ -300,19 +300,20 @@ når. Mätningen och hur den upprepas står i [docs/matning.md](docs/matning.md)
 | **M-2** Återkommande problemkombinationer per fartyg | Nuläge: ingen data än. Mål: minst 50 % färre upprepade anmälningar efter en åtgärd. Tidsram: baslinje efter 30 dagars drift, utvärdering efter 60 och 90 dagar | `GET /api/metrics`: förekomsterna av de kombinationer av kategori och plats som anmäldes minst två gånger under de 30 dygnen före, jämförda med samma kombinationer de senaste 30 dygnen, per fartyg och för rutten | Hela rutten: 25 före, 18 nu = **28,0 %** minskning. M/S Nordvind 28,0 %, M/S Sydvind **ingen data än** | Nej |
 
 **Miljö.** Den driftsatta appen på Render (`https://servicelogg-demo-api.onrender.com`, commit `2aecfb2`), 12 december
-2026 klockan 21:15 UTC, körd från en Windows 11-dator med [`scripts/mata.ps1`](scripts/mata.ps1) som Ruttansvarig
-(Eva Nyman, ett påhittat konto). Perioden var 12 november 21:15 till 12 december 21:15 UTC, och för M-2 också de 30
-dygnen före, från 13 oktober. Datan är påhittad.
+2026 klockan 21:15 UTC, körd från en Windows 11-dator med [`scripts/mata.ps1`](scripts/mata.ps1) som Ruttansvarig (Eva
+Nyman, ett påhittat konto). Perioden var 12 november 21:15 till 12 december 21:15 UTC, och för M-2 också de 30 dygnen
+före, från 13 oktober. Datan är påhittad.
 
 **Vad siffrorna betyder.** *Det här stycket är ett förslag som väntar på Klas godkännande.* De visar att mätmetoden
-fungerar i driften och att den skiljer "ingen data än" från 0 %. De säger inte att lösningen misslyckas. Demodatan är skapad för att ge mätningen något att räkna på, så målen bedöms
-först i skarp drift. M-2 mäter här skillnaden mellan två perioder och inte effekten av en åtgärd, eftersom ingen åtgärd
-har beställts i demodatan. Hela rutten är lika med M/S Nordvind, eftersom M/S Sydvind saknar förekomster före perioden.
-13 av de 40 problemen var öppna vid mätningen, och tre av dem hade ett skift som inte var slut, så att det inte
-gick att avgöra dem än. De räknas ändå i nämnaren, så att "åtgärdade inom ett skift" är försiktig.
-Problemet i Hytt 5104 lades in i driften samma kväll av den Claude-session som leder bygget, med det påhittade
-seedkontot Malin Lind, för att kontrollera att det går att skriva i driften efter driftsättningen. Det är inget en
-riktig person har rapporterat. Det finns kvar och är med i mätningen. Utan det är siffran 15 av 39 = 38,5 %.
+fungerar i driften och att den skiljer "ingen data än" från 0 %. De säger inte att lösningen misslyckas. Demodatan är
+skapad för att ge mätningen något att räkna på, så målen bedöms först i skarp drift. M-2 mäter här skillnaden mellan två
+perioder och inte effekten av en åtgärd, eftersom ingen åtgärd har beställts i demodatan. Hela rutten är lika med M/S
+Nordvind, eftersom M/S Sydvind saknar förekomster före perioden. 13 av de 40 problemen var öppna vid mätningen, och tre
+av dem hade ett skift som inte var slut, så att det inte gick att avgöra dem än. De räknas ändå i nämnaren, så att
+"åtgärdade inom ett skift" är försiktig. Problemet i Hytt 5104 lades in i driften samma kväll av den Claude-session som
+leder bygget, med det påhittade seedkontot Malin Lind, för att kontrollera att det går att skriva i driften efter
+driftsättningen. Det är inget en riktig person har rapporterat. Det finns kvar och är med i mätningen. Utan det är
+siffran 15 av 39 = 38,5 %.
 
 **Hur siffrorna följs upp efter leveransen.** Planen från #34, oförändrad:
 
