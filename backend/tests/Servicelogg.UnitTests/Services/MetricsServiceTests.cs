@@ -104,14 +104,14 @@ public class MetricsServiceTests
         Assert.Equal((1, 1), (ratio.Count, ratio.Total));
     }
 
-    // Summer time ended on 2026-10-25 at 01:00 UTC. The clock shows seven hours between 02:30 and 08:30, and eight
+    // Summer time ended on 2026-10-25 at 01:00 UTC. The clock shows seven hours between 01:30 and 08:30, and eight
     // hours have passed.
     [Fact]
     [Trait("Krav", "M-1")]
     public async Task When_summer_time_ends_the_eight_hours_are_elapsed_hours_and_not_hours_on_the_clock()
     {
         time = new FakeTimeProvider(new DateTimeOffset(2026, 10, 26, 12, 0, 0, TimeSpan.Zero));
-        var problem = Logged(ProblemSeverity.Low, new DateTimeOffset(2026, 10, 25, 2, 30, 0, TimeSpan.FromHours(2)),
+        var problem = Logged(ProblemSeverity.Low, new DateTimeOffset(2026, 10, 25, 1, 30, 0, TimeSpan.FromHours(2)),
             terminalId: TerminalId);
         Close(problem, ProblemStatus.Fixed, new DateTimeOffset(2026, 10, 25, 8, 30, 0, TimeSpan.FromHours(1)), null);
 
