@@ -242,6 +242,21 @@ describe('Stäng problem (V-5)', () => {
     },
   );
 
+  it('låser formuläret och leder till översikten när problemet har stängts under tiden', async () => {
+    serve({ get: [jsonResponse(200, problem)], close: problemDetails(404) });
+    const user = userEvent.setup();
+    await openAsShiftLeader();
+
+    await user.type(note(), 'Bytt trasig säkring');
+    await user.click(closeButton());
+
+    expect(await screen.findByRole('alert')).toHaveFocus();
+    expect(note()).toBeDisabled();
+    for (const radio of screen.getAllByRole('radio')) expect(radio).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Stäng problem' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Till översikten' })).toHaveAttribute('href', '/');
+  });
+
   it('visar ett fel när servern inte nås vid stängningen', async () => {
     serve({
       get: [jsonResponse(200, problem)],
