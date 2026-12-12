@@ -30,6 +30,7 @@ builder.Services.AddArchive();
 builder.Services.AddUnits();
 builder.Services.AddMeasures();
 builder.Services.AddHandoverNotes();
+builder.Services.AddPassengerMessages();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddPublicDepartures();
 
