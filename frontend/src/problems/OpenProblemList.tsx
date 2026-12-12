@@ -40,7 +40,7 @@ function ProblemRow({ problem }: { problem: Problem }) {
   return (
     <Link
       to={paths.problem(problem.id)}
-      className={`flex flex-col gap-1 border-l-4 px-4 py-3 text-text no-underline hover:bg-bg ${severities[problem.severity].edge}`}
+      className={`flex flex-col gap-1 border-l-4 px-4 py-3 text-text no-underline outline-inset hover:bg-bg ${severities[problem.severity].edge}`}
     >
       <span className="flex items-center justify-between gap-3">
         <Severity severity={problem.severity} />{' '}

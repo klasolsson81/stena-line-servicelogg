@@ -16,17 +16,16 @@ import { SavedProblemNotice } from '../problems/SavedProblemNotice';
 import { overviewTexts as texts } from '../problems/texts';
 import { useSavedProblem } from '../problems/useSavedProblem';
 import { UnitPicker } from '../units/UnitPicker';
-import { unitFromSearch, unitSearch, useShips, useTerminals, type UnitRef } from '../units/units';
+import { unitTexts } from '../units/texts';
+import { unitFromSearch, unitSearch, useRouteUnits, type UnitRef } from '../units/units';
 
-// Each history entry gets its own overview, so Back from the receipt shows the overview without it.
+// The route manager has no receipt and keeps the unit picker, and with it the focus, between units.
+// For staff and shift leaders each history entry gets its own overview, so Back from the receipt
+// shows the overview without it.
 export function OverviewPage() {
-  const { key } = useLocation();
-  return <Overview key={key} />;
-}
-
-function Overview() {
   const { role } = useSignedInSession();
-  return role === 'Ruttansvarig' ? <ReadOnlyOverview /> : <UnitOverview />;
+  const { key } = useLocation();
+  return role === 'Ruttansvarig' ? <ReadOnlyOverview /> : <UnitOverview key={key} />;
 }
 
 // Staff and shift leaders: the open problems on the unit in the token. The API reads the unit from
@@ -38,7 +37,6 @@ function UnitOverview() {
   return (
     <Page title={overview.data?.unitName ?? texts.title}>
       {savedProblem && <SavedProblemNotice problem={savedProblem} />}
-      <UnitProblemsState query={overview} />
       {can(role, 'logProblem') && (
         <BottomActions>
           <Link to={paths.logProblem} className={`${buttonClassName('primary')} w-full md:w-auto`}>
@@ -47,40 +45,42 @@ function UnitOverview() {
           </Link>
         </BottomActions>
       )}
+      <UnitProblemsState query={overview} />
     </Page>
   );
 }
 
 // The route manager: every ship and terminal in read-only mode, the first ship until another unit
-// is chosen. Nothing here creates, edits or closes a problem (AK-1.2.2).
+// is chosen. Nothing here creates, edits or closes a problem (AK-1.2.2). The problems are fetched
+// once the units have come, so that a failing network gives one error.
 function ReadOnlyOverview() {
   const [search] = useSearchParams();
-  const ships = useShips();
-  const terminals = useTerminals();
-  const firstShip = ships.data?.[0];
-  const selected: UnitRef | undefined =
-    unitFromSearch(search) ?? (firstShip && { type: 'Ship', id: firstShip.id });
+  const units = useRouteUnits();
+  const firstShip = units.data?.ships[0];
+  const selected: UnitRef | undefined = units.data
+    ? (unitFromSearch(search) ?? (firstShip && { type: 'Ship', id: firstShip.id }))
+    : undefined;
   const overview = useOpenProblems(selected, selected !== undefined);
 
   return (
     <Page title={overview.data?.unitName ?? texts.title}>
       <p className="text-text-muted">{texts.readOnly}</p>
-      <div className="flex flex-col gap-6 md:grid md:grid-cols-[16rem_minmax(0,1fr)] md:items-start md:gap-8">
-        <UnitPicker
-          ships={ships}
-          terminals={terminals}
-          selected={selected}
-          hrefFor={(unit) => paths.overview + unitSearch(unit)}
-        />
-        {/* Until the ships have come there is no unit to show, and their error is shown here. */}
-        {selected ? (
-          <UnitProblemsState query={overview} />
-        ) : (
-          <QueryState query={ships} skeleton={<ListSkeleton />}>
-            {() => <p className="text-text-muted">{texts.empty}</p>}
-          </QueryState>
+      <QueryState query={units} skeleton={<ListSkeleton />}>
+        {(route) => (
+          <div className="flex flex-col gap-6 md:grid md:grid-cols-[16rem_minmax(0,1fr)] md:items-start md:gap-8">
+            <UnitPicker
+              units={route}
+              selected={selected}
+              hrefFor={(unit) => paths.overview + unitSearch(unit)}
+            />
+            {selected ? (
+              <UnitProblemsState query={overview} />
+            ) : (
+              <p className="text-text-muted">{unitTexts.noUnits}</p>
+            )}
+          </div>
         )}
-      </div>
+      </QueryState>
     </Page>
   );
 }

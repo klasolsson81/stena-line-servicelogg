@@ -212,7 +212,20 @@ describe('Översikt för enheten (V-2)', () => {
     );
   });
 
-  it('frågar inte efter fartyg och terminaler för personal, eftersom API:t läser enheten ur tokenen', async () => {
+  it('visar Logga problem före listan, som i prototypen', async () => {
+    signInAs('Personal');
+    respondByPath({ '/api/problems': () => jsonResponse(200, nordvind) });
+
+    renderAt('/');
+
+    const logProblem = await screen.findByRole('link', { name: 'Logga problem' });
+    const list = await screen.findByRole('list', { name: /Öppna problem/ });
+    expect(
+      logProblem.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('MB-1.3: frågar inte efter fartyg och terminaler för personal, eftersom API:t läser enheten ur tokenen', async () => {
     signInAs('Personal');
     const fetchMock = respondByPath({ '/api/problems': () => jsonResponse(200, nordvind) });
 
@@ -284,9 +297,7 @@ describe('Översikt för enheten (V-2) för Ruttansvarig', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Terminal Göteborg' }),
     ).toBeVisible();
-    // Each address gets its own overview, so the navigation is a new element.
-    const unitsAfter = screen.getByRole('navigation', { name: 'Enheter på rutten' });
-    expect(within(unitsAfter).getByRole('link', { name: 'Terminal Göteborg' })).toHaveAttribute(
+    expect(within(units).getByRole('link', { name: 'Terminal Göteborg' })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -305,6 +316,57 @@ describe('Översikt för enheten (V-2) för Ruttansvarig', () => {
     expect(screen.queryByRole('link', { name: 'Logga problem' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Logga ut']);
     expect(screen.queryByRole('link', { name: /Redigera|Stäng/ })).not.toBeInTheDocument();
+  });
+
+  it('behåller fokus på enheten som väljs med tangentbordet', async () => {
+    signInAs('Ruttansvarig');
+    respondByPath(routeManagerAnswers);
+    const user = userEvent.setup();
+    renderAt('/');
+    const units = await screen.findByRole('navigation', { name: 'Enheter på rutten' });
+    const gothenburgLink = await within(units).findByRole('link', { name: 'Terminal Göteborg' });
+
+    gothenburgLink.focus();
+    await user.keyboard('{Enter}');
+
+    await screen.findByRole('heading', { level: 1, name: 'Terminal Göteborg' });
+    expect(within(units).getByRole('link', { name: 'Terminal Göteborg' })).toHaveFocus();
+  });
+
+  it('säger att rutten saknar fartyg när listan med fartyg är tom', async () => {
+    signInAs('Ruttansvarig');
+    respondByPath({ ...routeManagerAnswers, '/api/ships': () => jsonResponse(200, []) });
+
+    renderAt('/');
+
+    expect(await screen.findByText('Det finns inga fartyg på rutten.')).toBeVisible();
+    expect(screen.queryByText('Inga öppna problem på enheten.')).not.toBeInTheDocument();
+  });
+
+  it('visar ett fel med ett Försök igen när fartyg och terminaler inte går att hämta, och hämtar om allt', async () => {
+    signInAs('Ruttansvarig');
+    let failing = true;
+    const failOrAnswer = (answer: () => Response) => () =>
+      failing ? jsonResponse(500, { status: 500 }, 'application/problem+json') : answer();
+    respondByPath({
+      ...routeManagerAnswers,
+      '/api/ships': failOrAnswer(routeManagerAnswers['/api/ships']),
+      '/api/terminals': failOrAnswer(routeManagerAnswers['/api/terminals']),
+      '/api/problems?shipId=1': failOrAnswer(routeManagerAnswers['/api/problems?shipId=1']),
+    });
+    const user = userEvent.setup();
+    renderAt('/?shipId=1');
+
+    expect(await screen.findByRole('button', { name: 'Försök igen' })).toBeVisible();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Försök igen' })).toHaveLength(1);
+
+    failing = false;
+    await user.click(screen.getByRole('button', { name: 'Försök igen' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'M/S Nordvind' })).toBeVisible();
+    expect(problemRows()).toHaveLength(3);
+    expect(screen.getByRole('link', { name: 'Terminal Göteborg' })).toBeVisible();
   });
 
   it('visar 404 som ett fel när enheten i adressen inte finns', async () => {
