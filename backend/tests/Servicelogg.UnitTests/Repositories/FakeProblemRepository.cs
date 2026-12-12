@@ -34,6 +34,13 @@ public class FakeProblemRepository : IProblemRepository
             && p.Status == ProblemStatus.Open
             && (unit.Type == UnitType.Ship ? p.ShipId : p.TerminalId) == unit.Id)));
 
+    public Task<List<Problem>> ListOpenOnUnitAsync(Unit unit, CancellationToken cancellationToken) =>
+        Task.FromResult(Saved
+            .Where(p => p.Status == ProblemStatus.Open)
+            .Where(p => (unit.Type == UnitType.Ship ? p.ShipId : p.TerminalId) == unit.Id)
+            .Select(p => WithDetails(p)!)
+            .ToList());
+
     private static Problem? WithDetails(Problem? problem)
     {
         if (problem is null)

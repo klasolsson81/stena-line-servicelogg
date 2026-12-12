@@ -4,7 +4,8 @@ using Servicelogg.Api.Repositories;
 
 namespace Servicelogg.Api.Services;
 
-public class ProblemService(IProblemRepository problems, IDepartureRepository departures, TimeProvider timeProvider)
+public class ProblemService(
+    IProblemRepository problems, IDepartureRepository departures, IUnitRepository units, TimeProvider timeProvider)
     : IProblemService
 {
     // The server sets everything but the four fields from the form: the unit and the creator from the token, and the
@@ -68,4 +69,8 @@ public class ProblemService(IProblemRepository problems, IDepartureRepository de
             ? problems.FindOpenOnUnitAsync(id, unit, cancellationToken)
             : Task.FromResult<Problem?>(null);
     }
+
+    public Task<UnitProblemsDto?> GetOpenAsync(
+        CurrentUser user, UnitQuery query, CancellationToken cancellationToken) =>
+        Task.FromResult<UnitProblemsDto?>(new(UnitType.Ship, 0, units.ToString()!, null, []));
 }

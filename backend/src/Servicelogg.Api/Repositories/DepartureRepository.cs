@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Servicelogg.Api.Data;
+using Servicelogg.Api.Domain;
 
 namespace Servicelogg.Api.Repositories;
 
@@ -12,4 +13,7 @@ public class DepartureRepository(AppDbContext db) : IDepartureRepository
             .OrderBy(d => d.ArrivesAt)
             .Select(d => (int?)d.Id)
             .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<Departure?> FindCurrentAsync(int shipId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        Task.FromResult<Departure?>(null);
 }

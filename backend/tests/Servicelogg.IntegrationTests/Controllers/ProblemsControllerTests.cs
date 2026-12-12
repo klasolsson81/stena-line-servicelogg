@@ -448,6 +448,7 @@ public class ProblemsControllerTests(PostgresFixture postgres)
     // The answer is the same as for a problem that does not exist, so it does not tell that the problem is there.
     [Theory]
     [Trait("Abuse", "MB-1.1")]
+    [Trait("Krav", "AK-1.2.3")]
     [InlineData(SeedAccounts.MalinLind, Nordvind, Sydvind)]
     [InlineData(SeedAccounts.MalinLind, Nordvind, Gothenburg)]
     [InlineData(SeedAccounts.HenrikBerg, Nordvind, Sydvind)]

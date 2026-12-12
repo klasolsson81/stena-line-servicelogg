@@ -40,4 +40,7 @@ public class ProblemRepository(AppDbContext db) : IProblemRepository
         .Include(p => p.ResolvedDeparture!.ToTerminal)
         .Include(p => p.CreatedBy)
         .Include(p => p.ClosedBy);
+
+    public Task<List<Problem>> ListOpenOnUnitAsync(Unit unit, CancellationToken cancellationToken) =>
+        Task.FromResult(new List<Problem>());
 }

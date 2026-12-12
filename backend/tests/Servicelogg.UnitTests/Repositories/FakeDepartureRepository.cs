@@ -1,3 +1,4 @@
+using Servicelogg.Api.Domain;
 using Servicelogg.Api.Repositories;
 
 namespace Servicelogg.UnitTests.Repositories;
@@ -14,4 +15,16 @@ public class FakeDepartureRepository : IDepartureRepository
         AskedAt = now;
         return Task.FromResult(CurrentByShip.TryGetValue(shipId, out var id) ? id : (int?)null);
     }
+
+    public async Task<Departure?> FindCurrentAsync(
+        int shipId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await FindCurrentIdAsync(shipId, now, cancellationToken) is { } id
+            ? new Departure
+            {
+                Id = id,
+                Code = $"AVG-{id}",
+                FromTerminal = new Terminal { Name = "Terminal Göteborg" },
+                ToTerminal = new Terminal { Name = "Terminal Frederikshavn" },
+            }
+            : null;
 }
