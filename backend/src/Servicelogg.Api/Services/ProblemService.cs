@@ -70,7 +70,27 @@ public class ProblemService(
             : Task.FromResult<Problem?>(null);
     }
 
-    public Task<UnitProblemsDto?> GetOpenAsync(
-        CurrentUser user, UnitQuery query, CancellationToken cancellationToken) =>
-        Task.FromResult<UnitProblemsDto?>(new(UnitType.Ship, 0, units.ToString()!, null, []));
+    public async Task<UnitProblemsDto?> GetOpenAsync(
+        CurrentUser user, UnitQuery query, CancellationToken cancellationToken)
+    {
+        var unit = user.Role == Roles.RouteManager ? query.Chosen() : user.Unit;
+        if (unit is null || await units.FindNameAsync(unit, cancellationToken) is not { } name)
+        {
+            return null;
+        }
+
+        var currentDeparture = unit.Type == UnitType.Ship
+            ? await departures.FindCurrentAsync(unit.Id, timeProvider.GetUtcNow(), cancellationToken)
+            : null;
+        var open = await problems.ListOpenOnUnitAsync(unit, cancellationToken);
+
+        // Severity is stored as text, which the database would sort by the alphabet. A unit has few open problems, so
+        // they are sorted here by the enum, where Low < Medium < High (AK-1.2.1).
+        return new UnitProblemsDto(
+            unit.Type,
+            unit.Id,
+            name,
+            currentDeparture is null ? null : DepartureRefDto.Of(currentDeparture),
+            open.OrderByDescending(p => p.Severity).ThenBy(p => p.CreatedAt).Select(ProblemDto.From).ToList());
+    }
 }

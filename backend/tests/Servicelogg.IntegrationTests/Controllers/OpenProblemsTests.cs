@@ -176,7 +176,7 @@ public class OpenProblemsTests(PostgresFixture postgres)
         Assert.Equal(
             ("Ship", NordvindCurrentDeparture), (Text(ship, "unitType"), Text(ship["currentDeparture"], "code")));
         Assert.Equal(
-            ("Göteborg", "Frederikshavn"),
+            ("Terminal Göteborg", "Terminal Frederikshavn"),
             (Text(ship["currentDeparture"], "from"), Text(ship["currentDeparture"], "to")));
         Assert.Equal("Terminal", Text(terminal, "unitType"));
         Assert.Null(terminal["currentDeparture"]);

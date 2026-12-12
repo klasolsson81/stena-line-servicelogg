@@ -15,5 +15,11 @@ public class DepartureRepository(AppDbContext db) : IDepartureRepository
             .FirstOrDefaultAsync(cancellationToken);
 
     public Task<Departure?> FindCurrentAsync(int shipId, DateTimeOffset now, CancellationToken cancellationToken) =>
-        Task.FromResult<Departure?>(null);
+        db.Departures
+            .AsNoTracking()
+            .Include(d => d.FromTerminal)
+            .Include(d => d.ToTerminal)
+            .Where(d => d.ShipId == shipId && d.ArrivesAt > now)
+            .OrderBy(d => d.ArrivesAt)
+            .FirstOrDefaultAsync(cancellationToken);
 }
