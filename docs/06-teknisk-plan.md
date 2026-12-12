@@ -216,8 +216,15 @@ Koden följer modellen ovan, med de här skillnaderna från #38 och #74:
   skift i US-2.3. `canEdit` kom med US-1.3 (#76).
 - **Skiftregeln är domänklassen `ShiftRule`** (#76). `ShiftRule.HasEnded(problem, currentDepartureId, now)` säger om
   skiftet som problemet loggades under har slutat: ombord när `ReportedDepartureId` inte längre är fartygets pågående
-  avgång, i terminalen när 8 timmar eller mer har gått sedan `CreatedAt`. US-1.3 låter skaparen rätta problemet tills
-  dess, och US-2.3 markerar ett öppet problem med Hög efter det.
+  avgång, i terminalen när 8 timmar eller mer har gått sedan `CreatedAt`. De 8 timmarna är förfluten tid, oberoende av
+  sommartid: natten när sommartiden börjar slutar skiftet när klockan visar 9 timmar senare. US-1.3 låter skaparen
+  rätta problemet tills dess, och US-2.3 markerar ett öppet problem med Hög efter det.
+- **`canEdit` räknas utan egna frågor** (#76). `ProblemService.CanEdit(user, problem, currentDepartureId, now)` är
+  synkron, och tjänsten hämtar fartygets pågående avgång en gång per anrop med `CurrentDepartureIdAsync`. En lista
+  får då samma antal frågor oavsett hur många problem den har.
+- **En ändring eller stängning sparas bara om problemet fortfarande är öppet** (#76). `Problem.Status` är en
+  concurrency token, så EF Core skriver `WHERE "Status" = 'Open'`. Har en skiftledare stängt problemet efter att det
+  lästes ändras ingen rad, och svaret blir 404 som för en ändring som skickas efter stängningen.
 
 ## Arkitektur
 

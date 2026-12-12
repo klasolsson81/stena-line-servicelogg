@@ -124,7 +124,7 @@ export const problemPageTexts = {
   saved: 'Ändringarna är sparade.',
   notFound: {
     title: 'Problemet hittades inte.',
-    detail: 'Det finns inte bland de öppna problemen på din enhet.',
+    detail: 'Det finns inte, eller så ligger det utanför det du kan se.',
   } satisfies Message,
   toOverview: 'Till översikten',
   errors: {

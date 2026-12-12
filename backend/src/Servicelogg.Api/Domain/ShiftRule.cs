@@ -2,7 +2,8 @@ namespace Servicelogg.Api.Domain;
 
 // When the shift that a problem was logged in has ended (KF-11). On a ship a shift is a departure, so the shift lasts
 // while the departure the problem was reported on is the ship's current departure. A terminal has no departures, and
-// its shift is eight hours from the time the problem was created (KF-11; in the terminal an assumption).
+// its shift is eight hours from the time the problem was created (KF-11; in the terminal an assumption). The hours are
+// elapsed time in UTC, the same also on the night when summer time begins or ends.
 // US-1.3 lets the creator correct the problem until then, and US-2.3 flags a high problem that is still open after it.
 public static class ShiftRule
 {

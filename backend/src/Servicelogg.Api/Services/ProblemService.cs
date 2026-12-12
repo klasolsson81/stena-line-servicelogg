@@ -52,9 +52,14 @@ public class ProblemService(IProblemRepository problems, IDepartureRepository de
     public async Task<ProblemDto?> GetAsync(CurrentUser user, Guid id, CancellationToken cancellationToken)
     {
         var problem = await FindVisibleAsync(user, id, cancellationToken);
-        return problem is null
-            ? null
-            : ProblemDto.From(problem, await CanEditAsync(user, problem, cancellationToken));
+        if (problem is null)
+        {
+            return null;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var currentDepartureId = await CurrentDepartureIdAsync(user, now, cancellationToken);
+        return ProblemDto.From(problem, CanEdit(user, problem, currentDepartureId, now));
     }
 
     // Only the four fields of the form change. The unit, the departure, the creator, the time and the status stay
@@ -70,7 +75,8 @@ public class ProblemService(IProblemRepository problems, IDepartureRepository de
             return ProblemResult.NotFound;
         }
 
-        if (!await CanEditAsync(user, problem, cancellationToken))
+        var now = timeProvider.GetUtcNow();
+        if (!CanEdit(user, problem, await CurrentDepartureIdAsync(user, now, cancellationToken), now))
         {
             return ProblemResult.Forbidden;
         }
@@ -80,36 +86,32 @@ public class ProblemService(IProblemRepository problems, IDepartureRepository de
         problem.Location = request.Location!;
         problem.Severity = request.Severity!.Value;
         problem.Description = request.Description!;
-        await problems.SaveChangesAsync(cancellationToken);
-        return ProblemResult.Done(ProblemDto.From(problem, canEdit: true));
+
+        // A shift leader may have closed the problem since it was read. It is then not changed, and the answer is the
+        // 404 that a change sent after the close gets.
+        return await problems.SaveIfStillOpenAsync(cancellationToken)
+            ? ProblemResult.Done(ProblemDto.From(problem, canEdit: true))
+            : ProblemResult.NotFound;
     }
 
     // An open problem may be changed by a shift leader, and by the staff member who created it until the shift has
     // ended (US-1.3, KF-6, KF-11). Staff and shift leaders only ever get the open problems on their own unit, and the
-    // route manager changes nothing.
-    private async Task<bool> CanEditAsync(CurrentUser user, Problem problem, CancellationToken cancellationToken)
-    {
-        if (problem.Status != ProblemStatus.Open || user.Role == Roles.RouteManager)
-        {
-            return false;
-        }
+    // route manager changes nothing. It asks nothing, so a list of problems needs no query per problem: the list asks
+    // for the current departure once with CurrentDepartureIdAsync and passes it for every problem.
+    private static bool CanEdit(CurrentUser user, Problem problem, int? currentDepartureId, DateTimeOffset now) =>
+        problem.Status == ProblemStatus.Open
+        && (user.Role == Roles.ShiftLeader
+            || (user.Role == Roles.Staff
+                && problem.CreatedById == user.Id
+                && !ShiftRule.HasEnded(problem, currentDepartureId, now)));
 
-        if (user.Role == Roles.ShiftLeader)
-        {
-            return true;
-        }
-
-        if (problem.CreatedById != user.Id)
-        {
-            return false;
-        }
-
-        var now = timeProvider.GetUtcNow();
-        var currentDepartureId = problem.ShipId is { } shipId
-            ? await departures.FindCurrentIdAsync(shipId, now, cancellationToken)
+    // The current departure of the user's ship. Only staff on a ship need it for CanEdit, since a shift leader's right
+    // does not end with the shift and a terminal's shift is counted in hours.
+    private async Task<int?> CurrentDepartureIdAsync(
+        CurrentUser user, DateTimeOffset now, CancellationToken cancellationToken) =>
+        user is { Role: Roles.Staff, Unit: { Type: UnitType.Ship } ship }
+            ? await departures.FindCurrentIdAsync(ship.Id, now, cancellationToken)
             : null;
-        return !ShiftRule.HasEnded(problem, currentDepartureId, now);
-    }
 
     // The route manager sees the whole route, also the closed problems. Staff and shift leaders see the open problems
     // on their own unit (#33). A user who is neither sees nothing.

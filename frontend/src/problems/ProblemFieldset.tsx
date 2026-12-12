@@ -33,7 +33,8 @@ interface ProblemFieldsetProps extends ProblemFieldRefs {
   readOnly?: boolean;
 }
 
-// The four fields of a problem, the same in V-3 Logga problem and V-4 Problem.
+// The four fields of a problem, the same in V-3 Logga problem and V-4 Problem. Read-only, it shows the
+// problem without what only filling in needs: the required marks, the hints and the safety notice.
 export function ProblemFieldset({
   answers,
   onChange,
@@ -53,10 +54,13 @@ export function ProblemFieldset({
         choices={categoryChoices}
         value={answers.category}
         onChange={(category) => onChange({ ...answers, category })}
+        required={!readOnly}
         note={
-          <Notice icon={<Info aria-hidden="true" size={24} />}>
-            <MessageText message={texts.safetyNotice} />
-          </Notice>
+          readOnly ? undefined : (
+            <Notice icon={<Info aria-hidden="true" size={24} />}>
+              <MessageText message={texts.safetyNotice} />
+            </Notice>
+          )
         }
         error={errors.category}
         firstRef={categoryRef}
@@ -65,10 +69,10 @@ export function ProblemFieldset({
         ref={locationRef}
         label={texts.labels.location}
         name="location"
-        required
+        required={!readOnly}
         maxLength={maxLengths.location}
         autoComplete="off"
-        hint={texts.locationHint}
+        hint={readOnly ? undefined : texts.locationHint}
         value={answers.location}
         onChange={(event) => onChange({ ...answers, location: event.target.value })}
         error={errors.location}
@@ -80,6 +84,7 @@ export function ProblemFieldset({
         choices={severityChoices}
         value={answers.severity}
         onChange={(severity) => onChange({ ...answers, severity })}
+        required={!readOnly}
         error={errors.severity}
         firstRef={severityRef}
       />
@@ -87,9 +92,9 @@ export function ProblemFieldset({
         ref={descriptionRef}
         label={texts.labels.description}
         name="description"
-        required
+        required={!readOnly}
         maxLength={maxLengths.description}
-        hint={texts.descriptionHint}
+        hint={readOnly ? undefined : texts.descriptionHint}
         value={answers.description}
         onChange={(event) => onChange({ ...answers, description: event.target.value })}
         error={errors.description}
