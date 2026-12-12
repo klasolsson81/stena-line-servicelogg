@@ -4,13 +4,16 @@
 #
 #   .\scripts\mata.ps1
 #   .\scripts\mata.ps1 -BaseUrl http://localhost:5080
+#   .\scripts\mata.ps1 -OutFile matning-utdata\mata.txt
 #
 # The script only reads, apart from one login (POST /api/auth/login), which the API stores a refresh token for. The
 # figures come from GET /api/metrics, which counts them from the problems in the database. The open problems are read
 # from GET /api/problems, to tell how many of them have a shift that is still running and so cannot be judged yet.
 param(
     [string] $BaseUrl = 'https://servicelogg-demo-api.onrender.com',
-    [string] $Email = 'eva.nyman@servicelogg.test'
+    [string] $Email = 'eva.nyman@servicelogg.test',
+    # Writes the same text to this file as well, and creates its folder. matning-utdata/ is in .gitignore.
+    [string] $OutFile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,6 +28,17 @@ $HighOpenOverShiftGoal = 5
 $ReductionGoal = 50
 $TerminalShiftHours = 8
 
+if ($OutFile) {
+    $folder = Split-Path -Parent $OutFile
+    if ($folder) { New-Item -ItemType Directory -Force $folder | Out-Null }
+    Set-Content -Path $OutFile -Value $null -Encoding UTF8
+}
+
+function Write-Line([string] $Text = '') {
+    Write-Host $Text
+    if ($OutFile) { Add-Content -Path $OutFile -Value $Text -Encoding UTF8 }
+}
+
 $Work = Join-Path ([IO.Path]::GetTempPath()) 'servicelogg-mata'
 New-Item -ItemType Directory -Force $Work | Out-Null
 
@@ -34,21 +48,47 @@ function Invoke-Api {
     param([string] $Method, [string] $Path, [string] $Token, [string] $BodyFile)
 
     $responseFile = Join-Path $Work 'response.json'
-    $arguments = @('-s', '--max-time', '120', '-o', $responseFile, '-w', '%{http_code}', '-X', $Method)
+    $headerFile = Join-Path $Work 'headers.txt'
+    $arguments = @('-s', '--max-time', '120', '-o', $responseFile, '-D', $headerFile, '-w', '%{http_code}', '-X', $Method)
     $arguments += $CertificateCheck
     if ($Token) { $arguments += @('-H', "Authorization: Bearer $Token") }
     if ($BodyFile) { $arguments += @('-H', 'Content-Type: application/json', '-d', "@$BodyFile") }
     $arguments += "$BaseUrl$Path"
 
-    Remove-Item $responseFile -ErrorAction SilentlyContinue
+    Remove-Item $responseFile, $headerFile -ErrorAction SilentlyContinue
     # curl.exe, not curl, which is an alias for Invoke-WebRequest in Windows PowerShell 5.1.
     $status = & curl.exe @arguments
-    if ([int]$status -ne 200) { throw "$Method $Path gav $status." }
-    [IO.File]::ReadAllText($responseFile, [Text.Encoding]::UTF8)
+    if ($LASTEXITCODE -ne 0) { throw "Kunde inte nå $BaseUrl (curl $LASTEXITCODE)." }
+
+    $retryAfter = if (Test-Path $headerFile) {
+        Select-String -Path $headerFile -Pattern '^Retry-After:\s*(\d+)' | Select-Object -First 1
+    }
+    [pscustomobject]@{
+        Status = [int]$status
+        Body = $(if (Test-Path $responseFile) { [IO.File]::ReadAllText($responseFile, [Text.Encoding]::UTF8) } else { '' })
+        RetryAfter = $(if ($retryAfter) { [int]$retryAfter.Matches[0].Groups[1].Value } else { 0 })
+    }
+}
+
+# Calls the API, and waits for Retry-After and tries once more when the API says 429 (the ceiling of #45).
+function Invoke-Checked {
+    param([string] $Method, [string] $Path, [string] $Token, [string] $BodyFile, [string] $Explanation)
+
+    $response = Invoke-Api -Method $Method -Path $Path -Token $Token -BodyFile $BodyFile
+    if ($response.Status -eq 429) {
+        Write-Line "Taket för anrop är nått. Väntar $($response.RetryAfter) sekunder (Retry-After)."
+        Start-Sleep -Seconds $response.RetryAfter
+        $response = Invoke-Api -Method $Method -Path $Path -Token $Token -BodyFile $BodyFile
+    }
+    if ($response.Status -ne 200) {
+        $reason = if ($Explanation) { " $Explanation" } else { '' }
+        throw "$Method $Path gav $($response.Status).$reason"
+    }
+    $response.Body
 }
 
 function Get-Json([string] $Path, [string] $Token) {
-    Invoke-Api -Method GET -Path $Path -Token $Token | ConvertFrom-Json
+    Invoke-Checked -Method GET -Path $Path -Token $Token | ConvertFrom-Json
 }
 
 function Format-Percent($Ratio) {
@@ -64,22 +104,24 @@ function Format-Goal($Ratio, [double] $Goal, [string] $Direction) {
 }
 
 $started = [DateTimeOffset]::UtcNow
-Write-Host "Mätning av M-1 och M-2"
-Write-Host "Adress:   $BaseUrl"
-Write-Host "Dator:    $($env:COMPUTERNAME), $([Environment]::OSVersion.VersionString), PowerShell $($PSVersionTable.PSVersion)"
-Write-Host "Tid:      $($started.ToString('yyyy-MM-dd HH:mm:ss')) UTC"
-Write-Host ''
+Write-Line "Mätning av M-1 och M-2"
+Write-Line "Adress:   $BaseUrl"
+Write-Line "Dator:    $($env:COMPUTERNAME), $([Environment]::OSVersion.VersionString), PowerShell $($PSVersionTable.PSVersion)"
+Write-Line "Tid:      $($started.ToString('yyyy-MM-dd HH:mm:ss')) UTC"
+Write-Line ''
 
 # The free plan puts the API to sleep after 15 minutes without traffic (docs/drift). Wakes it, so that the first real call does not run into the time limit.
-Write-Host 'Väcker API:t (GET /health) ...'
-Invoke-Api -Method GET -Path '/health' | Out-Null
+Write-Line 'Väcker API:t (GET /health) ...'
+Invoke-Checked -Method GET -Path '/health' | Out-Null
 
 $loginFile = Join-Path $Work 'login.json'
 # WriteAllText writes UTF-8 without a BOM, also in Windows PowerShell 5.1.
 [IO.File]::WriteAllText($loginFile, (@{ email = $Email; password = $Password } | ConvertTo-Json -Compress))
-$token = (Invoke-Api -Method POST -Path '/api/auth/login' -BodyFile $loginFile | ConvertFrom-Json).accessToken
+$token = (Invoke-Checked -Method POST -Path '/api/auth/login' -BodyFile $loginFile `
+    -Explanation "Kontrollera kontot ($Email) och lösenordet." | ConvertFrom-Json).accessToken
 
-$raw = Invoke-Api -Method GET -Path '/api/metrics' -Token $token
+$raw = Invoke-Checked -Method GET -Path '/api/metrics' -Token $token `
+    -Explanation 'Mätvärdena kräver rollen Ruttansvarig.'
 $metrics = $raw | ConvertFrom-Json
 $to = ([DateTime]$metrics.to).ToUniversalTime()
 $from = ([DateTime]$metrics.from).ToUniversalTime()
@@ -110,22 +152,22 @@ $m1a = $metrics.fixedWithinShift
 $m1b = $metrics.highOpenOverShift
 $recurrence = $metrics.recurringProblems
 
-Write-Host ''
-Write-Host "Perioden: $($from.ToString('yyyy-MM-dd HH:mm')) till $($to.ToString('yyyy-MM-dd HH:mm')) UTC (30 dygn)"
-Write-Host ''
-Write-Host 'M-1 Åtgärdat inom ett skift'
-Write-Host "  Åtgärdade inom skiftet:         $($m1a.count) av $($m1a.total) = $(Format-Percent $m1a), målet $(Format-Goal $m1a $FixedWithinShiftGoal 'atLeast')"
-Write-Host "  Hög öppna över ett skift:       $($m1b.count) av $($m1b.total) = $(Format-Percent $m1b), målet $(Format-Goal $m1b $HighOpenOverShiftGoal 'atMost')"
-Write-Host "  Öppna problem under perioden:   $open, varav $undecided med ett skift som pågår och inte är avgjorda än"
-Write-Host ''
-Write-Host "M-2 Upprepade anmälningar (föregående period från $(([DateTime]$recurrence.previousFrom).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')) UTC)"
+Write-Line ''
+Write-Line "Perioden: $($from.ToString('yyyy-MM-dd HH:mm')) till $($to.ToString('yyyy-MM-dd HH:mm')) UTC (30 dygn)"
+Write-Line ''
+Write-Line 'M-1 Åtgärdat inom ett skift'
+Write-Line "  Åtgärdade inom skiftet:         $($m1a.count) av $($m1a.total) = $(Format-Percent $m1a), målet $(Format-Goal $m1a $FixedWithinShiftGoal 'atLeast')"
+Write-Line "  Hög öppna över ett skift:       $($m1b.count) av $($m1b.total) = $(Format-Percent $m1b), målet $(Format-Goal $m1b $HighOpenOverShiftGoal 'atMost')"
+Write-Line "  Öppna problem under perioden:   $open, varav $undecided med ett skift som pågår och inte är avgjorda än"
+Write-Line ''
+Write-Line "M-2 Upprepade anmälningar (föregående period från $(([DateTime]$recurrence.previousFrom).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')) UTC)"
 foreach ($ship in $recurrence.ships) {
-    Write-Host ("  {0,-14} före {1,3}, nu {2,3} = {3}, återkommande kombinationer {4} före och {5} nu, {6} anmälningar i topp fem" -f
+    Write-Line ("  {0,-14} före {1,3}, nu {2,3} = {3}, återkommande kombinationer {4} före och {5} nu, {6} anmälningar i topp fem" -f
         $ship.shipName, $ship.reduction.before, $ship.reduction.now, (Format-Percent $ship.reduction),
         $ship.recurringCombinations, $ship.recurringCombinationsNow, $ship.topFiveReports)
 }
 $total = $recurrence.reduction
-Write-Host "  Hela rutten:   före $($total.before), nu $($total.now) = $(Format-Percent $total), målet $(Format-Goal $total $ReductionGoal 'atLeast')"
-Write-Host ''
-Write-Host 'Svaret från GET /api/metrics:'
-Write-Host $raw
+Write-Line "  Hela rutten:   före $($total.before), nu $($total.now) = $(Format-Percent $total), målet $(Format-Goal $total $ReductionGoal 'atLeast')"
+Write-Line ''
+Write-Line 'Svaret från GET /api/metrics:'
+Write-Line $raw
