@@ -29,15 +29,5 @@ public class ProblemRepository(AppDbContext db) : IProblemRepository
         _ => throw new ArgumentOutOfRangeException(nameof(unit), unit.Type, "A unit is a ship or a terminal."),
     };
 
-    // What ProblemDto shows: the unit's name, the departures' codes and terminals, and the people's names.
-    private IQueryable<Problem> WithDetails() => db.Problems
-        .AsNoTracking()
-        .Include(p => p.Ship)
-        .Include(p => p.Terminal)
-        .Include(p => p.ReportedDeparture!.FromTerminal)
-        .Include(p => p.ReportedDeparture!.ToTerminal)
-        .Include(p => p.ResolvedDeparture!.FromTerminal)
-        .Include(p => p.ResolvedDeparture!.ToTerminal)
-        .Include(p => p.CreatedBy)
-        .Include(p => p.ClosedBy);
+    private IQueryable<Problem> WithDetails() => db.Problems.AsNoTracking().IncludeDetails();
 }
