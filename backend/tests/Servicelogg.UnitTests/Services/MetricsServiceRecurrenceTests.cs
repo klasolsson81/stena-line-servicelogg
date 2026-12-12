@@ -182,17 +182,17 @@ public class MetricsServiceRecurrenceTests
 
     private static Problem Problem(
         int? shipId, ProblemCategory category, string location, DateTimeOffset createdAt, int? terminalId = null) => new()
-    {
-        Id = Guid.NewGuid(),
-        ShipId = shipId,
-        TerminalId = terminalId,
-        ReportedDepartureId = shipId is null ? null : 101,
-        Category = category,
-        Location = location,
-        Severity = ProblemSeverity.Medium,
-        Description = "Trasig läslampa",
-        Status = ProblemStatus.Open,
-        CreatedById = "malin",
-        CreatedAt = createdAt,
-    };
+        {
+            Id = Guid.NewGuid(),
+            ShipId = shipId,
+            TerminalId = terminalId,
+            ReportedDepartureId = shipId is null ? null : 101,
+            Category = category,
+            Location = location,
+            Severity = ProblemSeverity.Medium,
+            Description = "Trasig läslampa",
+            Status = ProblemStatus.Open,
+            CreatedById = "malin",
+            CreatedAt = createdAt,
+        };
 }
