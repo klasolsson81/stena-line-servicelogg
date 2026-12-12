@@ -432,7 +432,7 @@ efterhand. XSS måste därför stoppas av andra lager, se [G-3](hotmodell.md#g-3
 Login, refresh och logout går att anropa utan access token. Taket `auth` begränsar hur många anrop en klient får göra
 mot dem (#45, MB-4.1). Det är ASP.NET Cores inbyggda rate limiter (`AddRateLimiter` och `UseRateLimiter`) med ett fast
 fönster, registrerad i `Setup/RateLimitSetup.cs`. `AuthController` har `[EnableRateLimiting("auth")]`, så taket gäller
-bara de tre endpointerna. `/health` och resten av API:t har inget tak.
+bara de tre endpointerna. Den publika sidan har ett eget tak (nedan), och `/health` och resten av API:t har inget.
 
 - **Fem anrop per fönster.** `RateLimit:Auth:PermitLimit` (5) och `RateLimit:Auth:Window` (`00:01:00`) står i
   `appsettings.json` och prövas vid start, som `RefreshToken:Lifetime`: noll eller mindre stoppar API:t innan det rör
@@ -453,6 +453,19 @@ bara de tre endpointerna. `/health` och resten av API:t har inget tak.
   En klient hinner alltså låsa högst ett konto per fönster.
 - **Per klient.** Taket räknas på klientens adress (`HttpContext.Connection.RemoteIpAddress`). Ett tak för alla
   tillsammans skulle låta en enda klient stänga inloggningen för hela personalen.
+
+**Taket för den publika sidan.** `PublicDeparturesController` har `[EnableRateLimiting("public")]` (#57, MB-3.2). Det
+är samma sorts tak som `auth`, med ett fast fönster och klienten räknad på samma adress, men med egna värden och egen
+räkning. En passagerare över det publika taket kan alltså fortfarande logga in, och tvärtom. Listan och detaljen delar
+taket.
+
+- **300 anrop per minut.** `RateLimit:Public:PermitLimit` (300) och `RateLimit:Public:Window` (`00:01:00`) står i
+  `appsettings.json` och prövas vid start på samma sätt som `RateLimit:Auth`. Taket är högt eftersom passagerarna
+  ombord troligen delar fartygets publika adress bakom NAT, och då räknas de som en klient. Ett besök på V-10 kostar två
+  anrop, listan och detaljen, så 300 räcker för omkring 150 passagerare som öppnar sidan samma minut. En enskild
+  klient stoppas ändå vid fem anrop per sekund i genomsnitt.
+- **Över taket** blir svaret detsamma som för `auth`: 429 med `Retry-After` och en ProblemDetails. V-10 visar då sin
+  felruta med *Försök igen*.
 
 **Klientens adress hos Render.** API:t ser inte klientens adress direkt, utan adressen till plattformens proxy.
 Proxyerna lägger till adresser sist i `X-Forwarded-For`, men de tar inte bort det som klienten själv har skickat i
