@@ -94,6 +94,6 @@ function LoadError({
 function messageFor(error: Error, errorTexts: QueryStateProps<unknown>['errorTexts']) {
   if (!(error instanceof ApiError)) return texts.failed;
   if (error.status === null) return error.message;
-  if (error.status === 400) return errorTexts?.[400] ?? texts.rejected;
-  return errorTexts?.[error.status] ?? error.message;
+  if (error.status === 400) return errorTexts?.[400] || texts.rejected;
+  return errorTexts?.[error.status] || error.message;
 }
