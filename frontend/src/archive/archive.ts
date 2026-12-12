@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { apiFetch } from '../lib/apiClient';
-import type { Problem, ProblemCategory } from '../problems/problem';
+import { problemCategories, type Problem, type ProblemCategory } from '../problems/problem';
 
 // PagedResult<ProblemDto> in the API.
 interface ArchivePage {
@@ -28,6 +28,37 @@ export const defaultFilters: ArchiveFilters = {
   status: '',
   period: '365',
 };
+
+const periods: ArchivePeriod[] = ['30', '365', 'all'];
+const closedStatuses = ['Fixed', 'CannotBeFixedOnboard'] as const;
+
+// The filters in the address, so that they are there when the user comes back to the archive. What is not a
+// filter, or has a value that does not exist, is left out, and the filter then stands on its default.
+export function filtersFromSearch(search: URLSearchParams): ArchiveFilters {
+  const category = search.get('category');
+  const status = search.get('status');
+  const period = search.get('period');
+  const unit = search.get('unit');
+  return {
+    q: search.get('q') ?? defaultFilters.q,
+    unit: unit !== null && /^(ship|terminal):[1-9]\d*$/.test(unit) ? unit : defaultFilters.unit,
+    category: problemCategories.find((known) => known === category) ?? defaultFilters.category,
+    status: closedStatuses.find((known) => known === status) ?? defaultFilters.status,
+    period: periods.find((known) => known === period) ?? defaultFilters.period,
+  };
+}
+
+// Only what differs from the defaults, so that the address of an untouched archive is /archive.
+export function searchFromFilters(filters: ArchiveFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const key of Object.keys(defaultFilters) as (keyof ArchiveFilters)[]) {
+    if (filters[key] !== defaultFilters[key]) params.set(key, filters[key]);
+  }
+  return params;
+}
+
+export const sameFilters = (a: ArchiveFilters, b: ArchiveFilters) =>
+  searchFromFilters(a).toString() === searchFromFilters(b).toString();
 
 const pageSize = 20;
 const dayInMilliseconds = 24 * 60 * 60 * 1000;
@@ -63,7 +94,12 @@ export function useArchive(filters: ArchiveFilters) {
         ? last.page + 1
         : undefined,
     select: (data) => ({
-      problems: data.pages.flatMap((page) => page.items),
+      // A problem that was closed while the user was paging has moved, and can be on two pages.
+      problems: [
+        ...new Map(
+          data.pages.flatMap((page) => page.items).map((item) => [item.id, item]),
+        ).values(),
+      ],
       totalCount: data.pages.at(-1)!.totalCount,
     }),
   });

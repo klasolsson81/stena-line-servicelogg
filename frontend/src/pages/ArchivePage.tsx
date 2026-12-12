@@ -1,6 +1,12 @@
 import { Info } from 'lucide-react';
-import { useState } from 'react';
-import { defaultFilters, useArchive, type ArchiveFilters } from '../archive/archive';
+import { useSearchParams } from 'react-router';
+import {
+  filtersFromSearch,
+  sameFilters,
+  searchFromFilters,
+  useArchive,
+  type ArchiveFilters,
+} from '../archive/archive';
 import { ArchiveFilterForm } from '../archive/ArchiveFilterForm';
 import { ArchiveTable } from '../archive/ArchiveTable';
 import { archiveTexts } from '../archive/texts';
@@ -13,18 +19,35 @@ import { ReadOnlyNotice } from '../components/ReadOnlyNotice';
 import { Skeleton } from '../components/Skeleton';
 
 export function ArchivePage() {
-  const [filters, setFilters] = useState<ArchiveFilters>(defaultFilters);
+  const [search, setSearch] = useSearchParams();
+  const filters = filtersFromSearch(search);
   const archive = useArchive(filters);
+
+  // The filters are in the address, so that they are there when the user comes back. Searching for the same thing
+  // again fetches it again, since the address does not change and nothing else would.
+  const searchFor = (next: ArchiveFilters) => {
+    if (sameFilters(next, filters)) void archive.refetch();
+    else setSearch(searchFromFilters(next));
+  };
 
   return (
     <Page title={archiveTexts.title}>
       <ReadOnlyNotice>{archiveTexts.readOnly}</ReadOnlyNotice>
       <p className="text-text-muted">{archiveTexts.intro}</p>
-      <ArchiveFilterForm filters={filters} onSearch={setFilters} />
-      <QueryState query={archive} skeleton={<Skeleton className="h-64 w-full" />}>
+      {/* A new key shows the filters of the address when the user goes back or forward. */}
+      <ArchiveFilterForm key={search.toString()} filters={filters} onSearch={searchFor} />
+      {/* The heading below is made new at every search, which a screen reader does not announce. This stays. */}
+      <p role="status" className="sr-only">
+        {archive.data ? archiveTexts.hits(archive.data.totalCount) : ''}
+      </p>
+      <QueryState
+        query={archive}
+        skeleton={<Skeleton className="h-64 w-full" />}
+        errorTexts={{ 400: archiveTexts.invalidSearch }}
+      >
         {({ problems, totalCount }) => (
           <section aria-labelledby="archive-hits" className="flex flex-col gap-4">
-            <h2 id="archive-hits" aria-live="polite" className="text-lg font-bold">
+            <h2 id="archive-hits" className="text-lg font-bold">
               {archiveTexts.hits(totalCount)}
             </h2>
             {problems.length === 0 ? (

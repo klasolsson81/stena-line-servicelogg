@@ -27,9 +27,13 @@ public class ArchiveService(IArchiveRepository archive) : IArchiveService
             query.ShipId,
             query.TerminalId,
             query.From is { } from ? StartOfDay(from) : null,
-            // To is a whole day, so the period ends where the next day starts.
-            query.To is { } to ? StartOfDay(to.AddDays(1)) : null);
+            EndOfPeriod(query.To));
     }
+
+    // To is a whole day, so the period ends where the next day starts. The last day that a date can be has no next
+    // day, and the period then has no end.
+    private static DateTimeOffset? EndOfPeriod(DateOnly? to) =>
+        to is { } day && day != DateOnly.MaxValue ? StartOfDay(day.AddDays(1)) : null;
 
     private static DateTimeOffset StartOfDay(DateOnly day) =>
         new(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);

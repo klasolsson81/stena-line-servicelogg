@@ -53,7 +53,10 @@ export function ArchiveFilterForm({
           maxLength={100}
         />
       </div>
+      {/* A select takes its value from defaultValue only when it is made, so it is made again when the units that
+          the address may name have arrived. */}
       <SelectField
+        key={`${ships.isSuccess}-${terminals.isSuccess}`}
         label={texts.unit}
         name="unit"
         defaultValue={filters.unit}

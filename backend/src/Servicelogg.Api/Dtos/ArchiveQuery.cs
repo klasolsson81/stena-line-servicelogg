@@ -21,7 +21,7 @@ public sealed record ArchiveQuery : IValidatableObject
     public ProblemCategory? Category { get; init; }
 
     // Fixed or CannotBeFixedOnboard. Without it both are in the archive.
-    [ModelBinder(typeof(EnumNameBinder<ProblemStatus>))]
+    [ModelBinder(typeof(ClosedStatusBinder))]
     public ProblemStatus? Status { get; init; }
 
     [Range(1, int.MaxValue)]
@@ -43,6 +43,13 @@ public sealed record ArchiveQuery : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        // Postgres refuses the NUL character in text, which would be a 500, and a control character is never
+        // something to search for.
+        if (Q is not null && Q.Any(char.IsControl))
+        {
+            yield return new("The search text must not contain control characters.", [nameof(Q)]);
+        }
+
         if (Status == ProblemStatus.Open)
         {
             yield return new("Open problems are not in the archive.", [nameof(Status)]);

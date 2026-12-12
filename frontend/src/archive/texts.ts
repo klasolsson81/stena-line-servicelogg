@@ -1,6 +1,6 @@
 // Microcopy from the prototype's V-8 (docs/05-design/prototyp).
 export const archiveTexts = {
-  title: 'Arkiv och sök',
+  title: 'Arkiv: stängda problem',
   readOnly:
     'Arkivet är skrivskyddat: stängda problem kan inte ändras eller öppnas igen. Inget raderas.',
   intro: 'Sök bland alla stängda problem på rutten, minst ett år bakåt.',
@@ -29,6 +29,7 @@ export const archiveTexts = {
   showing: (shown: number, total: number) => `Visar ${shown} av ${total}`,
   showMore: 'Visa fler',
   showingMore: 'Hämtar fler …',
+  invalidSearch: 'Sökningen gick inte att göra. Ändra sökvillkoren och försök igen.',
   moreFailed: 'Det gick inte att hämta fler träffar.',
   empty: 'Inga stängda problem matchar sökningen.',
   table: {
