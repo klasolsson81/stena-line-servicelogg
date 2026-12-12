@@ -4,6 +4,61 @@ Säkerhetstesterna av appen och deras resultat. Testerna körs bara mot vår ege
 mot Stena Lines system. Säkerhetsgenomgången av den driftsatta appen
 ([#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17)) lägger till sina fynd och lagningar här.
 
+## Omfattning
+
+Omfattningen för säkerhetsgranskningen i #17. Skriven den 12 december 2026, före den första körningen mot den
+driftsatta appen.
+
+### Vad
+
+| Mål | Adress |
+|---|---|
+| API i drift | `https://servicelogg-demo-api.onrender.com` |
+| Frontend i drift | `https://servicelogg-demo-web.onrender.com` |
+| API lokalt | `http://localhost:5080`, med en egen PostgreSQL 17 i Docker på 127.0.0.1 |
+
+- **Version.** När omfattningen skrevs var `main` på commit `00529aa`, och den senast driftsatta commiten var `7dcef86`
+  (körning [49019952313](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49019952313) av
+  `deploy.yml`). Driftsättningen av `00529aa` väntade på CI. Varje körning mot driften anger vilken commit som var
+  driftsatt, läst från den senaste lyckade körningen av `deploy.yml`.
+- **Ingår inte.** Stena Lines system, sidor och appar. Renders egna tjänster: dashboarden, Renders API, deploy hooks
+  och databasen direkt. Databasen nås bara genom vårt API. Inte heller Cloudflare eller GitHub granskas.
+
+### När
+
+Den 12 och den 13 december 2026, fram till leveransen klockan 23:59 den 13 december. Efter-körningen görs när
+lagningarna är driftsatta, inom samma fönster.
+
+### Hur
+
+- **curl utan `-k`**, så att certifikatet kontrolleras, genom [`scripts/sakerhetstest.ps1`](../scripts/sakerhetstest.ps1)
+  och de påhittade testkontona i seeden.
+- **OWASP ZAP baseline**, som bara är passiv, mot de två adresserna i drift:
+  `docker run --rm -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t <adress>`.
+- **Verktyg som bara läser repot:** `dotnet list package --vulnerable --include-transitive`, `npm audit`, Dependabot
+  och CodeQL genom `gh api`, och `gitleaks detect` på hela historiken.
+- **Läsande anrop och ZAP körs först.** Anrop som skriver till databasen i drift, till exempel att logga ett problem,
+  körs först när Klas har godkänt dem, eftersom demon och mätningen i
+  [#16](https://github.com/klasolsson81/stena-line-servicelogg/issues/16) använder samma databas.
+- **Taket för inloggningen** ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)) prövas med så få
+  anrop som behövs för att få 429, också med en ny `X-Forwarded-For` i varje anrop.
+- **Ett hål räknas som fynd först när det är bevisat med curl**, också när ett AI-verktyg har föreslagit det.
+
+### Görs inte
+
+- Ingen lasttest, ingen DoS, ingen aktiv ZAP-skanning och ingen fuzzing med många anrop.
+- Ingen åtkomst till Renders dashboard, miljövariabler, connection strings eller deploy hooks, och granskaren startar
+  inga driftsättningar.
+- Inga riktiga personuppgifter eller lösenord. Tokens skrivs aldrig ut, varken i terminalen, i dokumentet eller i
+  PR:er.
+
+### Om driften går sönder
+
+Svarar `/health` med 5xx, eller svarar API:t inte alls efter att ha vaknat, stoppas alla körningar. Granskaren
+rapporterar tid och det senaste anropet till orkestratorn och Klas och gör ingenting själv hos Render. Granskningen
+fortsätter först när Klas säger till. Att API:t somnar efter 15 minuter utan trafik och det första anropet tar upp
+till en minut räknas inte som att driften har gått sönder.
+
 ## Behörigheten
 
 Testmatrisen för behörigheten ([#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)) prövar att
