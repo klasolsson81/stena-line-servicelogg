@@ -214,8 +214,8 @@ uppskattning.
   ([körningen](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49088704347)). Därför är UptimeRobot
   aktiv reserv, se nästa punkt.
 - **Reserven är aktiv.** Klas startade den 13 december 2026 en monitor hos UptimeRobot, en gratis tjänst utanför
-  GitHub, som anropar `/health` var 5:e minut. Den anropar bara den publika adressen och har ingen hemlighet. Monitorn
-  pausas efter bedömningen. Förbehållet om Renders policy nedan gäller den också.
+  GitHub, som anropar `/health` var 5:e minut. Den anropar bara den publika adressen och behöver ingen hemlighet.
+  Monitorn pausas efter bedömningen. Förbehållet om Renders policy nedan gäller den också.
 - **Timmarna.** Gratisnivån ger 750 timmar per månad och arbetsyta, och bara tjänster som kör räknas
   ([Free](https://render.com/docs/free), hämtad 12 dec 2026). Ett API som aldrig somnar kör alla timmar i en månad (744 i
   en månad på 31 dagar, egen uträkning), så det ryms bara med en enda gratis Web Service i arbetsytan. Frontenden är en
