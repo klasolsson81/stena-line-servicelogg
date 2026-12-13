@@ -63,8 +63,8 @@ Alla tre ligger i Frankfurt, så att API:t når databasen över det privata nät
   GitHub Actions efter grön CI (se [Driftsätta en ändring](#driftsätta-en-ändring)).
 
 Adresserna står på tre ställen i `render.yaml`: `Frontend__Origin`, `VITE_API_URL` och `connect-src`. Ger Render en
-tjänst en annan adress än ovan, för att namnet är upptaget, ändras de, och adressen i
-[`keep-awake.yml`](../.github/workflows/keep-awake.yml).
+tjänst en annan adress än ovan, för att namnet är upptaget, ändras de, adressen i
+[`keep-awake.yml`](../.github/workflows/keep-awake.yml) och adressen i monitorn hos UptimeRobot.
 
 ## Hemligheter och miljövariabler
 

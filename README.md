@@ -204,7 +204,8 @@ Hur varje del fungerar står i punkterna under tabellen.
 | Missbrukstester | 124 testfall i backend märkta `[Trait("Abuse", …)]`, 13 enhetstester och 111 integrationstester, och 4 i frontenden med MB-id i namnet. Alla 20 kriterier i MB-1–MB-8 har minst ett test | `dotnet test --filter "Abuse~MB"` lokalt 13 dec 2026 på `aa25314`. Vilka tester som täcker varje kriterium står i [säkerhetsgranskningen](docs/sakerhet.md#missbruksberättelser-och-tester) |
 | Tester per krav | Alla 39 acceptanskriterier, varav 29 i Must-storyna, har minst ett test märkt `[Trait("Krav", …)]` | Räknat per kriterium 13 dec 2026 på `aa25314` |
 | ZAP baseline, passiv | Före lagningarna: API:t 0 hög, 0 medel, 1 låg och 1 information, webben 0, 0, 5 och 5. Efter: API:t 0, 0, 0 och 1, webben 0, 0, 5 och 5. Ingen regel gav FAIL, och larmen som är kvar är bedömda | Före 12 dec 2026 21:41–21:49 UTC och efter 13 dec 02:49–02:51 UTC, mot driften. [Före](docs/sakerhet.md#zap-baseline-före-lagningarna) och [efter](docs/sakerhet.md#zap-baseline-efter-lagningarna) |
-| Sårbara paket | 0 före och 0 efter, enligt `dotnet list package --vulnerable --include-transitive`, `npm audit`, Dependabot och CodeQL | Före 12 dec 2026 och efter 13 dec 04:17 UTC, se [Verktygen](docs/sakerhet.md#verktygen) |
+| Sårbara paket | 0 före och 0 efter, enligt `dotnet list package --vulnerable --include-transitive`, `npm audit` och Dependabot | Före 12 dec 2026 och efter 13 dec 04:17 UTC, se [Verktygen](docs/sakerhet.md#verktygen) |
+| CodeQL | 0 öppna larm före och efter | Före 12 dec 2026 och efter 13 dec 04:17 UTC, se [Verktygen](docs/sakerhet.md#verktygen) |
 | Fynd i granskningen | F-1–F-5, alla lagade, var och en med ett test som var rött före lagningen | 12–13 dec 2026, se [Fynd](docs/sakerhet.md#fynd) |
 | Hemligheter i historiken | `gitleaks detect`: inga läckor i 553 commits | 13 dec 2026 12:22 UTC på `aa25314` |
 | M-1 | 37,5 % åtgärdade inom ett skift (målet är minst 80 %), och 75,0 % av Hög-problemen öppna över ett skift (målet är högst 5 %) | 12 dec 2026 21:15 UTC i driften, se [Mätvärden](#mätvärden) |
@@ -436,7 +437,7 @@ testdatan och är ingen hemlighet. Databasen har bara lösenordets hash, och lö
 | Ruttansvarig | `eva.nyman@servicelogg.test` | Hela rutten |
 | Passagerare | Ingen inloggning. Den publika avgångssidan finns på `/departures` | |
 
-Seeden har ett konto per roll och enhet, och alla står i [den tekniska planen](docs/06-teknisk-plan.md#databasen).
+Seeden har minst ett konto per roll och enhet, och alla står i [den tekniska planen](docs/06-teknisk-plan.md#databasen).
 Vad varje roll får göra och se står i [behörighetsmatrisen](docs/06-teknisk-plan.md#behörighetsmatris). Efter fem fel
 lösenord är kontot låst i fem minuter, och samma klient får 429 på sjätte inloggningsförsöket i samma fönster på en
 minut, se [Inloggningen](#inloggningen).
