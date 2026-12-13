@@ -132,7 +132,7 @@ Version 1.0 levererar hela kärnan mot problemmeningen i [#30]:
 - **Spårbarhet utan radering** säkras via roll- och tidsstyrd rättning (US-1.3) och obligatorisk stängningsnotering till arkivet (US-2.1).
 - **Upprepade fel och uppföljning** löses med topp fem återkommande problem per fartyg (US-3.1) och sökbart arkiv (US-3.2).
 
-Därtill finns de fyra Could-storyerna på plats, 39 acceptanskriterier och samtliga 20 kriterier i MB-1–MB-8 täckta av automatiserade tester (`[Trait("Krav", …)]` och `[Trait("Abuse", …)]` i backend, och MB-5.2 med ett komponenttest i frontenden), samt en driftsatt demo på `https://servicelogg-demo-web.onrender.com` och en genomgång i [demovideon](https://youtu.be/4buzJreChps) ([#19], [#155]).
+Därtill finns de fyra Could-storyerna på plats, 39 acceptanskriterier och samtliga 20 kriterier i MB-1–MB-8 täckta av automatiserade tester (`[Trait("Krav", …)]` och `[Trait("Abuse", …)]` i backend, och MB-5.2 med ett komponenttest i frontenden), samt en driftsatt demo på `https://servicelogg-demo-web.onrender.com` och en genomgång i [demovideon](https://youtu.be/sSdlaPJuk5E) ([#19], [#155]).
 
 ### Vad mätresultaten i #16 faktiskt visar
 Mätningen mot den driftsatta appen den 12 december kl. 21:15 UTC (`GET /api/metrics`, [#144]) gav:
