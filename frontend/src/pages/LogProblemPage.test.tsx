@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { getSession } from '../auth/session';
@@ -120,6 +120,16 @@ async function fillIn(user: UserEvent, answers: Answers = cabin) {
   if (answers.description) {
     await user.type(screen.getByRole('textbox', { name: 'Beskrivning' }), answers.description);
   }
+}
+
+// V-3 has a live region of its own, so the receipt is the status that is there once V-3 has been left.
+async function findReceipt() {
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('heading', { level: 1, name: 'Logga problem' }),
+    ).not.toBeInTheDocument(),
+  );
+  return screen.findByRole('status');
 }
 
 async function save(user: UserEvent) {
@@ -480,7 +490,7 @@ describe('Logga problem (V-3)', () => {
     await fillIn(user);
     await save(user);
 
-    expect(await screen.findByRole('status')).toHaveFocus();
+    expect(await findReceipt()).toHaveFocus();
   });
 
   it('leder inte tillbaka till det skickade formuläret vid Bakåt efter sparandet', async () => {
@@ -491,7 +501,7 @@ describe('Logga problem (V-3)', () => {
     await openFormFromOverview(user);
     await fillIn(user);
     await save(user);
-    await screen.findByRole('status');
+    await findReceipt();
 
     await act(() => router.navigate(-1));
 
@@ -510,7 +520,7 @@ describe('Logga problem (V-3)', () => {
     await openFormFromOverview(user);
     await fillIn(user);
     await save(user);
-    await screen.findByRole('status');
+    await findReceipt();
     await openFormFromOverview(user);
 
     await act(() => router.navigate(-1));
@@ -527,7 +537,7 @@ describe('Logga problem (V-3)', () => {
     await openFormFromOverview(user);
     await fillIn(user);
     await save(user);
-    await screen.findByRole('status');
+    await findReceipt();
     await openFormFromOverview(user);
     await user.click(screen.getByRole('button', { name: 'Logga ut' }));
     await screen.findByRole('heading', { level: 1, name: 'Logga in' });
@@ -590,7 +600,7 @@ describe('Logga problem (V-3)', () => {
     await fillIn(user);
     await save(user);
 
-    const receipt = await screen.findByRole('status');
+    const receipt = await findReceipt();
     expect(receipt).toHaveTextContent('Loggat 9 dec. 14:32 på Terminal Göteborg.');
     expect(receipt).not.toHaveTextContent('avgången');
   });
@@ -609,7 +619,7 @@ describe('Logga problem (V-3)', () => {
     });
     await save(user);
 
-    await screen.findByRole('status');
+    await findReceipt();
     expect(sentBody(fetchMock)).toEqual({
       category: 'Other',
       location: 'Café däck 7',
