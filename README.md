@@ -77,7 +77,7 @@ designen och den tekniska planen finns.
 | [GitHub Project](https://github.com/users/klasolsson81/projects/3) | Backlogen med vyerna Board, Epics, Roadmap och Must |
 | [Klickbar prototyp](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/) | Huvudflödet för varje roll att klicka igenom, påhittad data ([#32](https://github.com/klasolsson81/stena-line-servicelogg/issues/32)) |
 | [Driftsatt app](https://servicelogg-demo-web.onrender.com) | Påhittad data på Render, med inloggning. Första anropet kan ta en minut om API:t sover ([#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47), [docs/drift.md](docs/drift.md)) |
-| Demovideo | Länkas här i Del B ([#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19)) |
+| [Demovideo](https://youtu.be/4buzJreChps) | AI-producerad trailer på 3:40, olistad på YouTube utan inloggning. Skärmarna visar appen, inspelad lokalt med påhittad data och samma kod som i drift. Hur den gjordes står i [docs/demovideo.md](docs/demovideo.md) ([#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19)) |
 | Version 1.0 | Taggas i Del B ([#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20)) |
 
 ## Plan
@@ -351,6 +351,7 @@ stena-line-servicelogg/
 │   ├── 05-design/               # skisser, wireframes och den klickbara prototypen
 │   ├── 06-teknisk-plan.md
 │   ├── ai-logg.md
+│   ├── demovideo.md             # hur demovideon gjordes, med AI-märkning och krediter
 │   ├── drift.md                 # driften hos Render: tjänster, hemligheter och steg
 │   ├── hotmodell.md
 │   ├── sakerhet.md              # säkerhetstesterna och deras resultat
