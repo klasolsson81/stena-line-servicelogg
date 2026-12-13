@@ -9,8 +9,8 @@ byggfas där lösningen byggdes, testades och driftsattes.
 > **Status: version 1.0 levereras 13 december 2026.** Alla åtta Must-stories och de fyra önskvärda (Could) är
 > byggda, testade och driftsatta, och alla 20 kriterier i missbruksberättelserna har tester. Appen körs med påhittad
 > data på [servicelogg-demo-web.onrender.com](https://servicelogg-demo-web.onrender.com), med
-> [ett testkonto per roll](#testkonton). Taggen `v1.0` sätts på merge-commiten för
-> [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20). Designbesluten och avvägningarna står i
+> [ett testkonto per roll](#testkonton). Taggen `v1.0` sätts på den sista merge-commiten på `main` före inlämningen.
+> Designbesluten och avvägningarna står i
 > [reflektionen](docs/reflektion.md). Backlogen finns i
 > [GitHub Project](https://github.com/users/klasolsson81/projects/3), och skärmdumpar av vyerna vid båda leveranserna i
 > [`docs/board/`](docs/board/).
@@ -95,8 +95,8 @@ designen och den tekniska planen finns.
 | [`docs/`](docs/) | Förstudien, driften, mätningen, säkerhetsgranskningen, demovideon och reflektionen |
 | [Klickbar prototyp](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/) | Huvudflödet för varje roll att klicka igenom, påhittad data ([#32](https://github.com/klasolsson81/stena-line-servicelogg/issues/32)) |
 | [Driftsatt app](https://servicelogg-demo-web.onrender.com) | Påhittad data på Render, med inloggning. Första anropet kan ta en minut om API:t sover ([#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47), [docs/drift.md](docs/drift.md)) |
-| [Demovideo](https://youtu.be/4buzJreChps) | AI-producerad trailer på 3:40, olistad på YouTube utan inloggning. Skärmarna visar appen, inspelad lokalt med påhittad data från `2ec1c6e`, med samma kod som `9e1adc8` i drift den 13 december. Hur den gjordes står i [docs/demovideo.md](docs/demovideo.md) ([#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19)) |
-| [`v1.0`](https://github.com/klasolsson81/stena-line-servicelogg/tree/v1.0) | Det som lämnas över till kunden. Taggen sätts på merge-commiten för [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20) |
+| [Demovideo](https://youtu.be/sSdlaPJuk5E) | AI-producerad trailer på 3:49, olistad på YouTube utan inloggning. Skärmarna visar appen, inspelad lokalt med påhittad data från `2ec1c6e` och, i två klipp, från `dbf3828`, som driftsattes den 13 december. Mellan de två ändrades bara översiktens bredd ([#150](https://github.com/klasolsson81/stena-line-servicelogg/issues/150)). Hur den gjordes står i [docs/demovideo.md](docs/demovideo.md) ([#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19)) |
+| [`v1.0`](https://github.com/klasolsson81/stena-line-servicelogg/tree/v1.0) | Det som lämnas över till kunden. Taggen sätts på den sista merge-commiten på `main` före inlämningen |
 
 ## Plan
 
