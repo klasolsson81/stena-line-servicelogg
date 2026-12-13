@@ -36,7 +36,8 @@ services:
         sync: false
       - key: Frontend__Origin
         value: https://servicelogg-demo-web.onrender.com
-      # Cloudflare and Render's proxy, see docs/06-teknisk-plan.md (the cap on calls).
+      # The client's address is read from Cloudflare's CF-Connecting-IP, set in appsettings.Production.json (#152). It
+      # has one address, so this limit changes nothing here. ASPNETCORE_ENVIRONMENT must stay unset (Production).
       # ASPNETCORE_FORWARDEDHEADERS_ENABLED must not be set: the API stops at start if it is.
       - key: ForwardedHeaders__ForwardLimit
         value: "2"

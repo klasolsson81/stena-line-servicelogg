@@ -474,40 +474,44 @@ taket.
   får 429 tills fönstret har gått. Ett avvisat anrop förbrukar inget i det fasta fönstret. Vid andra fel försöker den
   två gånger till.
 
-**Klientens adress hos Render.** API:t ser inte klientens adress direkt, utan adressen till plattformens proxy.
-Proxyerna lägger till adresser sist i `X-Forwarded-For`, men de tar inte bort det som klienten själv har skickat i
-headern. `UseForwardedHeaders` läser därför bara de sista adresserna, så många som
-`ForwardedHeaders:ForwardLimit` säger, med tömda `KnownProxies` och `KnownIPNetworks`, eftersom plattformens adresser
-inte är kända i förväg. En adress som klienten skriver i headern hamnar före dem och läses aldrig. Värdet prövas vid
-start och måste vara minst 1.
+**Klientens adress i drift: `CF-Connecting-IP` (#152).** API:t ser inte klientens adress direkt, utan adressen till
+plattformens proxy, så adressen läses från en header med `UseForwardedHeaders`. Headern väljs med
+`ForwardedHeaders:ForwardedForHeaderName`, som är `CF-Connecting-IP` i `appsettings.Production.json` och
+`X-Forwarded-For` i `appsettings.json`. `KnownProxies` och `KnownIPNetworks` är tomma, eftersom plattformens adresser
+inte är kända i förväg.
 
-- **Två proxyled.** Render har Cloudflare framför sin egen proxy. Cloudflare lägger till klientens adress i
-  `X-Forwarded-For`, och Renders proxy lägger till Cloudflares adress. Med `ForwardLimit` 2 blir klientens adress den
-  som Cloudflare lade till. Ett anrop med `X-Forwarded-For: 192.0.2.1` når alltså API:t som
-  `192.0.2.1, <klientens adress>, <Cloudflares adress>`. Med 1 skulle alla klienter bakom samma Cloudflare-nod dela
-  tak, och med 3 skulle klientens egen adress räknas.
-- **Källor.** Renders dokumentation för web services säger bara att lastbalanseraren avslutar TLS och skickar vidare
-  över HTTP ([render.com/docs/web-services](https://render.com/docs/web-services)). På
-  [Renders önskelista](https://feedback.render.com/features/p/send-the-correct-xforwardedfor) svarade Render i maj
-  2021 att den första adressen i listan är klientens. En kommentar på samma sida från mars 2024 och artikeln
-  [Why does request.remote_ip work on Heroku but not Render?](https://rohitpaulk.com/articles/render-rails-remote-ip)
-  (uppdaterad februari 2026, med uppmätta headers) såg i stället att Cloudflare ligger framför och att Renders proxy
-  bara lägger till adresser och behåller det som klienten skickade. Den första adressen kan alltså vara klientens egen
-  och förfalskas, och därför läser API:t de sista. Ingen av källorna är Renders egen dokumentation.
-- **Prövas i drift.** Antalet proxyled prövas mot den driftsatta appen i #17, åt båda hållen. Sex anrop med en ny
-  `X-Forwarded-For` i varje ska ge 429 på det sjätte, vilket visar att `ForwardLimit` inte är för högt. En annan klient
-  ska samtidigt få 401 och inte 429, vilket visar att det inte är för lågt (då skulle alla bakom samma Cloudflare-nod
-  dela tak). Det bevisar bara något om båda klienterna går via samma Cloudflare-adress, och två klienter på olika nät
-  når normalt Render via olika adresser. #17 jämför därför också adressen som API:t ser för ett anrop, till exempel i
-  en tillfällig loggrad med `RemoteIpAddress`, med testarens publika adress. Visar #17 ett annat antal proxyled ändras
-  `ForwardedHeaders__ForwardLimit` i Render, utan ny kod.
+- **Varför `CF-Connecting-IP`.** Enligt Cloudflares dokumentation har headern en enda adress, den som anslöt till
+  Cloudflare ([Cloudflare: HTTP request headers](https://developers.cloudflare.com/fundamentals/reference/http-request-headers/)).
+  Användare på Render rapporterar att `X-Forwarded-For` bara visar proxyadresser och att `CF-Connecting-IP` ger
+  klientens
+  ([Renders önskelista](https://feedback.render.com/features/p/send-the-correct-xforwardedfor),
+  [Renders forum](https://community.render.com/t/what-number-of-proxies-sit-in-front-of-an-express-app-deployed-on-render/35981)).
+  Ingen av källorna är Renders egen dokumentation.
+- **Antagande som prövas i drift.** Att Cloudflare skriver över en `CF-Connecting-IP` som klienten själv skickar står
+  inte på sidan ovan. Det är ett antagande, och verifieringen efter driftsättningen prövar det med sex inloggningar med
+  en varierad egen `CF-Connecting-IP`, som ska ge 429 ändå.
+- **Var API:t kör som Production.** Hos Render, eftersom `ASPNETCORE_ENVIRONMENT` inte är satt, och i docker compose
+  av samma skäl. Med compose finns ingen Cloudflare framför, så där räknas taken på containerns anslutning när headern
+  saknas, och en klient som själv sätter `CF-Connecting-IP` kan få ett nytt tak. Det gäller bara den egna datorn. Med
+  `dotnet run` (Development) och i testerna läses `X-Forwarded-For`.
+- **`ForwardLimit` spelar ingen roll** med `CF-Connecting-IP`. Headern har en adress, och `UseForwardedHeaders` läser
+  högst så många adresser som headern har. `ForwardedHeaders__ForwardLimit` i Render ändrar alltså inget.
+- **En egen `X-Forwarded-For` läses inte** när `CF-Connecting-IP` är vald, och ger varken ny adress eller nytt tak.
+  `ClientAddressHeaderTests` prövar det, och att olika `CF-Connecting-IP` har var sitt tak.
+- **Accepterad risk.** Når någon API:t utan att gå genom Cloudflare kan klienten själv sätta `CF-Connecting-IP` och få
+  ett nytt tak för varje anrop. Observerat: svaren från `servicelogg-demo-api.onrender.com` har Cloudflares headers
+  (`cf-cache-status`, `Server: cloudflare`). Render dokumenterar inte om API:t kan nås på något annat sätt. Flyttas
+  API:t till en plattform utan Cloudflare framför, måste inställningen ändras.
+- **Tomt värde** stoppar API:t vid start, eftersom ingen adress då skulle läsas.
 - **Inte `ASPNETCORE_FORWARDEDHEADERS_ENABLED`.** Variabeln är det vanliga rådet för .NET bakom en proxy, men den
-  får inte sättas här. Med `true` lägger hosten in en egen `UseForwardedHeaders` först i pipelinen, med samma
-  inställningar. Den läser plattformens adresser, och den i `Program.cs` läser sedan adressen som klienten skrev
-  själv, så en ny `X-Forwarded-For` i varje anrop ger ett nytt tak. API:t stoppar därför vid start om
-  `ForwardedHeaders_Enabled` är `true`.
-- **Lokalt** finns ingen proxy, så där kan en egen `X-Forwarded-For` ge en ny adress och ett nytt tak. Det gäller
-  bara den egna datorn.
+  får inte sättas här. Med `true` lägger hosten in en egen `UseForwardedHeaders` först i pipelinen, och den i
+  `Program.cs` läser sedan en adress till. API:t stoppar därför vid start om `ForwardedHeaders_Enabled` är `true`.
+
+**Första lösningen (#45, #57), ersatt i #152.** Först lästes `X-Forwarded-For` med `ForwardLimit` 2, eftersom en artikel
+och en kommentar på Renders önskelista beskrev två proxyled, Cloudflare och Renders proxy, som lägger till adresser sist
+i headern. Granskningen i #17 visade att en klient inte nådde taket i drift med den lösningen (F-5): 310 och 620 anrop
+mot den publika sidan gav inget 429, och logout fick 204 strax efter ett 429. Orsaken är inte bevisad, eftersom loggen i
+Render inte lästes. Hypotesen är att kedjan har ett proxyled till, så att API:t läste en Cloudflare-adress som varierar.
 
 Ordningen i pipelinen: `UseForwardedHeaders` först, så att allt efter det ser klientens adress. Sedan felhanteringen
 och `UseCors`, och därefter `UseRateLimiter`, så att ett 429 har CORS-headern och frontenden kan läsa det (#43).
