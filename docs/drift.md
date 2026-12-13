@@ -63,8 +63,8 @@ Alla tre ligger i Frankfurt, så att API:t når databasen över det privata nät
   GitHub Actions efter grön CI (se [Driftsätta en ändring](#driftsätta-en-ändring)).
 
 Adresserna står på tre ställen i `render.yaml`: `Frontend__Origin`, `VITE_API_URL` och `connect-src`. Ger Render en
-tjänst en annan adress än ovan, för att namnet är upptaget, ändras de, och adressen i
-[`keep-awake.yml`](../.github/workflows/keep-awake.yml).
+tjänst en annan adress än ovan, för att namnet är upptaget, ändras de, adressen i
+[`keep-awake.yml`](../.github/workflows/keep-awake.yml) och adressen i monitorn hos UptimeRobot.
 
 ## Hemligheter och miljövariabler
 
@@ -196,7 +196,7 @@ Deploy latest commit.
   `Seed:ResetDemoData` eller `warn` för det viktiga.
 - **`/health`:** `GET https://servicelogg-demo-api.onrender.com/health` svarar 200 och texten `Healthy` utan inloggning.
   Det är samma adress som Render använder för att se att tjänsten lever, och som
-  [`keep-awake.yml`](../.github/workflows/keep-awake.yml) anropar.
+  [`keep-awake.yml`](../.github/workflows/keep-awake.yml) och monitorn hos UptimeRobot anropar.
 - **Status:** Render → tjänsten → Events visar driftsättningar och omstarter.
 
 ## Gratisnivåns gränser
@@ -208,18 +208,23 @@ uppskattning.
 
 - **API:t somnar** efter 15 minuter utan trafik, och nästa anrop väntar cirka en minut medan det startar
   ([Free](https://render.com/docs/free), hämtad 12 dec 2026). Ett schemalagt workflow,
-  [`keep-awake.yml`](../.github/workflows/keep-awake.yml), anropar `/health` var 10:e minut. Det har `permissions: {}`,
-  har ingen hemlighet och slutar anropa efter 2026-12-31.
+  [`keep-awake.yml`](../.github/workflows/keep-awake.yml), ska anropa `/health` var 10:e minut. Det har
+  `permissions: {}`, har ingen hemlighet och slutar anropa efter 2026-12-31. GitHub kör schemat när det hinner, och
+  workflowet har bara körts schemalagt en gång, kl. 08:44 UTC den 13 december 2026
+  ([körningen](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49088704347)). Därför är UptimeRobot
+  aktiv reserv, se nästa punkt.
+- **Reserven är aktiv.** Klas startade den 13 december 2026 en monitor hos UptimeRobot, en gratis tjänst utanför
+  GitHub, som anropar `/health` var 5:e minut. Den anropar bara den publika adressen och behöver ingen hemlighet.
+  Monitorn pausas efter bedömningen. Förbehållet om Renders policy nedan gäller den också.
 - **Timmarna.** Gratisnivån ger 750 timmar per månad och arbetsyta, och bara tjänster som kör räknas
   ([Free](https://render.com/docs/free), hämtad 12 dec 2026). Ett API som aldrig somnar kör alla timmar i en månad (744 i
   en månad på 31 dagar, egen uträkning), så det ryms bara med en enda gratis Web Service i arbetsytan. Frontenden är en
   Static Site och räknas inte som en körande tjänst. Skapa ingen fler gratis Web Service i samma arbetsyta.
 - **Render förbjuder inte anropen, men tillåter dem inte uttryckligen heller.** Villkoren och dokumentationen nämner
   varken att hålla en tjänst vaken eller att den som gör det bryter mot något (hämtade 12 dec 2026). Policyn om
-  godtagbar användning förbjuder att kringgå begränsningar och att belasta tjänsten oskäligt. Ett anrop var tionde
-  minut är en liten last (uppskattning), men Render avgör själv hur policyn tolkas och kan stänga av ett konto. Därför är
-  det en demo-lösning med slutdatum. Reserven är en gratis tjänst som UptimeRobot, eller att starta API:t för hand före
-  demon (det tar en minut).
+  godtagbar användning förbjuder att kringgå begränsningar och att belasta tjänsten oskäligt. Ett anrop var femte
+  eller tionde minut är en liten last (uppskattning), men Render avgör själv hur policyn tolkas och kan stänga av ett
+  konto. Därför är det en demo-lösning med slutdatum.
 - **Databasen** tas bort 30 dagar efter att den skapades, efter ytterligare 14 dagar att uppgradera. Den har 1 GB, ingen
   säkerhetskopia, och bara en gratis databas får finnas i arbetsytan ([Free](https://render.com/docs/free), hämtad 12
   dec 2026). Det räcker för leveransen och presentationen, och datan är påhittad och skapas om av seeden. En ny databas
@@ -244,7 +249,7 @@ från min dator och är enstaka mätningar, inte ett prestandatest.
 | CORS | Ett preflight-anrop från `https://servicelogg-demo-web.onrender.com` får `access-control-allow-origin` med just den adressen. Från `https://evil.example` blir svaret 204 utan något `access-control-allow-origin`. |
 | Frontendens headers | `Content-Security-Policy` med `script-src 'self'` och `connect-src` bara mot API:t, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` och `Referrer-Policy: no-referrer`. HTTP omdirigeras med 301 till HTTPS. |
 | Djuplänkar | `/archive` och `/problems/abc` svarar 200 `text/html` (rewrite till `index.html`). Utan inloggning visar webbläsaren inloggningssidan, utan fel i konsolen, så CSP:n stoppar inte appen. |
-| `keep-awake.yml` | En körning med `workflow_dispatch` blev grön ([49011291429](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49011291429)) och anropade `/health`, så anropet och slutdatumet fungerar. Den schemalagda körningen har däremot inte kommit: 1,5 timme efter mergen fanns ingen körning med `event: schedule` i repot, fast workflowen är aktiv, cron-uttrycket giltigt och Actions på. Orsaken är inte fastställd. GitHub kallar schemat *best effort* och släpper körningar när det är belastat, särskilt på hela och tiondels minuter, så uttrycket byttes från `*/10` till `4,14,24,34,44,54`. Att det löser det är inte bevisat. |
+| `keep-awake.yml` | En körning med `workflow_dispatch` blev grön ([49011291429](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49011291429)) och anropade `/health`, så anropet och slutdatumet fungerar. Den schemalagda körningen hade däremot inte kommit: 1,5 timme efter mergen fanns ingen körning med `event: schedule` i repot, fast workflowen är aktiv, cron-uttrycket giltigt och Actions på. Orsaken är inte fastställd. GitHub kallar schemat *best effort* och släpper körningar när det är belastat, särskilt på hela och tiondels minuter, så uttrycket byttes från `*/10` till `4,14,24,34,44,54`. Att det löser det är inte bevisat. Efter bytet har workflowet körts schemalagt en enda gång, kl. 08:44 UTC den 13 december ([körningen](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49088704347)), och ingen gång till fram till kl. 12:25 UTC. Därför är UptimeRobot aktiv reserv, se [Gratisnivåns gränser](#gratisnivåns-gränser). |
 | Kallstart | 28,4 s från anropet till svaret (`curl -w`, `/health` 200), en mätning kl. 19:20 UTC. Renders logg visar att den gamla instansen stängdes och att en ny lyssnade 23 s senare. Nästa anrop tog 0,16 s. Gratisnivån anger cirka en minut ([Free](https://render.com/docs/free)). |
 | Databasen | Seeden finns i drift: listorna ovan har avgångar och problem. Databasen nås bara internt, så det går inte att mäta utifrån. |
 
@@ -261,8 +266,9 @@ från min dator och är enstaka mätningar, inte ett prestandatest.
   ([verifieringen](sakerhet.md#verifieringen-av-152-i-drift)). Adressen som API:t ser är inte mätt direkt, eftersom det
   kräver en tillfällig loggrad.
 
-**Inför en demo:** schemat är best effort, och ett API som somnar tar nästan en halv minut att väcka (mätt ovan). Anropa
-`/health` en stund före demon, eller starta körningen av [`keep-awake.yml`](../.github/workflows/keep-awake.yml) för hand
+**Inför en demo:** monitorn hos UptimeRobot håller API:t vaket så länge den är igång, och schemat i
+[`keep-awake.yml`](../.github/workflows/keep-awake.yml) är best effort. Ett API som somnar tar nästan en halv minut att
+väcka (mätt ovan). Anropa därför `/health` en stund före demon, eller starta körningen av `keep-awake.yml` för hand
 (Actions → Keep awake → Run workflow), och kontrollera att svaret är snabbt innan någon tittar.
 
 **Noterat till #17, och inte lagat här:**

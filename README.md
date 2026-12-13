@@ -1,15 +1,19 @@
 # Servicelogg per avgång
 
 **Ett enkelt sätt att logga serviceproblem per avgång, lämna över dem mellan skift och se vad som återkommer.**
-Uppdragsgivaren är driftchefen för ombordservice i ett fiktivt case inspirerat av Stena Line. Arbetet görs i två
-faser: först en förstudie där verksamheten, användarna och problemet kartläggs innan någon kod skrivs, sedan en
-byggfas där lösningen byggs, testas och driftsätts.
+Uppdragsgivaren är driftchefen för ombordservice i ett fiktivt case inspirerat av Stena Line. Arbetet gjordes i två
+faser: först en förstudie där verksamheten, användarna och problemet kartlades innan någon kod skrevs, sedan en
+byggfas där lösningen byggdes, testades och driftsattes.
 
 > [!NOTE]
-> **Status: förstudien (Del A) är klar, och byggfasen (Del B) pågår 7–13 december 2026. Ingen kod till lösningen är
-> skriven än.** Förstudiens dokument finns i [`docs/`](docs/) och skärmdumparna av GitHub Project vid leveransen i
-> [`docs/board/`](docs/board/). Backlogen och aktuell status för varje del finns i
-> [GitHub Project](https://github.com/users/klasolsson81/projects/3). Lösningen ska vara driftsatt 13 december.
+> **Status: version 1.0 levereras 13 december 2026.** Alla åtta Must-stories och de fyra önskvärda (Could) är
+> byggda, testade och driftsatta, och alla 20 kriterier i missbruksberättelserna har tester. Appen körs med påhittad
+> data på [servicelogg-demo-web.onrender.com](https://servicelogg-demo-web.onrender.com), med
+> [ett testkonto per roll](#testkonton). Taggen `v1.0` sätts på merge-commiten för
+> [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20). Designbesluten och avvägningarna står i
+> [reflektionen](docs/reflektion.md). Backlogen finns i
+> [GitHub Project](https://github.com/users/klasolsson81/projects/3), och skärmdumpar av vyerna vid båda leveranserna i
+> [`docs/board/`](docs/board/).
 
 > [!IMPORTANT]
 > Fiktivt case i kursen Objektorienterad programmering, avancerad, vid NBI/Handelsakademin. Caset är inspirerat av
@@ -68,18 +72,31 @@ designen och den tekniska planen finns.
 | [06 Teknisk plan](docs/06-teknisk-plan.md) | Domänmodell, arkitektur, API-endpoints, behörighetsmatris och mätvärden | [#9](https://github.com/klasolsson81/stena-line-servicelogg/issues/9), [#33](https://github.com/klasolsson81/stena-line-servicelogg/issues/33), [#34](https://github.com/klasolsson81/stena-line-servicelogg/issues/34) |
 | [Hotmodell](docs/hotmodell.md) | Vad som skyddas, var förtroendegränserna går och de största hoten, länkad från 06 | [#35](https://github.com/klasolsson81/stena-line-servicelogg/issues/35) |
 | [AI-logg](docs/ai-logg.md) | Vad AI användes till och vad som ändrades | [#10](https://github.com/klasolsson81/stena-line-servicelogg/issues/10) |
-| [Reflektion](docs/reflektion.md) | Designbesluten, vad kundsvaren ändrade, avvägningarna och resultatet | [#18](https://github.com/klasolsson81/stena-line-servicelogg/issues/18) |
 | [Board](docs/board/) | Skärmdumpar av varje vy i GitHub Project vid varje leverans | [#11](https://github.com/klasolsson81/stena-line-servicelogg/issues/11), [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20) |
+
+### Byggfasen
+
+| Del | Innehåll | Issue |
+|---|---|---|
+| [Backend](backend/) | .NET 10 Web API med inloggning, roller och dataavgränsning, med enhets- och integrationstester | [#25](https://github.com/klasolsson81/stena-line-servicelogg/issues/25), [#26](https://github.com/klasolsson81/stena-line-servicelogg/issues/26) |
+| [Frontend](frontend/) | Appen för personal, skiftledare och ruttansvarig, och den publika avgångssidan, med komponenttester | [#25](https://github.com/klasolsson81/stena-line-servicelogg/issues/25) |
+| Produktens user stories | US-1.1–US-3.4, alla åtta Must och fyra Could, med minst ett test per acceptanskriterium | [#71](https://github.com/klasolsson81/stena-line-servicelogg/issues/71), [#72](https://github.com/klasolsson81/stena-line-servicelogg/issues/72), [#73](https://github.com/klasolsson81/stena-line-servicelogg/issues/73) |
+| [Drift](docs/drift.md) | Render, hemligheterna, driftsättningen efter grön CI och hur API:t hålls vaket | [#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47), [#15](https://github.com/klasolsson81/stena-line-servicelogg/issues/15), [#14](https://github.com/klasolsson81/stena-line-servicelogg/issues/14) |
+| [Mätning](docs/matning.md) | M-1 och M-2 uppmätta i den driftsatta appen, och hur mätningen upprepas | [#16](https://github.com/klasolsson81/stena-line-servicelogg/issues/16) |
+| [Säkerhet](docs/sakerhet.md) | Behörighetstestet med curl, granskningen i drift med ZAP, fynden F-1–F-5 och lagningarna | [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17) |
+| [Demovideo](docs/demovideo.md) | Hur demovideon gjordes, med AI-märkning och krediter | [#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19) |
+| [Reflektion](docs/reflektion.md) | Designbesluten, vad kundsvaren ändrade, avvägningarna och resultatet | [#18](https://github.com/klasolsson81/stena-line-servicelogg/issues/18) |
 
 ### Länkar
 
 | Länk | Status |
 |---|---|
 | [GitHub Project](https://github.com/users/klasolsson81/projects/3) | Backlogen med vyerna Board, Epics, Roadmap och Must |
+| [`docs/`](docs/) | Förstudien, driften, mätningen, säkerhetsgranskningen, demovideon och reflektionen |
 | [Klickbar prototyp](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/) | Huvudflödet för varje roll att klicka igenom, påhittad data ([#32](https://github.com/klasolsson81/stena-line-servicelogg/issues/32)) |
 | [Driftsatt app](https://servicelogg-demo-web.onrender.com) | Påhittad data på Render, med inloggning. Första anropet kan ta en minut om API:t sover ([#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47), [docs/drift.md](docs/drift.md)) |
 | [Demovideo](https://youtu.be/4buzJreChps) | AI-producerad trailer på 3:40, olistad på YouTube utan inloggning. Skärmarna visar appen, inspelad lokalt med påhittad data från `2ec1c6e`, med samma kod som `9e1adc8` i drift den 13 december. Hur den gjordes står i [docs/demovideo.md](docs/demovideo.md) ([#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19)) |
-| Version 1.0 | Taggas i Del B ([#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20)) |
+| [`v1.0`](https://github.com/klasolsson81/stena-line-servicelogg/tree/v1.0) | Det som lämnas över till kunden. Taggen sätts på merge-commiten för [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20) |
 
 ## Plan
 
@@ -107,7 +124,7 @@ Produktens epics är [#71](https://github.com/klasolsson81/stena-line-servicelog
 serviceproblem, [#72](https://github.com/klasolsson81/stena-line-servicelogg/issues/72) E2 Överlämning och stängning
 av problem och [#73](https://github.com/klasolsson81/stena-line-servicelogg/issues/73) E3 Analys, arkiv och
 passagerarmeddelanden. De har user stories och missbruksberättelser som sub-issues
-([#7](https://github.com/klasolsson81/stena-line-servicelogg/issues/7)) och byggs i Del B. Leveranserna samlas i
+([#7](https://github.com/klasolsson81/stena-line-servicelogg/issues/7)) och byggdes i Del B. Leveranserna samlas i
 [#11](https://github.com/klasolsson81/stena-line-servicelogg/issues/11) (förstudien) och
 [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20) (version 1.0).
 
@@ -161,7 +178,7 @@ Hela kedjan per story står i [spårbarhetstabellen](docs/04-user-stories.md#sp�
 
 ## Teknik
 
-Byggfasen pågår. Varje del byggs i issuet som står i tabellen, och detaljerna beskrivs i den
+Varje del byggdes i issuet som står i tabellen, och detaljerna beskrivs i den
 [tekniska planen](docs/06-teknisk-plan.md).
 
 | Del | Teknik | Issue |
@@ -176,7 +193,26 @@ Byggfasen pågår. Varje del byggs i issuet som står i tabellen, och detaljerna
 
 ## Kvalitet och säkerhet
 
-Planerat för byggfasen. Prioriteten för varje del står på issuet.
+Sammanställningen visar på ett ställe hur lösningen håller. Varje siffra har datumet då den togs fram och en källa.
+Hur varje del fungerar står i punkterna under tabellen.
+
+| Vad | Resultat | Datum och källa |
+|---|---|---|
+| Enhetstester | 299, alla gröna | CI på `main` för `aa25314`, [körningen 49107960251](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49107960251) 13 dec 2026 12:11 UTC. Så körs de: [Köra testerna](#köra-testerna) |
+| Integrationstester | 551, alla gröna, mot API:t i minnet och en egen PostgreSQL 17 i Testcontainers | Samma körning |
+| Frontendtester | 370 i 20 filer, alla gröna, med Vitest och Testing Library | Samma körning, och `npm test` lokalt 13 dec 2026 |
+| Missbrukstester | 124 testfall i backend märkta `[Trait("Abuse", …)]`, 13 enhetstester och 111 integrationstester, och 4 i frontenden med MB-id i namnet. Alla 20 kriterier i MB-1–MB-8 har minst ett test | `dotnet test --filter "Abuse~MB"` lokalt 13 dec 2026 på `aa25314`. Vilka tester som täcker varje kriterium står i [säkerhetsgranskningen](docs/sakerhet.md#missbruksberättelser-och-tester) |
+| Tester per krav | Alla 39 acceptanskriterier, varav 29 i Must-storyna, har minst ett test märkt `[Trait("Krav", …)]` | Räknat per kriterium 13 dec 2026 på `aa25314` |
+| ZAP baseline, passiv | Före lagningarna: API:t 0 hög, 0 medel, 1 låg och 1 information, webben 0, 0, 5 och 5. Efter: API:t 0, 0, 0 och 1, webben 0, 0, 5 och 5. Ingen regel gav FAIL, och larmen som är kvar är bedömda | Före 12 dec 2026 21:41–21:49 UTC och efter 13 dec 02:49–02:51 UTC, mot driften. [Före](docs/sakerhet.md#zap-baseline-före-lagningarna) och [efter](docs/sakerhet.md#zap-baseline-efter-lagningarna) |
+| Sårbara paket | 0 före och 0 efter, enligt `dotnet list package --vulnerable --include-transitive`, `npm audit` och Dependabot | Före 12 dec 2026 och efter 13 dec 04:17 UTC, se [Verktygen](docs/sakerhet.md#verktygen) |
+| CodeQL | 0 öppna larm före och efter | Före 12 dec 2026 och efter 13 dec 04:17 UTC, se [Verktygen](docs/sakerhet.md#verktygen) |
+| Fynd i granskningen | F-1–F-5, alla lagade, var och en med ett test som var rött före lagningen | 12–13 dec 2026, se [Fynd](docs/sakerhet.md#fynd) |
+| Hemligheter i historiken | `gitleaks detect`: inga läckor i 553 commits | 13 dec 2026 12:22 UTC på `aa25314` |
+| M-1 | 37,5 % åtgärdade inom ett skift (målet är minst 80 %), och 75,0 % av Hög-problemen öppna över ett skift (målet är högst 5 %) | 12 dec 2026 21:15 UTC i driften, se [Mätvärden](#mätvärden) |
+| M-2 | 28,0 % färre upprepade anmälningar på hela rutten (målet är minst 50 %) | Samma mätning |
+
+Antalet tester gäller också taggen `v1.0`, eftersom ändringarna efter `aa25314` bara rör dokumentationen. CI kör alla
+tester igen på varje push till `main`.
 
 - **CI på varje PR** ([#13](https://github.com/klasolsson81/stena-line-servicelogg/issues/13)). Backend: restore,
   `dotnet format --verify-no-changes`, build och test. Frontend: `npm ci`, lint, Prettier, test och build. Rulesetet
@@ -246,7 +282,8 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
 - **Säkerhetsgranskningen** ([#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17)). Den
   driftsatta appen och appen lokalt prövades med curl, före och efter lagningarna, och med ZAP baseline. Omfattningen,
   fynden, tabellerna och vilka tester som täcker varje missbruksberättelse står i [docs/sakerhet.md](docs/sakerhet.md).
-  Skriptet `scripts/sakerhetstest.ps1` kör samma anrop igen.
+  Skriptet `scripts/sakerhetstest.ps1` kör samma anrop igen. Säkerhetstester körs bara mot den egna appen, aldrig mot
+  Stena Lines system.
 - **Taket för den publika sidan** ([#57](https://github.com/klasolsson81/stena-line-servicelogg/issues/57)). Den
   publika sidan har ett eget tak: 300 anrop per minut och klient mot `GET /api/public/departures` och detaljen
   tillsammans, i `RateLimit:Public`. Taket är högt eftersom passagerarna ombord troligen delar fartygets adress.
@@ -298,9 +335,6 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
     PR:en ändrar. Om varje fynd stoppade bygget, oavsett allvar, skulle varningarna börja ignoreras.
   - Beroendena kan också kontrolleras lokalt med `dotnet list package --vulnerable --include-transitive` i
     `backend/` och `npm audit` i `frontend/`.
-- **Säkerhetsgenomgång** ([#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17)). Den driftsatta
-  appen granskas med curl-anrop, och fynd och lagningar dokumenteras i `docs/sakerhet.md`. Säkerhetstester körs bara
-  mot den egna appen, aldrig mot Stena Lines system.
 - **Mätvärden** ([#16](https://github.com/klasolsson81/stena-line-servicelogg/issues/16)). De två mätvärdena från
   den tekniska planen är mätta i den driftsatta appen, se [Mätvärden](#mätvärden).
 
@@ -349,7 +383,7 @@ stena-line-servicelogg/
 │   ├── ISSUE_TEMPLATE/          # epic, user story, missbruksberättelse och task
 │   ├── dependabot.yml           # veckovisa uppdateringar av NuGet, npm, basimagerna och actions
 │   ├── pull_request_template.md
-│   └── workflows/               # CI på varje PR, och keep-awake för den gratis tjänsten
+│   └── workflows/               # CI på varje PR, driftsättning efter grön CI och keep-awake
 ├── backend/                     # .NET 10 Web API och dess Dockerfile
 ├── docs/
 │   ├── 01-foretaget.md
@@ -367,7 +401,7 @@ stena-line-servicelogg/
 │   ├── sakerhet.md              # säkerhetstesterna och deras resultat
 │   └── board/                   # skärmdumpar av GitHub Project
 ├── frontend/                    # React, Vite och TypeScript, och dess Dockerfile
-├── scripts/                     # säkerhetstestet med curl, för PowerShell
+├── scripts/                     # säkerhetstestet med curl och mätningen, för PowerShell
 ├── .env.example                 # mall för .env, som docker compose läser
 ├── render.yaml                  # Blueprint för driften hos Render
 ├── CLAUDE.md                    # regler för AI-assistenten i repot
@@ -378,15 +412,35 @@ stena-line-servicelogg/
 
 ## Kom igång
 
-Hela lösningen startar med [docker compose](#hela-lösningen-med-docker-compose), utan .NET och Node. För utveckling
-startas databasen och frontenden lokalt som nedan, och API:t som i [CONTRIBUTING](CONTRIBUTING.md#köra-apit-lokalt).
-Hur testerna körs står i [Köra testerna](#köra-testerna). I Del B kommer här också:
+Appen finns driftsatt på [servicelogg-demo-web.onrender.com](https://servicelogg-demo-web.onrender.com), med
+påhittad data och [testkontona](#testkonton) nedan. Första anropet kan ta upp till en minut om API:t sover, se
+[Gratisnivåns gränser](docs/drift.md#gratisnivåns-gränser).
 
-- testkonton per roll, med påhittade lösenord,
-- länken till den driftsatta appen ([#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47)).
+Lokalt startar hela lösningen med [docker compose](#hela-lösningen-med-docker-compose), utan .NET och Node. För
+utveckling startas [databasen och API:t](#databasen) och [frontenden](#starta-frontenden-lokalt) var för sig, och mer
+om API:t står i [CONTRIBUTING](CONTRIBUTING.md#köra-apit-lokalt). Hur testerna körs står i
+[Köra testerna](#köra-testerna), och hur man arbetar i repot, från issue till mergad PR, i
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-README:n kompletteras i [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20). Hur man arbetar i
-repot, från issue till mergad PR, står i [CONTRIBUTING.md](CONTRIBUTING.md).
+### Testkonton
+
+Alla konton har samma påhittade lösenord, `Servicelogg-Demo-2026`, lokalt och i den driftsatta appen. Det gäller bara
+testdatan och är ingen hemlighet. Databasen har bara lösenordets hash, och lösenordet står i
+[`SeedAccounts.cs`](backend/src/Servicelogg.Api/Data/Seed/SeedAccounts.cs).
+
+| Roll | Konto | Enhet |
+|---|---|---|
+| Personal ombord | `malin.lind@servicelogg.test` | M/S Nordvind |
+| Skiftledare ombord | `henrik.berg@servicelogg.test` | M/S Nordvind |
+| Personal i terminal | `patrik.holm@servicelogg.test` | Terminal Göteborg |
+| Skiftledare i terminal | `karin.sjo@servicelogg.test` | Terminal Göteborg |
+| Ruttansvarig | `eva.nyman@servicelogg.test` | Hela rutten |
+| Passagerare | Ingen inloggning. Den publika avgångssidan finns på `/departures` | |
+
+Seeden har minst ett konto per roll och enhet, och alla står i [den tekniska planen](docs/06-teknisk-plan.md#databasen).
+Vad varje roll får göra och se står i [behörighetsmatrisen](docs/06-teknisk-plan.md#behörighetsmatris). Efter fem fel
+lösenord är kontot låst i fem minuter, och samma klient får 429 på sjätte inloggningsförsöket i samma fönster på en
+minut, se [Inloggningen](#inloggningen).
 
 ### Hela lösningen med docker compose
 
@@ -410,10 +464,8 @@ Kräver bara Docker med Compose v2, till exempel Docker Desktop. API:t och front
    docker compose up --build
    ```
 
-3. Öppna `http://localhost:8080` och logga in som till exempel `malin.lind@servicelogg.test` med lösenordet
-   `Servicelogg-Demo-2026`. Det är påhittat, och alla seedade konton har samma lösenord. Kontona, med roll och enhet,
-   står i [den tekniska planen](docs/06-teknisk-plan.md#databasen), och lösenordet i
-   [`SeedAccounts.cs`](backend/src/Servicelogg.Api/Data/Seed/SeedAccounts.cs).
+3. Öppna `http://localhost:8080` och logga in med ett av [testkontona](#testkonton), till exempel
+   `malin.lind@servicelogg.test` med lösenordet `Servicelogg-Demo-2026`.
 
 | Tjänst | Adress | Byggs från |
 |---|---|---|
@@ -541,11 +593,8 @@ Porten 5080 gäller `dotnet run`. Med docker compose lyssnar API:t på `http://l
 { "accessToken": "eyJhbGciOiJIUzI1NiIs…", "expiresAt": "2026-12-10T08:15:00+00:00", "refreshToken": "…" }
 ```
 
-- **Testkontona** är de påhittade användarna i [den tekniska planen](docs/06-teknisk-plan.md#databasen), minst en
-  per roll och enhet. Alla har samma påhittade lösenord, `SeedAccounts.Password` i
-  [`SeedAccounts.cs`](backend/src/Servicelogg.Api/Data/Seed/SeedAccounts.cs). Det är ingen hemlighet, eftersom all
-  data är påhittad och lösenordet redovisas med testkontona
-  ([#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20)). Databasen har bara lösenordets hash.
+- **Testkontona** står i [Testkonton](#testkonton). Alla har samma påhittade lösenord, `SeedAccounts.Password` i
+  [`SeedAccounts.cs`](backend/src/Servicelogg.Api/Data/Seed/SeedAccounts.cs).
 - **Tokenen** innehåller `sub` (användarens id), `role` och enheten som `unit_type` (`Ship` eller `Terminal`) och
   `unit_id`, och dessutom `iss`, `aud`, `exp`, `nbf` och `iat`. Ruttansvarig har ingen enhet. Tokenen har inget namn
   och ingen e-post, eftersom den bara är signerad och inte krypterad och kan läsas av den som har den.
