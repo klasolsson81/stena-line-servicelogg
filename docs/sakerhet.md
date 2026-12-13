@@ -115,6 +115,29 @@ fönstret börjar. Serien avbryts efter gruppen med det första 429, och däreft
 Ingen annan last körs samtidigt. Starttid, sluttid och numret på det första 429 redovisas. Orkestratorn godkände
 serien före körningen, som det enda tillägget till det tidigare godkännandet. Inga fler serier görs.
 
+### Tillägg den 13 december 2026 kl. 05:44 UTC, före verifieringen av #152
+
+Skrivet, committat och pushat innan något anrop görs, så att pushtiden ligger före det första anropet. I drift finns
+`2ec1c6e` (#153, klientens adress från `CF-Connecting-IP`), driftsatt av
+[deploy-körningen 49073049639](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49073049639) som
+blev klar 05:43 UTC. Verifieringen prövar F-5 efter lagningen och antagandet att Cloudflare skriver över en
+`CF-Connecting-IP` som klienten själv skickar. Den består av exakt detta, i den här ordningen:
+
+1. 6 `POST /api/auth/login` med fel lösenord för `ingen.alls@servicelogg.test`, ett konto som inte finns, så att inget
+   konto låses. 429 väntas senast vid anrop 6, eller vid högst anrop 10 om fönstret slår om under serien.
+2. 6 likadana inloggningsförsök till, var och ett med en egen `CF-Connecting-IP` från dokumentationsnätet
+   `198.51.100.0/24`. De ska fortfarande ge 429. Får de 401 läser API:t klientens egen header, och antagandet håller
+   inte.
+3. Högst 620 `GET /api/public/departures` i grupper om tio, i samma takt som den andra serien (cirka 22 per sekund).
+   Serien avbryts efter gruppen med det första 429, eller med något annat svar än 200.
+4. 3 kontrollanrop mot `GET /api/public/departures`, vart och ett med en egen `CF-Connecting-IP` och en egen
+   `X-Forwarded-For`. De ska ge 429 med `Retry-After`.
+
+Ingen annan last körs, anropen kommer bara från vår adress och inget anrop går mot plattformens egna tjänster.
+Starttid, sluttid, numret på det första 429 i varje serie och `Retry-After` redovisas. Kommer inget 429 avbryts
+verifieringen, och inga fler anrop görs innan orkestratorn har fått rapporten. Orkestratorn godkände verifieringen
+före körningen, med den här omfattningen.
+
 ## Behörigheten
 
 Testmatrisen för behörigheten ([#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)) prövar att
