@@ -173,6 +173,27 @@ public class ProblemsControllerAssignTests(PostgresFixture postgres)
         Assert.Equal(before, (await FindAsync(api, id)).AssigneeName);
     }
 
+    // PostgreSQL refuses NUL in text, so without a rule in the DTO the name was a 500 (#17).
+    [Theory]
+    [InlineData("a\u0000b")]
+    [InlineData("a\u0007b")]
+    [InlineData("a\u007Fb")]
+    [InlineData("a\u0085b")]
+    [Trait("Abuse", "MB-6.1")]
+    public async Task A_control_character_in_the_name_gives_400_and_nothing_changes(string name)
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
+        var henrik = await api.LoggedInAs(SeedAccounts.HenrikBerg);
+        var id = await api.ProblemIdAsync(Nordvind, ProblemStatus.Open);
+        var before = (await FindAsync(api, id)).AssigneeName;
+        var json = new JsonObject { ["assigneeName"] = name }.ToJsonString();
+
+        var response = await AssignAsync(henrik, id, json);
+
+        await AssertFieldErrorAsync(response, "assigneeName");
+        Assert.Equal(before, (await FindAsync(api, id)).AssigneeName);
+    }
+
     [Fact]
     public async Task A_name_over_100_characters_gives_400_and_100_is_saved()
     {

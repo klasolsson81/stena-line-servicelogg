@@ -31,6 +31,18 @@ public class AssignProblemRequestTests
             .SelectMany(e => e.MemberNames));
     }
 
+    [Theory]
+    [InlineData("a\u0000b")]
+    [InlineData("a\u0007b")]
+    [InlineData("a\u007Fb")]
+    [InlineData("a\u0085b")]
+    [Trait("Abuse", "MB-6.1")]
+    public void A_name_with_a_control_character_is_invalid(string name)
+    {
+        Assert.Equal(["AssigneeName"], Validate(new AssignProblemRequest { AssigneeName = name })
+            .SelectMany(e => e.MemberNames));
+    }
+
     [Fact]
     public void A_name_of_100_characters_is_valid_and_101_is_not()
     {
