@@ -252,6 +252,20 @@ describe('Översikt för enheten (V-2)', () => {
     );
   });
 
+  // Phone views on a computer get the readable width of V-3 to V-6, not the width of the window (#150).
+  it.each(['Personal', 'Skiftledare'] as const)(
+    'begränsar bredden för %s, som V-3 till V-6',
+    async (role) => {
+      signInAs(role);
+      respondByPath({ '/api/problems': () => jsonResponse(200, nordvind) });
+
+      renderAt('/');
+
+      const heading = await screen.findByRole('heading', { level: 1, name: 'M/S Nordvind' });
+      expect(heading.closest('.max-w-2xl')).not.toBeNull();
+    },
+  );
+
   it('visar Logga problem före listan, som i prototypen', async () => {
     signInAs('Personal');
     respondByPath({ '/api/problems': () => jsonResponse(200, nordvind) });
@@ -341,6 +355,16 @@ describe('Översikt för enheten (V-2) för Ruttansvarig', () => {
       'page',
     );
     expect(problemRows()).toHaveLength(3);
+  });
+
+  it('behåller hela bredden, eftersom läsläget är i datorformat', async () => {
+    signInAs('Ruttansvarig');
+    respondByPath(routeManagerAnswers);
+
+    renderAt('/');
+
+    const heading = await screen.findByRole('heading', { level: 1, name: 'M/S Nordvind' });
+    expect(heading.closest('.max-w-2xl')).toBeNull();
   });
 
   it('AK-1.2.2: växlar till en terminal och hämtar terminalens problem', async () => {
