@@ -169,7 +169,9 @@ Basadressen är `http://localhost:5080`. Mot en annan adress:
   samma avgång på M/S Nordvind. `<script>` i ett avgångsmeddelande publiceras bara lokalt.
 - **`-PublicLimit`** är taket för den publika sidan som API:t kör med, 300 i drift (#57). Skriptet skickar grupper om
   tio anrop samtidigt och slutar efter gruppen med det första 429, eller ett annat svar än 200, och aldrig efter mer än
-  taket plus tio. Sedan skickar det tre till som ska få 429 med `Retry-After`. Tiden för serien står på raden. Lokalt startas API:t med
+  taket plus tio. Villkoret ändrades efter efter-körningen i drift, från `-lt $PublicLimit + 10` till
+  `-le $PublicLimit`, så att det gäller för alla tak och inte bara de som är jämnt delbara med tio. Körningarna med
+  taket 300 (310 anrop) och den andra serien påverkas inte. Sedan skickar det tre till som ska få 429 med `Retry-After`. Tiden för serien står på raden. Lokalt startas API:t med
   `RateLimit__Public__PermitLimit=5` och skriptet med `-PublicLimit 5`. `-PublicLimit 0` hoppar över raderna.
 - **Id:na läses från API:t**: M/S Sydvinds id ur Anders Viks token, och problemen på M/S Nordvind och Terminal Göteborg
   ur `GET /api/problems` med respektive enhets token. Raderna där ett fartyg och en terminal har samma id prövar bara
@@ -181,6 +183,9 @@ Basadressen är `http://localhost:5080`. Mot en annan adress:
   `powershell -ExecutionPolicy Bypass -File .\scripts\sakerhetstest.ps1`.
 
 ### Resultat
+
+**Ersatt av [den lokala körningen](#lokal-körning) i #17.** Tabellen nedan är den första körningen från #42, med 27
+anrop, och står kvar som historik.
 
 Körd i Windows PowerShell 5.1 mot API:t lokalt (`http://localhost:5080`, miljön Development) den 9 december 2026,
 med API:t på commit 7031313 och `-ExpiredToken`. Databasen var en egen PostgreSQL 17 i Docker, och signeringsnyckeln
@@ -244,6 +249,21 @@ Körda den 12 december 2026 på grenen `fix/17-sakerhetsgranskning`, före lagni
 | CodeQL (`gh api .../code-scanning/alerts`) | 0 larm. Senaste analysen av `main` (C#) och av JavaScript, TypeScript och Actions gav 0 resultat |
 | `gitleaks detect --redact` (8.30.1), hela historiken | Inga läckor i 430 commits (gitleaks hoppar över merge-commits) |
 
+**Efter lagningarna**, körda lokalt den 13 december 2026 04:17 UTC på `c3091f0` (grenen `fix/17-efter-korning`, alltså
+`main` med `257bb39` och PR B). Inget av dem gick mot driften.
+
+| Verktyg | Resultat |
+|---|---|
+| `dotnet list package --vulnerable --include-transitive` | Inga sårbara paket i `Servicelogg.Api`, `Servicelogg.UnitTests` och `Servicelogg.IntegrationTests` |
+| `npm audit` (frontend) | 0 sårbarheter |
+| Dependabot (`gh api .../dependabot/alerts?state=open`) | 0 öppna larm |
+| CodeQL (`gh api .../code-scanning/alerts?state=open`) | 0 öppna larm. Analysen av `main` på `257bb39` (C#, JavaScript och TypeScript, Actions) gav 0 resultat, och likaså analysen av PR B på `a50d4e7` |
+| `gitleaks detect --redact` (8.30.1), hela historiken | Inga läckor i 520 commits, enligt gitleaks |
+
+**Vad verktygen hittade.** Inget av fynden F-1–F-5 kom från ZAP, Dependabot, CodeQL eller gitleaks. F-1–F-3 och F-5
+hittades med curl mot appen, lokalt och i drift, och F-4 med kravet i #17 och ett integrationstest. Verktygen visar
+att paketen och historiken är rena och att headrarna kom på plats, men de prövar inte appens egna regler.
+
 ### Fynd
 
 | Fynd | OWASP API Security Top 10 (2023) | Curl som visar det | Rött test | Lagning | Missbruksberättelse |
@@ -252,7 +272,7 @@ Körda den 12 december 2026 på grenen `fix/17-sakerhetsgranskning`, före lagni
 | F-2: API:t skickade inga säkerhetsheaders (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS) | API8 Security Misconfiguration | `curl -s -D - -o /dev/null <api>/health` visade ingen av headrarna | `SecurityHeadersTests.Every_answer_has_the_security_headers` (`fb0048a`) | `UseSecurityHeaders` sätter headrarna när svaret startar, också på fel, och HSTS utanför Development (`708a002`) | MB-7.1 (#139) |
 | F-3: `Server: Kestrel` i varje svar | API8 Security Misconfiguration | Samma curl visade `Server: Kestrel` | `SecurityHeadersTests.Kestrel_sends_no_server_header` (`fb0048a`) | `AddServerHeader = false` i Kestrels inställningar (`708a002`) | MB-7.2 (#139) |
 | F-4 (lucka): Ingen loggrad visade vem som rättade ett problem eller försökte nå en annan enhets problem | API8 Security Misconfiguration (bristande loggning, hotmodellens G-1 Repudiation) | Inte med curl, eftersom curl inte kan visa loggen. Luckan kommer från kravet i #17 och hotmodellen, och testet var rött utan loggraden | `AuditLogTests` (`be4761e`; tilldelningen 2 fall röda, `91fe04f`) | `AuditLog` skriver användarens id (`sub`), handlingen, problemets id och tiden (`ad434a2`), och vid tilldelning av ansvarig (`e474b48`) | MB-8.1, MB-8.2 (#140) |
-| F-5: Taken för antal anrop räknas inte per klient i drift. Lokalt och i testerna fungerar de | API4 Unrestricted Resource Consumption | Två serier mot `GET /api/public/departures` i [efter-körningen](#efter-körningen-i-drift): 310 och 620 anrop gav bara 200, med taket 300 per minut. Inloggningens 429 kom vid anrop 7 i stället för 6, och logout fick 204 strax efter ett 429 | Inget än: felet syns bara bakom plattformens proxyer | Öppen, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152). Orkestratorn beslutar om lagningen | MB-3.2, MB-3.3, MB-4.1 (Must) |
+| F-5: En klient når inte taket i drift. Orsaken är okänd, se hypotesen. Lokalt och i testerna fungerar taken | API4 Unrestricted Resource Consumption | Två serier mot `GET /api/public/departures` i [efter-körningen](#efter-körningen-i-drift): 310 och 620 anrop gav bara 200, med taket 300 per minut. Logout fick 204 0,6 s efter att refresh hade fått 429, i både före- och efter-körningen, medan samma rad gav 429 lokalt | Inget än: felet syns bara bakom plattformens proxyer | Öppen, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152). Orkestratorn beslutar om lagningen | MB-3.2, MB-3.3, MB-4.1 (Must) |
 
 F-1–F-3 bevisades med curl mot API:t lokalt den 12 december 2026 och i drift i [före-körningen](#före-körningen-i-drift).
 Felet i inloggningen hittades i granskningen av #137 och felet i avgångsmeddelandet i genomgången nedan, inte i
@@ -264,6 +284,9 @@ stället för klientens, adressen varierar mellan anslutningarna, och anropen sp
 når taket. Andra orsaker är inte uteslutna, till exempel att policyn inte är aktiv i den driftsatta versionen eller att
 gränsen är satt till något annat i miljön, eftersom loggen och miljövariablerna i Render inte lästes. Inga fler anrop
 gjordes efter den andra serien.
+
+Inloggningens 429 kom vid anrop 7 i efter-körningen (rad 120). Det räknas inte som bevis: skriptet godtar högst tio,
+eftersom ett fast fönster kan slå om under serien.
 
 **Tilldelningen i F-4.** `PUT /api/problems/{id}/assignee` kom med #148, efter före-körningen, och skrev ingen
 loggrad. Databasen sparar vem som är ansvarig men inte vem som tilldelade, och ett försök att tilldela en annan enhets
@@ -281,12 +304,16 @@ innan lagningen.
 | `POST /api/problems/{id}/close` | Databasen (`ClosedById`) | Loggrad (`close`) |
 | `PUT /api/problems/{id}/assignee` | Loggrad (`assigned`), lagad i PR B | Loggrad (`assign`), lagad i PR B |
 | `POST /api/handover-notes` | Databasen (`CreatedById`, `CreatedAt`) | Finns inte: enheten kommer från token |
-| `POST /api/departures/{id}/messages` | Databasen (`CreatedById`, `CreatedAt`) | **Ingen loggrad** |
-| `PUT /api/departures/{id}/messages/{id}` | Databasen, men bara den senaste ändringen (`ChangedById`) | **Ingen loggrad** |
-| `POST /api/departures/{id}/messages/{id}/hide` | Databasen, men bara den senaste ändringen (`ChangedById`) | **Ingen loggrad** |
+| `POST /api/departures/{id}/messages` | Loggrad (`published`), lagad i PR B. Databasen har också `CreatedById` | Loggrad (`publish`), lagad i PR B |
+| `PUT /api/departures/{id}/messages/{id}` | Loggrad (`changed`), lagad i PR B. Databasen har bara den senaste ändringen (`ChangedById`) | Loggrad (`change`), lagad i PR B |
+| `POST /api/departures/{id}/messages/{id}/hide` | Loggrad (`hid`), lagad i PR B. Databasen har bara den senaste ändringen | Loggrad (`hide`), lagad i PR B |
 
-Avgångsmeddelandena (#84) saknar loggrad vid 404, och en senare ändring eller dold skriver över vem som ändrade texten
-före. Det rapporterades till orkestratorn och står under [Prövades inte / öppet](#prövades-inte--öppet).
+**Avgångsmeddelandena i F-4.** Avgångsmeddelandena (#84) skrev ingen loggrad, och en senare ändring eller dold skrev
+över vem som ändrade texten före. Klart när i #17 kräver en loggrad när ett meddelande ändras eller döljs. Det lagades i
+PR B efter granskningen: `MessagePublished`, `MessageChanged`, `MessageHidden` och `MessageNotFound` i `AuditLog`
+skriver användarens id, avgångens och meddelandets id och tiden, men aldrig texten. MB-8.1 och MB-8.2 omfattar nu
+avgångsmeddelandena. Testerna var röda i CI före lagningen
+([49065602737](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49065602737)). Lagningen är inte driftsatt.
 
 **Request-DTO:er med strängfält**, genomgångna efter fyndet i inloggningen:
 
@@ -675,8 +702,9 @@ i drift. Ingen regel gav FAIL. Riskerna är ZAP:s egna (hög, medel, låg, infor
 
 Körd i Windows PowerShell 5.1 den 13 december 2026, 03:06–03:10 UTC, mot `https://servicelogg-demo-api.onrender.com`
 och `https://servicelogg-demo-web.onrender.com`. I drift var `257bb39`, `main` med #137, #146, #148, #145, #141 och
-#149, enligt orkestratorn. Lagningen av loggningen för tilldelningen (`e474b48`) var inte driftsatt och är bevisad
-med `AuditLogTests`. Kommandot var
+#149, driftsatt av [deploy-körningen 49055585635](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49055585635) som blev klar 02:17 UTC. Lagningarna av
+loggningen för tilldelningen (`e474b48`) och för avgångsmeddelandena var inte driftsatta och är bevisade med
+`AuditLogTests`. Kommandot var
 `.\scripts\sakerhetstest.ps1 -BaseUrl https://servicelogg-demo-api.onrender.com -WebUrl https://servicelogg-demo-web.onrender.com -PublicLimit 300 -ExpiredToken <token>`,
 med en token från en inloggning som Anders Vik 02:49:51 UTC. Tokenen skrevs aldrig ut.
 
@@ -685,10 +713,16 @@ avgångsmeddelandet och ansvarig, och API:t skickar säkerhetsheadrarna och inge
 
 | Rad | Bedömning |
 |---|---|
-| 97, 103 | Plattformen: `X-Render-Origin-Server: Render`. Före lagningen var värdet `Kestrel`. Nu skickar API:t ingen `Server`, och Render fyller i sitt eget värde. Skriptet godtar `Render` efter körningen |
+| 97, 103 | Plattformen: `X-Render-Origin-Server: Render`. Före lagningen var värdet `Kestrel`. Nu skickar API:t ingen `Server`. Observerat: headern har värdet `Render`, troligen plattformens eget när API:t inte skickar något. Skriptet godtar `Render` efter körningen |
 | 116 | Inte prövat: det fanns inget dolt meddelande på M/S Nordvinds avgångar i dag i drift, så jämförelsen med den publika sidan kunde inte göras. Den är gjord lokalt (rad 112 i den lokala tabellen) |
 | 123 | F-5: logout fick 204, 0,6 s efter att refresh fick 429. Samma i före-körningen. Lokalt 429 |
 | 124–127 | F-5: 310 anrop gav 200, och de tre kontrollanropen fick 200 utan `Retry-After` |
+
+**OWASP-klassningen gjordes om** efter före-körningen, när kolumnen kom in i skriptet. Före-tabellen står kvar som den
+var. Åtta anrop har en annan kategori i de nya tabellerna: annan enhet i query och header och problemet som ändå hamnar
+på M/S Sydvind (API1 till API3, servern sätter fälten), DELETE av ett problem på ett annat fartyg (API5 till API1),
+sidstorlek och sökning över gränsen (API4 till API8, felaktig indata), TRACE och OPTIONS med token (API8 till API9) och
+inloggningsserien med ny `X-Forwarded-For` (API4, API2 till API4).
 
 Skrivande anrop i drift: 5 testproblem på M/S Sydvind med Anders Vik och Lena Strand, alla stängda med "Säkerhetstest
 #17" (rad 128–132). NUL i ansvarig och i avgångsmeddelandet nekades med 400, så inget sparades.
@@ -846,8 +880,8 @@ annan last samtidigt.
 | 03:12:46.5 UTC | 03:13:11.6 UTC | 620 | 620 | 0 | – | 200, 200, 200, utan `Retry-After` |
 
 Serien tog 25 s, kortare än fönstret på 60 s. Den kunde alltså korsa högst en fönstergräns, och ett av fönstren fick
-minst 310 anrop. Med en stabil adress hade 429 kommit oavsett var fönstret började. Därmed är det bevisat att taket
-inte räknas per klient i drift (F-5). Svaret cachas inte av Cloudflare: ett GET efter den första serien visade
+minst 310 anrop. Med en stabil adress hade 429 kommit oavsett var fönstret började. Därmed är det bevisat att en klient
+inte når taket i drift (F-5). Orsaken är okänd, se hypotesen under [Fynd](#fynd). Svaret cachas inte av Cloudflare: ett GET efter den första serien visade
 `cf-cache-status: DYNAMIC`. Inga fler serier gjordes.
 
 ### ZAP baseline efter lagningarna
@@ -866,8 +900,10 @@ för svar med 401. Webbens larm är desamma som före, med samma bedömning: HST
 
 ### Missbruksberättelser och tester
 
-Alla 20 acceptanskriterier i MB-1–MB-8 har minst ett test. Räknat på `main` efter #149 och med PR B: 53 märkningar
-`[Trait("Abuse", …)]` i backend (en teori räknas en gång) och 4 tester i frontenden.
+Alla 20 acceptanskriterier i MB-1–MB-8 har minst ett test. Räknat på `main` efter #149 och med PR B: 55 märkningar
+`[Trait("Abuse", …)]` i backend (en teori räknas en gång) och 4 tester i frontenden. Missbrukstesterna var röda innan
+de blev gröna: de i #17 i CI före varje lagning (se Fynd), och de i funktionernas issues enligt arbetssättet i
+CONTRIBUTING.
 
 | MB | Backend | Frontend | I drift |
 |---|---|---|---|
@@ -875,13 +911,13 @@ Alla 20 acceptanskriterier i MB-1–MB-8 har minst ett test. Räknat på `main` 
 | MB-1.2 | 6: `ProblemServiceAssignTests`, `-CloseTests`, `-UpdateTests`, `ProblemsControllerAssignTests`, `-CloseTests`, `-UpdateTests` | – | Annans problem ger 404 |
 | MB-1.3 | 5: `HandoverNotesControllerTests`, `OpenProblemsTests`, `SimilarProblemsTests`, `UnitChoiceTests` | 1: `OverviewPage` | Id-uppräkning ger ingen annan enhets data |
 | MB-2.1 | 3: `HandoverNotesControllerTests`, `ProblemsControllerAssignTests`, `-CloseTests` | – | Fel roll ger 403 |
-| MB-2.2 | 1: `DeparturesControllerTests` | – | Fel roll ger 403 |
+| MB-2.2 | 1: `DeparturesControllerTests` | – | Inte prövat i drift, bara test |
 | MB-2.3 | 4: `ProblemsControllerAssignTests`, `-CloseTests`, `ProblemsControllerTests`, `-UpdateTests` | – | Servern sätter fälten |
 | MB-3.1 | 6: `ArchiveControllerTests`, `AuthorizationSetupTests`, `DeparturesControllerTests`, `HandoverNotesControllerTests`, `PublicDeparturesControllerTests`, `RecurringProblemsControllerTests` | – | Utan token ger 401, den publika sidan 200 |
 | MB-3.2 | 2: `PublicRateLimitTests` | 1: `PublicDeparturesPage` | **F-5**: inget 429 |
 | MB-3.3 | 2: `PublicRateLimitTests` | – | **F-5**: inget 429 |
-| MB-4.1 | 2: `RateLimitSetupTests` | 1: `LoginPage` | 429 vid anrop 7, men logout släpps igenom (**F-5**) |
-| MB-4.2 | 3: `ArchiveControllerTests`, `AuthorizationSetupTests`, `RecurringProblemsControllerTests` | – | Body över gränsen ger 413 |
+| MB-4.1 | 2: `RateLimitSetupTests` | 1: `LoginPage` | 429 efter inloggningsserien, men logout släpps igenom (**F-5**) |
+| MB-4.2 | 3: `ArchiveControllerTests`, `AuthorizationSetupTests`, `RecurringProblemsControllerTests` | – | Ändrad roll i token ger 401 (rad 8–9) |
 | MB-5.1 | 1: `PublicDeparturesControllerTests` | – | Bara lokalt |
 | MB-5.2 | – | 1: `PublicDeparturesPage` | Komponenttestet |
 | MB-6.1 | 6: `AssignProblemRequestTests`, `FreeTextTests`, `ProblemsControllerAssignTests` | – | NUL ger 400 |
@@ -889,8 +925,8 @@ Alla 20 acceptanskriterier i MB-1–MB-8 har minst ett test. Räknat på `main` 
 | MB-6.3 | 1: `FreeTextTests` | – | NUL ger 400 |
 | MB-7.1 | 1: `SecurityHeadersTests` | – | Headrarna finns |
 | MB-7.2 | 1: `SecurityHeadersTests` | – | Ingen `Server: Kestrel` |
-| MB-8.1 | 2: `AuditLogTests` | – | Loggen i Render läses inte |
-| MB-8.2 | 2: `AuditLogTests` | – | Loggen i Render läses inte |
+| MB-8.1 | 3: `AuditLogTests` | – | Loggen i Render läses inte |
+| MB-8.2 | 3: `AuditLogTests` | – | Loggen i Render läses inte |
 
 ### Prövades inte / öppet
 
@@ -898,7 +934,8 @@ Alla 20 acceptanskriterier i MB-1–MB-8 har minst ett test. Räknat på `main` 
 |---|---|---|
 | En annan klient från en annan publik IP-adress får sitt eget tak, samtidigt som vår adress har fått 429 (kommentaren på #17) | Kräver en andra publik adress eller en loggrad med `RemoteIpAddress`, och loggen i Render läses inte enligt omfattningen. Integrationstesterna i #45 och #57 visar att två klienter bakom samma proxy har var sitt tak, men i drift räknas taket inte per klient (F-5) | Öppet, del av #152 |
 | Loggraderna från `AuditLog` (F-4) i drift | Loggen i Render läses inte. Raderna är bevisade med `AuditLogTests` | Öppet |
-| Loggrad för avgångsmeddelanden (#84) vid 404, och historik över ändringar | Hittat i genomgången av skrivande anrop i PR B. Rapporterat till orkestratorn, inte lagat här | Öppet |
+| Injektionen i arkivet (rad 39) och TRACE utan token (rad 60) i drift | Cloudflare stoppade båda innan de nådde API:t. Injektionen är bevisad lokalt, och TRACE gav 405 lokalt | Bara lokalt eller stoppat av plattformen |
+| `<script>` i en problembeskrivning i gränssnittet | Prövat med API:t (texten returneras oförändrad) och med komponenttestet för den publika sidan, men inte i webbläsaren med ett problem | Öppet |
 | Logout fick 204 i stället för 429 i före-körningen | Samma i efter-körningen, 0,6 s efter 429 på refresh, så det fasta fönstret förklarar det inte. Ett av bevisen för F-5 | F-5, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152) |
 | Dolda meddelanden på den publika sidan i drift | Inget dolt meddelande fanns på M/S Nordvinds avgångar i dag. Prövat lokalt | Bara lokalt |
 | `<script>` i ett avgångsmeddelande (MB-5.1) i drift | Ett publicerat meddelande syns för alla på den publika sidan. Prövat lokalt, och MB-5.2 med komponenttestet i frontenden | Bara lokalt |

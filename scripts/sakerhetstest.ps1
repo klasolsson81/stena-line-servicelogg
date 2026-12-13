@@ -611,7 +611,7 @@ if ($PublicLimit -gt 0) {
     $codes = New-Object System.Collections.Generic.List[string]
     $seriesStart = [DateTime]::UtcNow
     # Anything but 200 and 429, such as a block page from Cloudflare, stops the series too.
-    while ($codes.Count -lt $PublicLimit + 10 -and -not ($codes | Where-Object { $_ -notin '200', '429' }) -and
+    while ($codes.Count -le $PublicLimit -and -not ($codes | Where-Object { $_ -notin '200', '429' }) -and
         $codes -notcontains '429') {
         $group = @('-s', '-Z', '--parallel-max', '10', '-w', "%{http_code}`n") + $CertificateCheck
         foreach ($index in 1..10) { $group += @('-o', 'NUL', "$BaseUrl/api/public/departures") }
