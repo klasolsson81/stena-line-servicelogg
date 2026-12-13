@@ -10,8 +10,8 @@
 - **Källor.** Varje påstående har en källa: ett KF-id i [02 Kundfrågor](02-kundfragor.md), en PR eller issue, en fil
   i repot eller ett test. Svar på andra frågelistor anges som i 02: frågelistans datum och frågans nummer, till
   exempel *30 nov 5*.
-- **Platshållare.** `[SIFFRA: … från #16]` och `[FYND: … från #17]` fylls i när mätningen
-  ([#16]) och säkerhetsgenomgången ([#17]) är klara. `[STATUS: …]` är något som ändras fram till inlämningen.
+- **Platshållare.** `[SIFFRA: …]` och `[STATUS: …]` är sådant som ändras fram till inlämningen. Mätningen ([#16]) och
+  säkerhetsgenomgången ([#17]) är ifyllda, med [sakerhet.md](sakerhet.md) och [matning.md](matning.md) som källa.
 - **Observation.** Det som är Claudes iakttagelse och inte står i en källa är märkt *Obs.* Stryk eller skriv om det om
   det inte stämmer med hur du ser det.
 - **Underlaget är hämtat** från `main` den 12 december 2026 (d472a4c) och från GitHub Project 3 samma dag.
@@ -119,10 +119,12 @@ framåt.
   prövar ett vanligt lösenord mot många konton låser inget konto ([#112], Varför).
 - **Kostade:**
   - Antalet proxyled bygger inte på Renders egen dokumentation, bara på en artikel med uppmätta headers och en
-    kommentar på Renders önskelista ([#112], Avvikelser). Det ska prövas mot den driftsatta appen i [#17].
+    kommentar på Renders önskelista ([#112], Avvikelser). Det prövades mot den driftsatta appen i [#17], och taket
+    nåddes inte där före [#153], se fynd F-5 i avsnitt 3.
   - Alla anrop räknas, också de som lyckas och de som får 400.
   - Fast fönster gör att taket i genomsnitt är fem per minut och att en skur kan komma vid fönstergränsen (docs/06).
-  - Det motsvarande taket för den publika avgångssidan ([#57]) är inte byggt. [STATUS: #57 ligger i Backlog 12 dec.]
+  - Det motsvarande taket för den publika avgångssidan ([#57]) byggdes senare, och i drift nåddes det vid anrop 301
+    med 300 tillåtna per minut (sakerhet.md, serien mot den publika sidan).
 
 ### 1.6 Skiftregeln: en avgång ombord, 8 timmar i terminalen
 
@@ -296,13 +298,15 @@ som är tekniskt skuld eller en begränsning är märkt så.
 **Känt och inte rättat (teknisk skuld), per 12 december:**
 - En signerad token med ett terminal-id som inte finns i databasen ger 500 på `POST /api/problems`. Det kan bara hända
   om en terminal tas bort medan tokens finns ([#111], Avvikelser).
-- Ett NUL-tecken i fritext ger 500 i stället för 400 i `description` och `location` (problem), `closingNote` och `text`
-  (anteckning). `q` i arkivet är lagat i [#125]. Detta är kandidatfynd till [#17] och räknas inte som fynd förrän det är
-  bevisat ([#17], kommentarerna 12 dec; [#138]). [FYND: NUL-tecken i fritext, från #17]
-- API:t saknade säkerhetsheaders och Data Protection-nycklarna sparas okrypterat ([#47], kommentaren 12 dec;
-  [#139]). [FYND: säkerhetsheaders på API:t, från #17]
-- Vem som rättade ett problem sparas inte, och loggen över ändringar saknas ([hotmodellen, Luckor i planen](hotmodell.md#luckor-i-planen);
-  [#140]). [FYND: loggning av ändringar, från #17]
+- **Lagat i säkerhetsgenomgången ([#17]):** de tre som stod här som kandidater den 12 december bevisades och lagades.
+  - NUL-tecken i fritext gav 500 i stället för 400. Det är F-1 (MB-6, [#138]) och gällde också `email` vid inloggningen
+    och texten i ett avgångsmeddelande.
+  - API:t saknade säkerhetsheaders och skickade `Server: Kestrel`. Det är F-2 och F-3 (MB-7, [#139]).
+  - Ingen loggrad visade vem som rättade eller tilldelade ett problem eller vem som publicerade ett avgångsmeddelande.
+    Det är F-4 (MB-8, [#140]).
+  - Källa för alla fyra: [sakerhet.md, Fynd](sakerhet.md#fynd).
+- **Bedömt som inget fynd:** Data Protection-nycklarna sparas okrypterat. API:t använder inte Data Protection till
+  något, så nycklarna skyddar ingenting (sakerhet.md, Bedömt, inget fynd).
 
 ### Frågor till dig om avsnitt 3
 
@@ -329,12 +333,16 @@ Underlaget nedan är kandidater med källa. Prioriteringen och motiveringen är 
   Källa: [04, Prioritering (MoSCoW)](04-user-stories.md#prioritering-moscow). Acceptanskriterierna för dem
   (AK-1.4.1, AK-2.4.1, AK-3.3.1–3.3.4, AK-3.4.1–3.4.4) har inga tester på `main` 12 december. [STATUS: kontrollera
   vid inlämning]
-- **Skydden som hör till de publika meddelandena:** ett tak för den publika avgångssidan ([#57]), skydd mot skript i
-  meddelandena (MB-5, [#90]) och att taket inte går att kringgå med `X-Forwarded-For` (MB-3.3, [#68]). De behövs först
-  när US-3.3 och US-3.4 byggs (hotmodellen, topp fem hot 3 och 5).
-- **Fynden från säkerhetsgenomgången:** [FYND: lista med lagade och kvarvarande fynd, från #17]. Kandidater som redan
-  står i backloggen är MB-6 (kontrolltecken i fritext, [#138]), MB-7 (säkerhetsheaders, [#139]) och MB-8 (spårbarhet av
-  ändringar, [#140]).
+- **Skydden som hör till de publika meddelandena:** skydd mot skript i meddelandena (MB-5, [#90]), och taket för den
+  publika avgångssidan ([#57]) som ska stå emot `X-Forwarded-For` (MB-3.3, [#68]). De hör till US-3.3 och US-3.4
+  (hotmodellen, topp fem hot 3 och 5). [STATUS: #57, #84 och #85 är stängda på GitHub 13 dec, kontrollera att
+  skydden och Could-storyerna stämmer med det som står här]
+- **Fynden från säkerhetsgenomgången ([#17], sakerhet.md):** alla fem fynd är lagade, och granskningen är stängd.
+  Det som inte är visat är underlag för vad som kan prövas vidare:
+  - Orsaken till F-5 före [#153] är en hypotes (en proxyled till i kedjan), inte bevisad.
+  - Om Cloudflare skriver över en `CF-Connecting-IP` som klienten skickar är inte prövat i drift.
+  - Loggraderna från `AuditLog` är bevisade med test men inte lästa i drift, eftersom loggen i Render inte läses.
+  - Möjlig härdning: `Permissions-Policy` och liknande headers på frontenden (sakerhet.md, Prövades inte / öppet).
 - **Mätresultatet** (12 dec 21:15 UTC, driftsatta appen, [#144]): ingen av siffrorna nådde målet. M-1 åtgärdade inom ett
   skift var 37,5 % (mål minst 80 %), Hög öppna mer än ett skift var 75,0 % (mål högst 5 %) och M-2 minskade med 28,0 %
   (mål minst 50 %). Vad siffrorna säger om vad som ska göras härnäst är din bedömning, se frågorna nedan.
@@ -388,7 +396,8 @@ Hur arbetet följde planen och tidsramen.
   - Klientens förnyelse av token ([#114]) lades till, efter att refresh token först inte användes i klienten ([#110]).
   - CI-reparationen efter CVE:n ([#116], [#123]) hörde inte till planen.
   - Genomgången av alla vyer ([#97]) och tre nya missbruksberättelser (MB-6–MB-8, [#138]–[#140]) tillkom 12 dec.
-  - Taket för den publika avgångssidan ([#57]) och Could-storyn US-3.4 byggdes inte.
+  - Taket för den publika avgångssidan ([#57]) och Could-storyn US-3.4 ([#85]) fanns inte med i den första
+    planen för Del B. [STATUS: båda är stängda 13 dec, kontrollera formuleringen]
   - Dokumentationen följde med: till exempel flyttades avvikelserna från domänmodellen in i 06 under Avvikelser i
     koden ([#103]).
 - **Arbetssättet:** en issue och en PR i taget, `Closes #<nr>`, merge commit, aldrig direkt till `main`, och en
@@ -437,14 +446,27 @@ Hur arbetet följde planen och tidsramen.
      passagerarna är inte byggd eftersom US-3.3 och US-3.4 inte är det.
   4. En hemlighet läcker. Skydd: `Jwt__Key` och anslutningssträngen är `sync: false` i `render.yaml`, gitleaks, secret
      scanning och push protection ([#47], kommentaren 12 dec).
-  5. De öppna endpointerna överbelastas. Skydd: taket för inloggningen. Taket för den publika sidan saknas ([#57]).
+  5. De öppna endpointerna överbelastas. Skydd: taket för inloggningen och taket för den publika sidan ([#57]). Båda
+     nåddes i drift först efter [#153] (F-5).
 - **Accepterade risker:** de tre från inloggningens spärr ([#41], kommentaren 8 dec), och att en access token som lämnat
   enheten gäller högst 15 minuter till (06, Tokenlagringen).
 - **Fritext kan innehålla personuppgifter** om passagerare och inget raderas. Skydd: en hänvisning i formuläret
   (hotmodellen, Luckor i planen; V-3).
-- **Obevisat i drift:** `ForwardLimit` 2 mot Render ([#17]). [FYND: resultat av prövningen av taket i drift, från #17]
-- **Resultat av säkerhetsgenomgången:** [FYND: lista över fynd och vad som lagades, från #17]. Omfattningen och körningen
-  mot den driftsatta appen står i [sakerhet.md](sakerhet.md#omfattning) när [#17] är klar.
+- **`ForwardLimit` 2 mot Render prövades i drift ([#17]) och höll inte (F-5).** Före [#153] nåddes inte taket från en
+  klient: 310 och 620 anrop mot den publika sidan gav bara 200 (taket är 300 per minut), och utloggningen släpptes
+  igenom efter ett 429 på förnyelsen. API:t läser sedan [#153] klientens adress från `CF-Connecting-IP`. Efter det
+  nåddes inloggningens tak vid anrop 6 och den publika sidans vid anrop 301 från vår klient, och en ny
+  `X-Forwarded-For` gav inget eget tak. Orsaken före lagningen är en hypotes och är inte bevisad (sakerhet.md, Fynd).
+- **Resultat av säkerhetsgenomgången ([#17], [#152]):** fem fynd, alla lagade, var och en med ett test som var rött
+  i CI före lagningen. Verktygen (`dotnet list package --vulnerable`, `npm audit`, Dependabot, CodeQL, gitleaks) hittade
+  inget av dem. De hittades med curl mot appen och med ett integrationstest för F-4. Fynden: F-1 NUL i fritext gav 500,
+  F-2 inga säkerhetsheaders, F-3 `Server: Kestrel`, F-4 ingen loggning av vem som gjorde vad, F-5 taket nåddes inte i
+  drift. Omfattningen, körningarna och motiverade undantag står i [sakerhet.md](sakerhet.md#omfattning).
+- **Motiverade undantag i granskningen:** anrop som Cloudflare stoppade (injektionen i arkivet och `TRACE`), anrop som
+  bara kördes lokalt eftersom de hade ändrat data som andra ser i drift, och jämförelsen av adressen API:t ser med
+  testarens publika adress, som inte gjordes eftersom inga adresser loggas. Mobiltestet (Klas mobil på mobildata fick
+  avgångarna medan datorns adress hade 429) visar att en annan klient inte delar taket, men bevisar inte ensamt att
+  nyckeln är klientens adress (sakerhet.md, Prövades inte / öppet).
 
 ### Begränsningar i v1.0
 
@@ -486,7 +508,7 @@ Hur arbetet följde planen och tidsramen.
   [SIFFRA: antal tester och CI-körning vid v1.0]
 - **Mätt med M-1 och M-2 ([#16]):**
   - Mätt 12 december 2026 klockan 21:15 UTC som Ruttansvarig mot den driftsatta appen (merge-commit 2aecfb2), med
-    `GET /api/metrics`. Källa: `docs/matning.md` och `scripts/mata.ps1` i [#144]. [STATUS: #144 är inte mergad 12 dec]
+    `GET /api/metrics`. Källa: `docs/matning.md` och `scripts/mata.ps1` i [#144], mergad.
   - Datan är seedens påhittade data plus ett problem (Hytt 5104, Låg) som skapades för hand i driften samma kväll. Utan
     det är M-1 15 av 39, 38,5 % (matning.md).
 
@@ -603,3 +625,5 @@ Hur arbetet följde planen och tidsramen.
 [#138]: https://github.com/klasolsson81/stena-line-servicelogg/issues/138
 [#139]: https://github.com/klasolsson81/stena-line-servicelogg/issues/139
 [#140]: https://github.com/klasolsson81/stena-line-servicelogg/issues/140
+[#152]: https://github.com/klasolsson81/stena-line-servicelogg/issues/152
+[#153]: https://github.com/klasolsson81/stena-line-servicelogg/pull/153
