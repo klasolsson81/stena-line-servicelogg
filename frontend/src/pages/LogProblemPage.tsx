@@ -83,7 +83,7 @@ export function LogProblemPage() {
           // The overview fetches the list again instead of showing it without the new problem.
           void queryClient.resetQueries({ queryKey: openProblemsKey });
           // The page is still mounted until the navigation, so the answer is marked old without a new read.
-          void queryClient.invalidateQueries({ queryKey: similarProblemsKey, refetchType: 'none' });
+          queryClient.removeQueries({ queryKey: similarProblemsKey });
           void navigate(paths.overview, {
             replace: true,
             state: { savedProblemId: saved.id } satisfies SavedProblemState,

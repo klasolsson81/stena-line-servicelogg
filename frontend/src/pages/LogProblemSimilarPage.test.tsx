@@ -1,8 +1,12 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { signInAs } from '../test/accounts';
 import { jsonResponse } from '../test/http';
+import { paths } from '../paths';
+import { similarProblemsKey } from '../problems/similarProblems';
+import { createQueryClient } from '../lib/queryClient';
 import { renderAt } from '../test/renderAt';
 
 // The open problem that the API finds, as ProblemDto in the backend.
@@ -70,10 +74,11 @@ function callsTo(fetchMock: ReturnType<typeof vi.fn>, method: string, path: stri
   );
 }
 
-async function openForm() {
+async function openForm(queryClient?: QueryClient) {
   signInAs('Personal');
-  renderAt('/problems/new');
+  const router = renderAt('/problems/new', queryClient);
   await screen.findByRole('heading', { level: 1, name: 'Logga problem' });
+  return router;
 }
 
 async function pickCategoryAndLocation(user: UserEvent, location = '  hytt 402 ') {
@@ -162,7 +167,28 @@ describe('Logga problem: varning vid liknande öppet problem (V-3, UC-1.A3)', ()
     await user.click(screen.getByRole('button', { name: 'Spara ändå' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'M/S Nordvind' })).toBeVisible();
+    await waitFor(() => expect(callsTo(fetchMock, 'GET', '/api/problems')).not.toHaveLength(0));
+    // Time for a read that was started by the save to be sent after the navigation too.
+    await new Promise((resolve) => setTimeout(resolve, 600));
     expect(callsTo(fetchMock, 'GET', '/api/problems/similar')).toHaveLength(asked);
+  });
+
+  it('AK-1.4.1: efter Spara ändå markeras svaret som gammalt i stället för att tas bort medan sidan är kvar', async () => {
+    stubServer(jsonResponse(200, [existing]));
+    const queryClient = createQueryClient();
+    const user = userEvent.setup();
+    await openForm(queryClient);
+    await pickCategoryAndLocation(user);
+    await warning();
+    await fillInTheRest(user);
+
+    await user.click(screen.getByRole('button', { name: 'Spara ändå' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'M/S Nordvind' })).toBeVisible();
+
+    // removeQueries would take the answer away under a page that is still mounted, which starts a new read.
+    const answers = queryClient.getQueryCache().findAll({ queryKey: similarProblemsKey });
+    expect(answers).toHaveLength(1);
+    expect(answers[0]?.state.isInvalidated).toBe(true);
   });
 
   it('AK-1.4.1: användaren kan avbryta, och inget problem sparas', async () => {
@@ -192,6 +218,23 @@ describe('Logga problem: varning vid liknande öppet problem (V-3, UC-1.A3)', ()
       'Inget nytt problem sparades. Det liknande problemet finns i listan.',
     );
     expect(notice).toHaveFocus();
+  });
+
+  it('AK-1.4.1: meddelandet efter Avbryt visas en gång, inte igen när användaren går Bakåt till översikten', async () => {
+    stubServer(jsonResponse(200, [existing]));
+    const user = userEvent.setup();
+    const router = await openForm();
+    await pickCategoryAndLocation(user);
+    await warning();
+    await user.click(screen.getByRole('link', { name: 'Avbryt' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Inget nytt problem sparades');
+
+    await router.navigate(paths.logProblem);
+    await screen.findByRole('heading', { level: 1, name: 'Logga problem' });
+    await router.navigate(-1);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'M/S Nordvind' })).toBeVisible();
+    expect(screen.queryByText(/Inget nytt problem sparades/)).not.toBeInTheDocument();
   });
 
   it('AK-1.4.1: ger ingen varning och inget extra tryck när inget liknande problem finns', async () => {
