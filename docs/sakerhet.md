@@ -337,7 +337,7 @@ innan lagningen.
 PR B efter granskningen: `MessagePublished`, `MessageChanged`, `MessageHidden` och `MessageNotFound` i `AuditLog`
 skriver användarens id, avgångens och meddelandets id och tiden, men aldrig texten. MB-8.1 och MB-8.2 omfattar nu
 avgångsmeddelandena. Testerna var röda i CI före lagningen
-([49065602737](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49065602737)). Lagningen är inte driftsatt.
+([49065602737](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49065602737)). Lagningen är driftsatt sedan `2ec1c6e` ([deploy-körningen 49073049639](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49073049639)), men loggraderna är inte lästa i drift.
 
 **Request-DTO:er med strängfält**, genomgångna efter fyndet i inloggningen:
 
