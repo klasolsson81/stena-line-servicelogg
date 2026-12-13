@@ -233,6 +233,10 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
     ```
 
     Med `-i` i stället för `-o NUL -w "%{http_code}\n"` visar curl också headern `Retry-After` och ProblemDetails.
+- **Säkerhetsgranskningen** ([#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17)). Den
+  driftsatta appen och appen lokalt prövades med curl, före och efter lagningarna, och med ZAP baseline. Omfattningen,
+  fynden, tabellerna och vilka tester som täcker varje missbruksberättelse står i [docs/sakerhet.md](docs/sakerhet.md).
+  Skriptet `scripts/sakerhetstest.ps1` kör samma anrop igen.
     Taket gäller i en minut från det första anropet, sedan börjar räkningen om.
 - **Taket för den publika sidan** ([#57](https://github.com/klasolsson81/stena-line-servicelogg/issues/57)). Den
   publika sidan har ett eget tak: 300 anrop per minut och klient mot `GET /api/public/departures` och detaljen

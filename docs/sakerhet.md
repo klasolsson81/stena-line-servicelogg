@@ -100,7 +100,7 @@ Efter-körningen anger vilken commit som var driftsatt.
 - **Utgången token** och NUL i e-posten vid inloggningen (MB-6.2) körs som rader i skriptet i både den lokala körningen
   och efter-körningen.
 
-### Tillägg den 13 december 2026 kl. 03:30 UTC, före den andra serien mot taket
+### Tillägg den 13 december 2026 kl. 03:12 UTC, före den andra serien mot taket
 
 Skrivet och committat innan serien körs. Serien på 310 i efter-körningen (03:09:33–03:09:47 UTC, med `257bb39` i drift)
 gav 310 × 200 och inget 429. Fönstret är fast och nollställs på en timer, inte vid klientens första anrop. Om serien
