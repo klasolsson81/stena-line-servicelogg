@@ -536,8 +536,14 @@ Hur arbetet följde planen och tidsramen.
   - Källa för vilken del av meningen varje mått följer upp: 06, M-1 och M-2, *Följer upp del av problemet*.
   - Kundens egen definition av framgång efter en månad är att inget olöst problem försvinner vid skiftbytet och att samma
   hytt inte anmäls tio gånger utan åtgärd (KF-10).
-- **Demon:** [#19] är inte stängd 13 dec, och demovideon visar huvudflödet för varje roll och ett nekat missbruk.
-  [STATUS: länk till videon när [#19] är stängd]
+- **Demon ([#19], stängd via [#155]):** en olistad, AI-producerad trailer på 3:40 på
+  [YouTube](https://youtu.be/4buzJreChps). Den visar Personal, Skiftledare, Ruttansvarig och den publika sidan, och
+  två försök som nekas (MB-1.1 ger 404, MB-4.1 ger 429). Hur den gjordes, med AI-märkning och krediter, står i
+  [demovideo.md](demovideo.md). Punkten *Huvudflödet för varje roll visas i den driftsatta appen* är uppfylld med
+  två avvikelser som Klas godtog 13 dec (kommentaren i [#19]): skärmarna är inspelade mot en lokal körning av
+  `2ec1c6e` med färsk seed, vars backend, frontend och `render.yaml` är identiska med versionen i drift, och några
+  steg visas inte (Personal redigerar sitt problem, Skiftledare och Ruttansvarig loggar in, Ruttansvarig ser
+  översikten i läsläge).
 - **Leveransen:** driftsatt app på `https://servicelogg-demo-web.onrender.com`, kontrollerad 12 december
   ([#47], kommentaren 12 dec). [STATUS: taggen v1.0 i #20]
 
@@ -629,3 +635,4 @@ Hur arbetet följde planen och tidsramen.
 [#140]: https://github.com/klasolsson81/stena-line-servicelogg/issues/140
 [#152]: https://github.com/klasolsson81/stena-line-servicelogg/issues/152
 [#153]: https://github.com/klasolsson81/stena-line-servicelogg/pull/153
+[#155]: https://github.com/klasolsson81/stena-line-servicelogg/pull/155
