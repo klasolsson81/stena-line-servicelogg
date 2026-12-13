@@ -109,8 +109,16 @@ public class ProblemsController(IProblemService problemService, AuditLog auditLo
     public async Task<ActionResult<ProblemDto>> Assign(
         Guid id, AssignProblemRequest request, CancellationToken cancellationToken)
     {
-        var result = await problemService.AssignAsync(CurrentUser.From(User), id, request, cancellationToken);
-        return result.Outcome == ProblemOutcome.Done ? Ok(result.Problem) : NotFound();
+        var user = CurrentUser.From(User);
+        var result = await problemService.AssignAsync(user, id, request, cancellationToken);
+        if (result.Outcome == ProblemOutcome.Done)
+        {
+            auditLog.ProblemAssigned(user, id);
+            return Ok(result.Problem);
+        }
+
+        auditLog.ProblemNotFound(user, ProblemAction.Assign, id);
+        return NotFound();
     }
 
     // The policy gives 403 to the route manager, who logs no problems and so has no form to warn in (UC-1.A3).
