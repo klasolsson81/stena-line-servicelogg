@@ -509,6 +509,31 @@ start och måste vara minst 1.
 - **Lokalt** finns ingen proxy, så där kan en egen `X-Forwarded-For` ge en ny adress och ett nytt tak. Det gäller
   bara den egna datorn.
 
+**I drift läses `CF-Connecting-IP` (#152).** Granskningen i #17 visade att taken inte räknades per klient med
+`X-Forwarded-For` och `ForwardLimit` 2 (F-5): 310 och 620 anrop mot den publika sidan gav inget 429, inloggningens 429 kom
+vid anrop 7, och logout fick 204 strax efter ett 429. Varför är inte bevisat, eftersom loggen i Render inte lästes.
+Hypotesen är att kedjan har ett proxyled till, så att API:t läste en Cloudflare-adress som varierar. I stället läser
+`UseForwardedHeaders` klientens adress från headern `ForwardedHeaders:ForwardedForHeaderName`, som är `CF-Connecting-IP`
+i `appsettings.Production.json`. API:t kör som Production hos Render, eftersom `ASPNETCORE_ENVIRONMENT` inte är satt.
+Lokalt, i Development och i testerna är den `X-Forwarded-For` som förut.
+
+- **Varför `CF-Connecting-IP`.** Cloudflare skriver alltid headern med en enda adress, den som anslöt till Cloudflare, och
+  skriver över ett värde som klienten har skickat
+  ([Cloudflare: HTTP request headers](https://developers.cloudflare.com/fundamentals/reference/http-request-headers/)).
+  Användare på Render rapporterar att `X-Forwarded-For` bara visar proxyadresser och att `CF-Connecting-IP` ger
+  klientens
+  ([Renders önskelista](https://feedback.render.com/features/p/send-the-correct-xforwardedfor),
+  [Renders forum](https://community.render.com/t/what-number-of-proxies-sit-in-front-of-an-express-app-deployed-on-render/35981)).
+  Ingen av källorna är Renders egen dokumentation, och därför prövas det i drift efter driftsättningen.
+- **`ForwardLimit` spelar ingen roll.** Headern har en adress, och `UseForwardedHeaders` läser högst så många adresser
+  som headern har. `ForwardedHeaders__ForwardLimit` 2 i Render ändrar alltså inget och kan stå kvar.
+- **En egen `X-Forwarded-For` läses inte** när `CF-Connecting-IP` är vald, och ger varken ny adress eller nytt tak.
+  `ClientAddressHeaderTests` prövar det, och att olika `CF-Connecting-IP` har var sitt tak.
+- **Accepterad risk.** Når någon API:t utan att gå genom Cloudflare kan klienten själv sätta `CF-Connecting-IP` och få
+  ett nytt tak för varje anrop. Hos Render nås API:t bara genom Cloudflare, under `onrender.com`. Flyttas API:t till en
+  plattform utan Cloudflare framför, måste inställningen ändras.
+- **Tomt värde** stoppar API:t vid start, eftersom ingen adress då skulle läsas.
+
 Ordningen i pipelinen: `UseForwardedHeaders` först, så att allt efter det ser klientens adress. Sedan felhanteringen
 och `UseCors`, och därefter `UseRateLimiter`, så att ett 429 har CORS-headern och frontenden kan läsa det (#43).
 `UseRateLimiter` kommer före `UseAuthentication`, så att ett anrop över taket inte kostar någon validering av token.
