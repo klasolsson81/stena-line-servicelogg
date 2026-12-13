@@ -10,8 +10,8 @@ byggfas där lösningen byggdes, testades och driftsattes.
 > byggda, testade och driftsatta, och alla 20 kriterier i missbruksberättelserna har tester. Appen körs med påhittad
 > data på [servicelogg-demo-web.onrender.com](https://servicelogg-demo-web.onrender.com), med
 > [ett testkonto per roll](#testkonton). Taggen `v1.0` sätts på merge-commiten för
-> [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20). Reflektionen
-> ([#18](https://github.com/klasolsson81/stena-line-servicelogg/issues/18)) tillkommer. Backlogen finns i
+> [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20). Designbesluten och avvägningarna står i
+> [reflektionen](docs/reflektion.md). Backlogen finns i
 > [GitHub Project](https://github.com/users/klasolsson81/projects/3), och skärmdumpar av vyerna vid båda leveranserna i
 > [`docs/board/`](docs/board/).
 
@@ -86,14 +86,13 @@ designen och den tekniska planen finns.
 | [Mätning](docs/matning.md) | M-1 och M-2 uppmätta i den driftsatta appen, och hur mätningen upprepas | [#16](https://github.com/klasolsson81/stena-line-servicelogg/issues/16) |
 | [Säkerhet](docs/sakerhet.md) | Behörighetstestet med curl, granskningen i drift med ZAP, fynden F-1–F-5 och lagningarna | [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17) |
 | [Demovideo](docs/demovideo.md) | Hur demovideon gjordes, med AI-märkning och krediter | [#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19) |
-| Reflektion | Designbeslut, kundsvarens påverkan och avvägningar. Tillkommer | [#18](https://github.com/klasolsson81/stena-line-servicelogg/issues/18) |
 
 ### Länkar
 
 | Länk | Status |
 |---|---|
 | [GitHub Project](https://github.com/users/klasolsson81/projects/3) | Backlogen med vyerna Board, Epics, Roadmap och Must |
-| [`docs/`](docs/) | Förstudien, driften, mätningen, säkerhetsgranskningen och demovideon |
+| [`docs/`](docs/) | Förstudien, driften, mätningen, säkerhetsgranskningen, demovideon och reflektionen |
 | [Klickbar prototyp](https://klasolsson81.github.io/stena-line-servicelogg/05-design/prototyp/) | Huvudflödet för varje roll att klicka igenom, påhittad data ([#32](https://github.com/klasolsson81/stena-line-servicelogg/issues/32)) |
 | [Driftsatt app](https://servicelogg-demo-web.onrender.com) | Påhittad data på Render, med inloggning. Första anropet kan ta en minut om API:t sover ([#47](https://github.com/klasolsson81/stena-line-servicelogg/issues/47), [docs/drift.md](docs/drift.md)) |
 | [Demovideo](https://youtu.be/4buzJreChps) | AI-producerad trailer på 3:40, olistad på YouTube utan inloggning. Skärmarna visar appen, inspelad lokalt med påhittad data från `2ec1c6e`, med samma kod som `9e1adc8` i drift den 13 december. Hur den gjordes står i [docs/demovideo.md](docs/demovideo.md) ([#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19)) |
