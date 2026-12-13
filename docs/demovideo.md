@@ -1,69 +1,116 @@
 # Demovideo
 
-En AI-producerad trailer på 3:40 som visar Servicelogg för varje roll och två försök som nekas. Videon ligger olistad
-på YouTube och kräver ingen inloggning: [youtu.be/4buzJreChps](https://youtu.be/4buzJreChps). Planen står i issue
+En AI-producerad trailer på 3:49 som följer ett problem, en kall hytt, genom alla roller i Servicelogg och visar två
+missbruksförsök som stoppas. Videon ligger olistad på YouTube och kräver ingen inloggning:
+[youtu.be/sSdlaPJuk5E](https://youtu.be/sSdlaPJuk5E). Planen står i issue
 [#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19).
 
 ## Innehåll
 
 - [Vad videon visar](#vad-videon-visar)
 - [Så gjordes den](#så-gjordes-den)
+- [Granskning](#granskning)
 - [AI-märkning och rättigheter](#ai-märkning-och-rättigheter)
+- [Kända brister](#kända-brister)
 - [Avvikelser från issuen](#avvikelser-från-issuen)
 
 ## Vad videon visar
 
-Skärmarna visar den riktiga appen med seedens påhittade data och testkonton. Bilderna runt omkring, speakern och
-musiken är AI-genererade. Tidskoderna gäller videon.
+Skärmarna visar den riktiga appen med seedens påhittade data och testkonton. Bilderna runt omkring, speakern, musiken
+och ljudeffekterna är AI-genererade. Ett kort med problemet (Hytt 6105, Hög) följer med från scen till scen, och en rad
+överst visar vilken roll som är i tur. Tidskoderna gäller videon.
 
 | Tid | Roll | Vad som visas |
 |---|---|---|
-| 0:00–0:54 | | Fartyget, problemet med lappar och radio, och vad Servicelogg är |
-| 0:54–1:32 | Personal | Malin loggar in och loggar Hytt 6105 med Hög. Översikten bekräftar att problemet är sparat och räknar 8 öppna. Appen varnar för ett liknande öppet problem |
-| 1:32–2:15 | Skiftledare | Henrik ser Hög först, Hytt 7312 som legat kvar och Malins Hytt 6105 i listan (1:37), utser en ansvarig, stänger med notering och skriver överlämningen |
-| 2:15–2:26 | Skiftledare, passagerare | Henrik publicerar ett meddelande, och den publika avgångssidan visar det utan inloggning |
-| 2:26–2:47 | Ruttansvarig | Eva ser topp fem på M/S Nordvind och söker fram historiken för Hytt 7312 i arkivet, i läsläge |
-| 2:47–3:13 | | MB-1.1: ett problem på ett annat fartyg ger 404. MB-4.1: sjätte inloggningsförsöket ger 429 |
-| 3:13–3:40 | | Passageraren i den åtgärdade hytten, en checklista över funktionerna och slutkortet |
+| 0:00–0:30 | | En passagerare fryser i dörren till sin hytt, fartyget i Göteborg och Servicelogg som logg per avgång |
+| 0:30–0:47 | | Utan en gemensam logg hamnar felen på lappar, i radion och i någons minne |
+| 0:47–0:56 | Personal | Malin stoppas av passageraren: det är iskallt i Hytt 6105 |
+| 0:56–1:15 | Personal | Malin loggar in, loggar Hytt 6105 med Hög och sparar. Problemet hamnar bland det mest akuta |
+| 1:15–1:21 | Personal | Malin rättar beskrivningen av ett problem hon har loggat |
+| 1:21–1:33 | Personal | Appen varnar för ett liknande öppet problem (nätet på däck 8), och Malin avbryter |
+| 1:33–1:53 | Skiftledare | Henrik ser det mest akuta först och Hytt 7312, som legat kvar längre än ett skift. Han gör Jonas ansvarig för Hytt 6105 |
+| 1:53–2:07 | Skiftledare | Henrik stänger problemet med en notering. Det arkiveras med namn och tid |
+| 2:07–2:17 | Skiftledare | Henrik skriver en överlämning som nästa skift ser överst |
+| 2:17–2:31 | Skiftledare, passagerare | Henrik publicerar ett meddelande, och passageraren läser det på avgångens sida utan inloggning |
+| 2:31–2:57 | Ruttansvarig | Eva ser båda fartygen i läsläge, topp fem på M/S Nordvind och arkivet för Hytt 7312: samma lås sex gånger på 30 dagar |
+| 2:57–3:24 | | MB-1.1: en länk till ett problem på systerfartyget visar ingenting. MB-4.1: den som gissar lösenord stoppas efter fem försök (illustration) |
+| 3:24–3:41 | | Hytten är varm igen. Kortets väg genom alla roller och vad Servicelogg löser |
+| 3:41–3:49 | | Slutkortet med adressen till demon och vad som är AI-genererat |
 
 ## Så gjordes den
 
 | Del | Verktyg | Vad det gjorde |
 |---|---|---|
-| Skärminspelning | Playwright | Spelade in appen i mobil- och datorformat mot en lokal körning med färsk seed |
-| Bilder och filmklipp | Google Flow (Nano Banana 3, Veo 3.1 Lite, Omni 1.2 Flash) | Fartyget, hamnen och personerna, som stillbilder och korta klipp |
+| Skärminspelning | Playwright | Spelade in appen i mobil- och datorformat mot en lokal körning med färsk seed, aldrig mot den driftsatta appen |
+| Bilder och filmklipp | Google Flow | Fartyget, hamnen och personerna, som stillbilder och korta klipp |
 | Speaker, musik och ljud | ElevenLabs | Svensk speaker, instrumental musik och ljudeffekter |
-| Montage | Remotion | Klippning, animationer, svenska undertexter och AI-etiketten |
+| Montage | Remotion | Klippning, rörelsegrafik, svenska undertexter och AI-etiketten |
 
-Krediter för alla fyra versionerna:
+Skärmklippen kommer från två inspelningar, båda med seedens påhittade konton:
+
+- `2ec1c6e`: de flesta klippen.
+- `dbf3828` (lokal körning med `docker compose`): Malin som rättar sitt problem och Eva som byter fartyg i topp fem.
+
+Krediter för hela arbetet, version 1–9:
 
 | Tjänst | Förbrukat |
 |---|---|
-| Google Flow | 138 krediter (bilderna kostade inget, videoklippen 10–24 krediter styck) |
-| ElevenLabs | 9 507 krediter (speaker, röstprov, musik och ljudeffekter) |
+| Google Flow | 248 av 1 050 krediter |
+| ElevenLabs | Cirka 13 800 av 50 000 krediter (speaker, röstprov, musik och ljudeffekter) |
 
-Videon gjordes i fyra versioner. Varje version granskades av AI mot reglerna nedan innan Klas såg den. Ljudet är
-normaliserat till −14 LUFS, uppmätt −14,1 LUFS med true peak −1,7 dBTP. Själva videofilen och projektet som byggde den
-ligger utanför repot.
+Ljudet är normaliserat till −14 LUFS, uppmätt −14,0 LUFS med true peak −2,4 dBTP. Själva videofilen och projektet som
+byggde den ligger utanför repot.
+
+## Granskning
+
+Videon gjordes i nio versioner. Klas såg version 4 och 5 och gav fem synpunkter: uttalet, ingen jargong, ett trovärdigt
+möte, inga overkliga AI-scener och en röd tråd genom hela videon. Från version 4 granskades varje version av en panel med
+sju AI-kritiker, som satte betyg från 1 till 10.
+
+| Kritiker | V4 | V5 | V6 | V7 | V8 |
+|---|---|---|---|---|---|
+| Röd tråd | 5 | 6,5 | 7,5 | 8 | 8,5 |
+| Realism | 4,5 | 7 | 7,5 | 8 | 8 |
+| Kunden | 5,5 | 7 | 7,5 | 8 | 8,5 |
+| Ljud | 5 | 6,5 | 7 | 7 | 7,5 |
+| Appen som den är | 7 | 7 | 7,5 | 8 | 8 |
+| Regler och #19 | 6 | 7 | 7,5 | 8 | 8,5 |
+| Finish | 5,5 | 6,5 | 7 | 7 | 7 |
+| **Medel** | **5,5** | **6,8** | **7,4** | **7,7** | **8,0** |
+
+Version 9 rättar det mesta som panelen krävde av version 8 och fick ingen egen panelrunda. Den kontrollerades i stället ruta
+för ruta mot version 8, med mätning av ljudet och en OCR-sökning efter text som inte får synas. Klas valde version 9.
 
 ## AI-märkning och rättigheter
 
-- **Märkning:** etiketten *AI-genererade bilder och röst* syns i varje ruta, från första till sista. Ett kort i början
-  och slutkortet säger att fartyg, hamn, personer och röst är AI-genererade, och att appen är riktig.
-- **Personer och fartyg:** alla personer är AI-genererade och påhittade, och liknar inga verkliga personer. Fartyget är
-  en egen design utan namn, märkning eller logotyp.
-- **Data:** bara seedens påhittade data och testkonton. Lösenordet syns bara som punkter, och inga tokens, nycklar eller
-  adresser till servrar syns.
+- **Märkning:** etiketten *AI-genererade bilder och ljud* syns i varje ruta, från första till sista, enligt
+  AI-förordningen art. 50.4. Slutkortet säger att appen är riktig och att fartyg, hamn, personer, röst, musik och
+  ljudeffekter är AI-genererade. Där grafik visar något som appen inte visar i bild står det *Illustration*.
+- **Personer och fartyg:** alla personer är AI-genererade och påhittade. Fartyget är en generisk Ro-Pax-färja med egen
+  neutral bemålning, utan märkning eller logotyp. Rederiet och fartygen är fiktiva.
+- **Data:** bara seedens påhittade data och testkonton. OCR-sökningen i den färdiga videon hittade inga lösenord, tokens
+  eller nycklar. Den enda adressen i bild är demons publika adress på slutkortet.
 - **Musik:** genererad i ElevenLabs med licens för användningen, inga upphovsrättsskyddade låtar.
 - **Varumärken:** inga riktiga varumärken i bild.
+
+## Kända brister
+
+- Fören på fartyget hänger ut över kajen i öppningsbilden (0:02–0:11).
+- Arkivet visar fyra rader för Hytt 7312, medan kortet säger *6 gånger på 30 dagar* (2:43–2:49). Texten ovanför rubriken säger att det
+  finns fler rader nedanför.
+- Den sista halvsekunden är svart, med bara AI-etiketten kvar.
+- Två påhittade klockslag går att halvläsa bakom en suddning (1:15–1:16).
+- I reprisen är hjässan lite beskuren på två av porträtten (3:30–3:40).
+- Speakerns nivå stiger stegvis i 2:42–2:47, där en replik är skarvad.
 
 ## Avvikelser från issuen
 
 En punkt i *Klart när*, att huvudflödet för varje roll visas i den driftsatta appen, uppfylls med två avvikelser. Klas
 godtog båda i [kommentaren i #19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19#issuecomment-7670713898).
 
-1. **Inspelad lokalt, inte i drift.** Skärmarna spelades in mot en lokal körning av `main` (2ec1c6e) med färsk seed.
-   Koden i `backend/`, `frontend/` och `render.yaml` var densamma i den inspelade `2ec1c6e` och i `9e1adc8`, som var
-   i drift den 13 december enligt Renders deploylista.
-2. **Några steg i huvudflödena saknas.** Inloggningen visas bara för Personal. Personal redigerar inte sitt problem
-   (steg 5–6), och Ruttansvarig visar inte Öppna problem i läsläge (steg 4).
+1. **Inspelad lokalt, inte i drift.** Skärmarna spelades in mot lokala körningar av `main` med färsk seed, se
+   [Så gjordes den](#så-gjordes-den). Mellan `2ec1c6e` och `dbf3828` ändrades bara översiktens bredd
+   ([#150](https://github.com/klasolsson81/stena-line-servicelogg/issues/150)) i `backend/`, `frontend/` och
+   `render.yaml`. `dbf3828` driftsattes den 13 december.
+2. **Några steg i huvudflödena saknas.** Inloggningen visas bara för Personal, och Ruttansvarig visar inte Öppna problem
+   i läsläge (steg 4).
