@@ -160,6 +160,34 @@ eller något annat svar än 200 eller 429 i serie A, stoppas körningen direkt. 
 men inga tokens och inga IP-adresser utöver 198.51.100.x, och orkestratorn får rapporten innan något mer körs.
 Förnyelse och utloggning ingår inte. Klas godkände serien före körningen ("Kör serien"), genom orkestratorn.
 
+### Tillägg den 13 december 2026 kl. 06:48 UTC, före serien mot förnyelse och utloggning
+
+Skrivet, committat och pushat före det första anropet. Klas valde att också pröva förnyelse och utloggning i drift
+("Pröva dem också"), genom orkestratorn. I drift finns fortfarande `2ec1c6e`, live 05:44:23 UTC.
+
+**Väntat utfall enligt koden.** `AuthController` har `[EnableRateLimiting(RateLimitSetup.AuthPolicy)]` på klassen, och
+policyn `auth` har ett fast fönster med 5 anrop per minut (`RateLimit:Auth`), partitionerat på klientens adress
+(`RemoteIpAddress`). Inloggning, förnyelse och utloggning delar alltså en räknare per klient: inloggningen räknas som
+det första av de fem anropen, och 429 väntas vid anrop 6. Ett anrop som får 429 når inte controllern, så den senaste
+refresh-token gäller fortfarande efter det.
+
+Serien består av exakt detta, högst 16 anrop och aldrig fler än 20:
+
+1. **Start:** minst 65 s efter det senaste anropet mot `/api/auth`.
+2. **Anrop 1:** en inloggning som Anders Vik, samma demokonto som i efter-körningen. Väntat svar är 200.
+3. **Anrop 2–N:** `POST /api/auth/refresh` med den senaste refresh-token, tills det första 429. Väntat är 429 vid anrop
+   6, eller senast vid anrop 10 om det fasta fönstret slår om under serien. Inget 429 vid anrop 10 betyder stopp.
+4. **Direkt efter det första 429:** 1 `POST /api/auth/logout` med den senaste token. Väntat svar är 429 med
+   `Retry-After`. Logout fick 204 före lagningen, ett av bevisen för F-5.
+5. **Samma fönster, var och ett med ny `X-Forwarded-For`** (198.51.100.21–23): 2 refresh och 1 logout. Väntat svar är
+   429.
+6. **Kontroll:** vänta `Retry-After` plus 5 s. Sedan 1 logout med den senaste token, väntat 204, så att sessionen städas
+   bort, och därefter 1 refresh med samma token, väntat 401.
+
+Ett svar som inte är väntat stoppar serien. Då sparas det svarets headers och text, men inga tokens, lösenord eller
+IP-adresser utöver 198.51.100.x, och orkestratorn får rapporten innan något mer körs. Tokens och lösenord skrivs aldrig
+i loggen, i docs eller i terminalen. Bara vår egen app, från vår adress och utan annan last.
+
 ## Behörigheten
 
 Testmatrisen för behörigheten ([#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)) prövar att
