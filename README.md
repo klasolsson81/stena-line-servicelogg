@@ -72,7 +72,6 @@ designen och den tekniska planen finns.
 | [06 Teknisk plan](docs/06-teknisk-plan.md) | Domänmodell, arkitektur, API-endpoints, behörighetsmatris och mätvärden | [#9](https://github.com/klasolsson81/stena-line-servicelogg/issues/9), [#33](https://github.com/klasolsson81/stena-line-servicelogg/issues/33), [#34](https://github.com/klasolsson81/stena-line-servicelogg/issues/34) |
 | [Hotmodell](docs/hotmodell.md) | Vad som skyddas, var förtroendegränserna går och de största hoten, länkad från 06 | [#35](https://github.com/klasolsson81/stena-line-servicelogg/issues/35) |
 | [AI-logg](docs/ai-logg.md) | Vad AI användes till och vad som ändrades | [#10](https://github.com/klasolsson81/stena-line-servicelogg/issues/10) |
-| [Reflektion](docs/reflektion.md) | Designbesluten, vad kundsvaren ändrade, avvägningarna och resultatet | [#18](https://github.com/klasolsson81/stena-line-servicelogg/issues/18) |
 | [Board](docs/board/) | Skärmdumpar av varje vy i GitHub Project vid varje leverans | [#11](https://github.com/klasolsson81/stena-line-servicelogg/issues/11), [#20](https://github.com/klasolsson81/stena-line-servicelogg/issues/20) |
 
 ### Byggfasen
@@ -86,6 +85,7 @@ designen och den tekniska planen finns.
 | [Mätning](docs/matning.md) | M-1 och M-2 uppmätta i den driftsatta appen, och hur mätningen upprepas | [#16](https://github.com/klasolsson81/stena-line-servicelogg/issues/16) |
 | [Säkerhet](docs/sakerhet.md) | Behörighetstestet med curl, granskningen i drift med ZAP, fynden F-1–F-5 och lagningarna | [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17) |
 | [Demovideo](docs/demovideo.md) | Hur demovideon gjordes, med AI-märkning och krediter | [#19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19) |
+| [Reflektion](docs/reflektion.md) | Designbesluten, vad kundsvaren ändrade, avvägningarna och resultatet | [#18](https://github.com/klasolsson81/stena-line-servicelogg/issues/18) |
 
 ### Länkar
 
