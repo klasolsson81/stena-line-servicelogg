@@ -185,11 +185,16 @@ public class PublicRateLimitTests(PostgresFixture postgres)
         },
     };
 
-    // A refusal says only how long to wait. Every departure has a ship whose name starts with M/S.
+    // A refusal says only how long to wait, with the security headers of every answer (MB-7.1). Every departure has a
+    // ship whose name starts with M/S.
     private static async Task AssertRejectedAsync(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
         Assert.Equal(Window, response.Headers.RetryAfter?.Delta);
+        Assert.Equal(["nosniff"], ValuesOf(response, "X-Content-Type-Options"));
+        Assert.Equal(["DENY"], ValuesOf(response, "X-Frame-Options"));
+        Assert.Equal(["no-referrer"], ValuesOf(response, "Referrer-Policy"));
+        Assert.Equal(["max-age=31536000"], ValuesOf(response, "Strict-Transport-Security"));
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         var problem = JsonNode.Parse(body)!.AsObject();
@@ -197,6 +202,9 @@ public class PublicRateLimitTests(PostgresFixture postgres)
         Assert.DoesNotContain("M/S", body, StringComparison.Ordinal);
         Assert.False(problem.ContainsKey("shipName"));
     }
+
+    private static IEnumerable<string> ValuesOf(HttpResponseMessage response, string header) =>
+        response.Headers.TryGetValues(header, out var values) ? values : [];
 
     private static Task<HttpResponseMessage> LoginAsync(HttpClient client) =>
         client.PostAsJsonAsync(
