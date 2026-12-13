@@ -254,6 +254,19 @@ skulle slå till före anslutningsgränsen. I övrigt gäller samma mål, tak oc
 på 2 000 anrop gäller totalt, inklusive de 20 från 09:54, så omkörningen får högst 1 980 anrop. Slår stoppvillkoret
 till igen avbryts serien, och inga nya försök görs utan nytt besked.
 
+### Tillägg den 13 december 2026 kl. 10:00 UTC, före den andra omkörningen av mobiltestet
+
+Skrivet, committat och pushat före det första anropet. Omkörningen 09:56 dog av ett lokalt loggfel efter 80 anrop, inte
+av stoppvillkoret: väntan på det första 429 läste loggfilen samtidigt som skriptet skrev i den, Windows låste filen och
+skriptet kunde inte skriva. Alla 74 loggade svar var 200, och för 6 anrop i den sista gruppen saknas status. Lagat:
+skriptet skriver loggen genom en enda öppen fil som andra får läsa samtidigt, och raderna om mättnad, avbrott och slut
+skrivs också till skriptets utdata, så att väntan inte behöver läsa loggen. Det provades mot den lokala stubben medan
+loggen lästes var 0,3:e sekund, utan fel. Klas godkände den nya körningen genom orkestratorn.
+
+Taket för den här körningen är 1 900 anrop, så att det blir högst 2 000 totalt med de 20 från 09:54 och de 80 från
+09:56. Mål, stoppvillkor och gränser är desamma som i tillägget 09:56. Händer något oväntat igen, i driften eller
+lokalt, avbryts serien utan nya försök.
+
 ## Behörigheten
 
 Testmatrisen för behörigheten ([#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)) prövar att
