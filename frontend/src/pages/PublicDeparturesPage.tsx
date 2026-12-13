@@ -31,8 +31,8 @@ export function PublicDeparturesPage() {
     queryKey: publicDepartureKey(departureId ?? ''),
     queryFn: ({ signal }) => fetchPublicDeparture(departureId!, signal),
     enabled: departureId !== undefined,
-    // A departure that does not exist will not appear if asked again, and over the limit for calls (#57) each new
-    // call only counts against it.
+    // A departure that does not exist will not appear if asked again, and over the limit for calls (#57) a new call
+    // fails too until the window has passed.
     retry: (count, error) => !isNotFound(error) && !isTooManyRequests(error) && count < 2,
   });
   const notFound = isNotFound(detail.error);

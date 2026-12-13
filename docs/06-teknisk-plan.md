@@ -470,8 +470,9 @@ taket.
   fliken två gånger under minuten kostar 6, och då räcker 300 för 50. Gränsen är ett beslut för Klas och ändras med
   `RateLimit__Public__PermitLimit` utan ny kod.
 - **Över taket** blir svaret detsamma som för `auth`: 429 med `Retry-After` och en ProblemDetails. V-10 visar då sin
-  felruta med *Försök igen* direkt. Avgångssidan försöker inte igen av sig själv vid 429, eftersom varje nytt anrop i
-  fönstret bara räknas mot taket. Vid andra fel försöker den två gånger till.
+  felruta med *Försök igen* direkt. Avgångssidan försöker inte igen av sig själv vid 429, eftersom ett nytt anrop också
+  får 429 tills fönstret har gått. Ett avvisat anrop förbrukar inget i det fasta fönstret. Vid andra fel försöker den
+  två gånger till.
 
 **Klientens adress hos Render.** API:t ser inte klientens adress direkt, utan adressen till plattformens proxy.
 Proxyerna lägger till adresser sist i `X-Forwarded-For`, men de tar inte bort det som klienten själv har skickat i

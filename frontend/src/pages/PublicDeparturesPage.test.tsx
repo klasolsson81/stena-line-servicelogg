@@ -142,7 +142,7 @@ describe('Publik avgångssida (V-10)', () => {
     },
   );
 
-  // A new call within the window only adds to the count, so the error is shown at once.
+  // A new call fails too until the window has passed, so the error is shown at once.
   it('MB-3.2: försöker inte igen när taket för anrop svarar 429 och visar felet direkt', async () => {
     const fetchMock = stubApi({
       [list]: jsonResponse(200, [nordvind]),
