@@ -488,9 +488,10 @@ inte är kända i förväg.
   [Renders forum](https://community.render.com/t/what-number-of-proxies-sit-in-front-of-an-express-app-deployed-on-render/35981)).
   Ingen av källorna är Renders egen dokumentation.
 - **Antagande, prövat i drift.** Att Cloudflare skriver över en `CF-Connecting-IP` som klienten själv skickar står
-  inte på sidan ovan. Det är ett antagande. I [verifieringen i drift](sakerhet.md#verifieringen-av-152-i-drift) gav sex inloggningar med en varierad egen
-  `CF-Connecting-IP` 403, troligen från Cloudflare, och inte 401. En egen header gav alltså inget nytt tak, men om
-  Cloudflare skriver över den eller stoppar anropet är inte visat.
+  inte på sidan ovan. Det är ett antagande. I [verifieringen i drift](sakerhet.md#verifieringen-av-152-i-drift)
+  gav sex inloggningar med en varierad egen `CF-Connecting-IP` 403, som inloggningen inte kan ge, troligen från
+  Cloudflare. En egen header gav alltså inget nytt tak, men anropen nådde troligen inte API:t. Om Cloudflare skriver
+  över headern eller stoppar anropet, och hur API:t hanterar den i drift, är inte prövat.
 - **Var API:t kör som Production.** Hos Render, eftersom `ASPNETCORE_ENVIRONMENT` inte är satt, och i docker compose
   av samma skäl. Med compose finns ingen Cloudflare framför, så där räknas taken på containerns anslutning när headern
   saknas, och en klient som själv sätter `CF-Connecting-IP` kan få ett nytt tak. Det gäller bara den egna datorn. Med

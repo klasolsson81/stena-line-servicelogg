@@ -605,9 +605,9 @@ foreach ($path in '/api/auth/refresh', '/api/auth/logout') {
 }
 
 # The limit on the public page (#57, MB-3.2, MB-3.3): 429 with Retry-After once a client has made PublicLimit calls in a
-# window, also with a new X-Forwarded-For, which the deployed API does not read (#152). One series, in groups of ten sent at the same time, so that it fits in the
-# window. It stops after the group where the first 429 came, and never sends more than the limit plus ten (Omfattning,
-# Tillägg den 13 december). -PublicLimit 0 skips it.
+# window, also with a new X-Forwarded-For, which the deployed API does not read (#152). One series, in groups of ten
+# sent at the same time, so that it fits in the window. It stops after the group where the first 429 came, and never
+# sends more than the limit plus ten (Omfattning, Tillägg den 13 december). -PublicLimit 0 skips it.
 if ($PublicLimit -gt 0) {
     $Owasp = 'API4'
     $codes = New-Object System.Collections.Generic.List[string]

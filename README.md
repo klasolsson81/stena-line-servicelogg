@@ -211,10 +211,12 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
     header. Där läser API:t Cloudflares `CF-Connecting-IP`, som enligt Cloudflare har en enda adress
     (`ForwardedHeaders:ForwardedForHeaderName` i `appsettings.Production.json`). Att Cloudflare skriver över en
     `CF-Connecting-IP` som klienten själv skickar är ett antagande. I verifieringen i drift gav en egen header 403 och
-    inget nytt tak ([säkerhetsgranskningen](docs/sakerhet.md#verifieringen-av-152-i-drift)). En egen
+    inget nytt tak, men anropen nådde troligen inte API:t
+    ([säkerhetsgranskningen](docs/sakerhet.md#verifieringen-av-152-i-drift)), så det är inte prövat. En egen
     `X-Forwarded-For` påverkar då inget. Först lästes `X-Forwarded-For` med `ForwardLimit` 2, men granskningen i
     [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17) visade att en klient då inte nådde taket i
-    drift (F-5, lagas i [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152)). Mer, och risken om
+    drift (F-5, lagat i #153 och delvis verifierat i drift,
+    [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152) öppen). Mer, och risken om
     API:t nås utan Cloudflare, i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
     `ASPNETCORE_FORWARDEDHEADERS_ENABLED` får inte sättas: API:t stoppar vid start om den är `true`. Med `dotnet run`
     (Development) och i testerna läses `X-Forwarded-For`. Docker compose kör som Production och läser
