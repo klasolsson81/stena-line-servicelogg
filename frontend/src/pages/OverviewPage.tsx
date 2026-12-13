@@ -32,7 +32,8 @@ export function OverviewPage() {
 }
 
 // Staff and shift leaders: the open problems on the unit in the token. The API reads the unit from
-// the token, so nothing in the address is sent (MB-1.3).
+// the token, so nothing in the address is sent (MB-1.3). Phone views with the same readable width as
+// V-3 to V-6 on a computer. The route manager's overview below keeps the full width.
 function UnitOverview() {
   const { role } = useSignedInSession();
   const savedProblem = useSavedProblem();
@@ -40,21 +41,26 @@ function UnitOverview() {
   const overview = useOpenProblems();
   const mayLog = can(role, 'logProblem');
   return (
-    <Page title={overview.data?.unitName ?? texts.title}>
-      {savedProblem && <SavedProblemNotice problem={savedProblem} />}
-      {cancelled && <CancelledProblemNotice />}
-      <HandoverCard listFailed={overview.data === undefined && overview.error !== null} />
-      {mayLog && (
-        <BottomActions spacer={false}>
-          <Link to={paths.logProblem} className={`${buttonClassName('primary')} w-full md:w-auto`}>
-            <Plus aria-hidden="true" size={24} />
-            {texts.logProblem}
-          </Link>
-        </BottomActions>
-      )}
-      <UnitProblemsState query={overview} />
-      {mayLog && <BottomActionsSpacer />}
-    </Page>
+    <div className="max-w-2xl">
+      <Page title={overview.data?.unitName ?? texts.title}>
+        {savedProblem && <SavedProblemNotice problem={savedProblem} />}
+        {cancelled && <CancelledProblemNotice />}
+        <HandoverCard listFailed={overview.data === undefined && overview.error !== null} />
+        {mayLog && (
+          <BottomActions spacer={false}>
+            <Link
+              to={paths.logProblem}
+              className={`${buttonClassName('primary')} w-full md:w-auto`}
+            >
+              <Plus aria-hidden="true" size={24} />
+              {texts.logProblem}
+            </Link>
+          </BottomActions>
+        )}
+        <UnitProblemsState query={overview} />
+        {mayLog && <BottomActionsSpacer />}
+      </Page>
+    </div>
   );
 }
 
