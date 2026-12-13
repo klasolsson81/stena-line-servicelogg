@@ -221,8 +221,8 @@ Som anställd som rättar ett problem fel, eller som försöker läsa ett annat 
 
 - **STRIDE:** Repudiation · **Angriper:** E1, E2, UC-2.A1, UC-2.F3 · **Nekas av:** loggningen i API:t (#17, hotmodellen G-1)
 - **Det här ska nekas:**
-  - **MB-8.1** Givet att Personal på "M/S Nordvind" försöker läsa, rätta, stänga eller tilldela ett problem som inte finns bland de problem användaren får se, när API:t svarar HTTP 404, så skrivs en loggrad med användarens id (`sub`), problemets id, vad som försöktes och när, utan lösenord, tokens eller personuppgifter.
-  - **MB-8.2** Givet att Personal eller Skiftledare rättar ett öppet problem, eller att Skiftledare tilldelar det en ansvarig, när API:t svarar HTTP 200, så skrivs en loggrad med användarens id (`sub`), problemets id, vad som gjordes och när, eftersom databasen inte sparar vem som rättade problemet eller tilldelade det.
+  - **MB-8.1** Givet att Personal på "M/S Nordvind" försöker läsa, rätta, stänga eller tilldela ett problem som inte finns bland de problem användaren får se, eller Skiftledare försöker publicera, ändra eller dölja ett avgångsmeddelande på en avgång som inte är det egna fartygets, när API:t svarar HTTP 404, så skrivs en loggrad med användarens id (`sub`), problemets eller avgångens och meddelandets id, vad som försöktes och när, utan lösenord, tokens eller personuppgifter.
+  - **MB-8.2** Givet att Personal eller Skiftledare rättar ett öppet problem, eller att Skiftledare tilldelar det en ansvarig, eller publicerar, ändrar eller döljer ett avgångsmeddelande, när API:t svarar med 2xx, så skrivs en loggrad med användarens id (`sub`), problemets eller avgångens och meddelandets id, vad som gjordes och när, utan meddelandets text, eftersom databasen inte sparar vem som rättade problemet eller tilldelade det, eller varje ändring av ett meddelande.
 
 ## Prioritering (MoSCoW)
 
