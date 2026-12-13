@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 
 namespace Servicelogg.IntegrationTests.Setup;
 
@@ -14,6 +15,8 @@ public class PublicRateLimitTests(PostgresFixture postgres)
     private const int Limit = 3;
 
     private const string Departures = "/api/public/departures";
+
+    private const string Login = "/api/auth/login";
 
     // Addresses for documentation, as in RateLimitSetupTests: the client and the Cloudflare in front of Render.
     private const string Cloudflare = "198.51.100.1";
@@ -37,11 +40,7 @@ public class PublicRateLimitTests(PostgresFixture postgres)
         var response = await GetAsync(client, Departures);
 
         Assert.All(statuses, status => Assert.Equal(HttpStatusCode.OK, status));
-        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
-        Assert.Equal(Window, response.Headers.RetryAfter?.Delta);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var problem = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
-        Assert.Equal(429, problem!["status"]?.GetValue<int>());
+        await AssertRejectedAsync(response);
     }
 
     // The list and the detail share the limit, so a client cannot get more calls by asking for departures one by one.
@@ -60,7 +59,7 @@ public class PublicRateLimitTests(PostgresFixture postgres)
 
         var response = await GetAsync(client, $"{Departures}/{departureId}");
 
-        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        await AssertRejectedAsync(response);
     }
 
     // The client writes a new X-Forwarded-For for each call. The addresses that the proxies add come after it.
@@ -71,13 +70,15 @@ public class PublicRateLimitTests(PostgresFixture postgres)
         await using var api = WithLimit(await postgres.CreateDatabaseAsync());
         var client = api.CreateClient();
         var statuses = new List<HttpStatusCode>();
-
-        for (var call = 1; call <= Limit + 1; call++)
+        for (var call = 1; call <= Limit; call++)
         {
             statuses.Add((await GetAsync(client, Departures, $"192.0.2.{call}, {ClientA}, {Cloudflare}")).StatusCode);
         }
 
-        Assert.Equal([.. Enumerable.Repeat(HttpStatusCode.OK, Limit), HttpStatusCode.TooManyRequests], statuses);
+        var response = await GetAsync(client, Departures, $"192.0.2.{Limit + 1}, {ClientA}, {Cloudflare}");
+
+        Assert.All(statuses, status => Assert.Equal(HttpStatusCode.OK, status));
+        await AssertRejectedAsync(response);
     }
 
     // Counted for everyone together, the limit would let one client close the page for every passenger. Both clients
@@ -96,13 +97,13 @@ public class PublicRateLimitTests(PostgresFixture postgres)
         var clientA = await GetAsync(client, Departures, $"{ClientA}, {Cloudflare}");
         var clientB = await GetAsync(client, Departures, $"{ClientB}, {Cloudflare}");
 
-        Assert.Equal(HttpStatusCode.TooManyRequests, clientA.StatusCode);
+        await AssertRejectedAsync(clientA);
         Assert.Equal(HttpStatusCode.OK, clientB.StatusCode);
     }
 
-    // The limits are counted apart: a passenger over the public limit can still log in, and the other way round.
+    // The limits are counted apart: a passenger over the public limit can still log in.
     [Fact]
-    public async Task The_public_limit_and_the_limit_on_login_are_counted_apart()
+    public async Task A_client_over_the_public_limit_can_still_log_in()
     {
         await using var api = WithLimit(await postgres.CreateDatabaseAsync());
         var client = api.CreateClient();
@@ -111,12 +112,51 @@ public class PublicRateLimitTests(PostgresFixture postgres)
             await GetAsync(client, Departures);
         }
 
-        var login = await client.PostAsJsonAsync(
-            "/api/auth/login",
-            new { email = "ingen.alls@servicelogg.test", password = "Fel-losenord-123" },
-            TestContext.Current.CancellationToken);
+        var login = await LoginAsync(client);
 
         Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+    }
+
+    // And the other way round: a member of staff over the limit on login can still read the public page.
+    [Fact]
+    public async Task A_client_over_the_limit_on_login_can_still_read_the_public_page()
+    {
+        await using var api = WithLimit(await postgres.CreateDatabaseAsync());
+        var client = api.CreateClient();
+        for (var call = 1; call <= Limit; call++)
+        {
+            await LoginAsync(client);
+        }
+
+        var login = await LoginAsync(client);
+        var departures = await GetAsync(client, Departures);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, login.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, departures.StatusCode);
+    }
+
+    // The page itself sends no preflight, since a GET without a token is a simple request. A preflight that counted
+    // would still let another site use up the limit of every passenger on the ship.
+    [Fact]
+    public async Task Preflights_are_not_counted()
+    {
+        await using var api = WithLimit(await postgres.CreateDatabaseAsync());
+        var client = api.CreateClient();
+        var statuses = new List<HttpStatusCode>();
+
+        for (var call = 1; call <= Limit; call++)
+        {
+            statuses.Add((await PreflightAsync(client, Departures)).StatusCode);
+        }
+
+        for (var call = 1; call <= Limit; call++)
+        {
+            statuses.Add((await GetAsync(client, Departures)).StatusCode);
+        }
+
+        Assert.Equal(
+            [.. Enumerable.Repeat(HttpStatusCode.NoContent, Limit), .. Enumerable.Repeat(HttpStatusCode.OK, Limit)],
+            statuses);
     }
 
     // A limit or a window of zero would close the page for every passenger.
@@ -140,8 +180,37 @@ public class PublicRateLimitTests(PostgresFixture postgres)
         {
             ["RateLimit:Public:PermitLimit"] = Limit.ToString(CultureInfo.InvariantCulture),
             ["RateLimit:Public:Window"] = Window.ToString(),
+            ["RateLimit:Auth:PermitLimit"] = Limit.ToString(CultureInfo.InvariantCulture),
+            ["RateLimit:Auth:Window"] = Window.ToString(),
         },
     };
+
+    // A refusal says only how long to wait. Every departure has a ship whose name starts with M/S.
+    private static async Task AssertRejectedAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.Equal(Window, response.Headers.RetryAfter?.Delta);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var problem = JsonNode.Parse(body)!.AsObject();
+        Assert.Equal(429, problem["status"]?.GetValue<int>());
+        Assert.DoesNotContain("M/S", body, StringComparison.Ordinal);
+        Assert.False(problem.ContainsKey("shipName"));
+    }
+
+    private static Task<HttpResponseMessage> LoginAsync(HttpClient client) =>
+        client.PostAsJsonAsync(
+            Login,
+            new { email = "ingen.alls@servicelogg.test", password = "Fel-losenord-123" },
+            TestContext.Current.CancellationToken);
+
+    private static async Task<HttpResponseMessage> PreflightAsync(HttpClient client, string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Options, path);
+        request.Headers.Add(HeaderNames.Origin, ApiFactory.FrontendOrigin);
+        request.Headers.Add(HeaderNames.AccessControlRequestMethod, "GET");
+        return await client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
 
     private static async Task<HttpResponseMessage> GetAsync(
         HttpClient client, string path, string? forwardedFor = null)
