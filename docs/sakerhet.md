@@ -206,6 +206,38 @@ i loggen, i docs eller i terminalen. Bara vår egen app, från vår adress och u
 dess, så serien kördes mot `9e1adc8`. Backend och frontend är desamma som i `2ec1c6e`: `git diff --stat 2ec1c6e
 9e1adc8` visar bara `.gitignore`, README, `docs/ai-logg.md`, `docs/matning.md` och `scripts/mata.ps1`.
 
+### Tillägg den 13 december 2026 kl. 09:53 UTC, före mobiltestet för taket på den publika sidan
+
+Skrivet, committat och pushat före det första anropet. Serien mot den publika sidan visade att vår klient når taket,
+men inte att taket räknas per klient, eftersom bara en klient prövades. Klas valde att köra mobiltestet ("Vi kör
+mobiltestet nu"), genom orkestratorn. I drift finns `9e1adc8` (`dep-dcf3kj5g1s2s739b2uu0`, live 06:25:56 UTC), som
+orkestratorn (Claude Code) läste i Renders deploylista strax före tillägget, bara läsande.
+
+**Syfte.** Att visa att taket på `/api/public/departures` räknas per klient i drift. När datorns adress har fått 429
+ska en annan riktig klient fortfarande få avgångarna.
+
+**Mål.** Bara två saker:
+
+1. Från datorn: `GET https://servicelogg-demo-api.onrender.com/api/public/departures`, inget annat.
+2. Från Klas egen mobil på mobildata, med wifi avstängt: Klas laddar
+   `https://servicelogg-demo-web.onrender.com/departures` medan datorns adress har 429 och noterar klockslaget för varje laddning.
+
+**Serien från datorn.**
+
+1. Anrop i grupper om 20 parallella tills det första 429. Upp till 19 anrop i samma grupp kan komma efter det.
+2. Mättnaden hålls i 4 minuter efter det första 429. Ett kontrollanrop per sekund, och när ett kontrollanrop får 200
+   (nytt fönster) skickas genast grupper om 20 parallella tills 429 igen, så att luckorna blir så korta som möjligt.
+3. **Tak:** högst 2 000 anrop totalt. Nås taket före de 4 minuterna slutar serien där, och det står i loggen.
+
+**Stoppvillkor.** Ett 5xx, en timeout (10 s per anrop), ett uteblivet svar eller något annat svar än 200 eller 429
+avbryter serien direkt, och orkestratorn får rapporten innan något mer körs.
+
+**Ingen förfalskad header.** Inga egna `X-Forwarded-For` eller `CF-Connecting-IP` den här gången.
+
+**Inga adresser.** Loggen sparar per anrop bara tiden i UTC med millisekunder, statuskoden och fasen. Tiden är gruppens
+start plus curls `time_total`. Inga IP-adresser loggas eller skrivs ned, varken datorns eller mobilens, eftersom
+mobilens adress är persondata. Bara vår egen app och ingen annan last.
+
 ## Behörigheten
 
 Testmatrisen för behörigheten ([#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)) prövar att
