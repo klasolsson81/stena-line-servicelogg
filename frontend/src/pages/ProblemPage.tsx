@@ -20,6 +20,8 @@ import { formatDateTime } from '../lib/time';
 import { paths } from '../paths';
 import { fetchProblem } from '../problems/fetchProblem';
 import { problemKey, type Problem } from '../problems/problem';
+import { assignProblem } from '../problems/assignProblem';
+import { AssigneeSection } from '../problems/AssigneeSection';
 import { ProblemNotFound } from '../problems/ProblemNotFound';
 import { ProblemFieldset } from '../problems/ProblemFieldset';
 import {
@@ -68,6 +70,18 @@ function ProblemEditor({ problem }: { problem: Problem }) {
   const { role } = useSignedInSession();
   const queryClient = useQueryClient();
   const update = useMutation({ mutationFn: updateProblem });
+  const assign = useMutation({
+    mutationFn: assignProblem,
+    // One receipt at a time: the one for the assignee goes when the form is saved, and the other way round.
+    onSuccess: () => update.reset(),
+    // A 404 means that the problem was closed or left the unit. A new read locks the view, as for a 404
+    // when the form is saved.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 404) {
+        void queryClient.invalidateQueries({ queryKey: problemKey(problem.id) });
+      }
+    },
+  });
   const [answers, setAnswers] = useState<ProblemAnswers>(() => answersOf(problem));
   const [missing, setMissing] = useState<ProblemFieldErrors>({});
   const alertRef = useRef<HTMLDivElement>(null);
@@ -104,6 +118,7 @@ function ProblemEditor({ problem }: { problem: Problem }) {
     event.preventDefault();
     if (update.isPending || !editable) return;
     update.reset();
+    assign.reset();
 
     const { fields, missing: nowMissing } = checkAnswers(answers);
     setMissing(nowMissing);
@@ -161,6 +176,9 @@ function ProblemEditor({ problem }: { problem: Problem }) {
         >
           {texts.close}
         </Link>
+      )}
+      {!gone && (
+        <AssigneeSection problem={problem} canAssign={can(role, 'assignProblem')} assign={assign} />
       )}
       <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
         {/* A locked form shows the problem as the server has it, never a draft that was not saved. */}

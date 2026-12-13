@@ -4,6 +4,7 @@ import type { Role, UnitType } from './session';
 export type Ability =
   | 'logProblem'
   | 'closeProblem'
+  | 'assignProblem'
   | 'writeHandoverNote'
   | 'viewRecurringProblems'
   | 'searchArchive'
@@ -14,6 +15,7 @@ export type Ability =
 const rolesThatCan: Record<Ability, readonly Role[]> = {
   logProblem: ['Personal', 'Skiftledare'],
   closeProblem: ['Skiftledare'],
+  assignProblem: ['Skiftledare'],
   writeHandoverNote: ['Skiftledare'],
   viewRecurringProblems: ['Ruttansvarig'],
   searchArchive: ['Ruttansvarig'],

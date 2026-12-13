@@ -221,3 +221,40 @@ export const closedProblemTexts = {
   // "Åtgärdad: Bytt trasig säkring"
   outcome: (status: string, note: string | null) => (note ? `${status}: ${note}` : status),
 };
+
+// Who is responsible for a problem, in V-4 (US-2.4), with the microcopy from the prototype
+// (docs/05-design/prototyp).
+export const assigneeTexts = {
+  title: 'Ansvarig',
+  none: 'Ingen tilldelad',
+  assign: 'Tilldela',
+  change: 'Byt ansvarig',
+  label: 'Tilldela till',
+  hint: (max: number) => `Skriv vem som är ansvarig i fritext, högst ${max} tecken.`,
+  placeholder: 't.ex. Tekniker – Nils Dahl',
+  missing: 'Skriv vem som är ansvarig.',
+  submit: 'Spara ansvarig',
+  submitting: 'Sparar …',
+  cancel: 'Avbryt',
+  saved: (name: string) => `${name} är ansvarig.`,
+  errors: {
+    invalidFields: { title: apiErrorTitles.invalidFields },
+    forbidden: {
+      title: 'Ansvarig sparades inte.',
+      detail: 'Bara skiftledaren får tilldela ett problem.',
+    },
+    notFound: {
+      title: 'Problemet finns inte längre bland de öppna problemen.',
+      detail: 'Det kan ha stängts. Ansvarig sparades inte.',
+    },
+    timeout: {
+      title: apiErrorTitles.timeout,
+      detail: 'Ansvarig kan ha sparats. Ladda om sidan innan du försöker igen.',
+    },
+    network: {
+      title: apiErrorTitles.network,
+      detail: 'Kontrollera anslutningen och försök igen.',
+    },
+    other: { title: 'Det gick inte att spara ansvarig.', detail: 'Försök igen om en stund.' },
+  } satisfies Record<string, Message>,
+};
