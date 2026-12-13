@@ -306,7 +306,7 @@ Test-Call 'Problemets fartyg i query och header' 404 GET "/api/problems/$($nordv
     -Token $anders -Headers @("X-Ship-Id: $($nordvind.unitId)") | Out-Null
 
 if (-not $SkipWrites) {
-$Owasp = 'API3'
+    $Owasp = 'API3'
     # The server sets the unit, the departure, the creator and the status (MB-2.3)
     $extraBody = New-Problem -Extra @{
         role = 'Ruttansvarig'; status = 'Closed'; shipId = $nordvind.unitId; unitType = 'Terminal'

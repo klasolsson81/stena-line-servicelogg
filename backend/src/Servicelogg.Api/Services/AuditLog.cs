@@ -51,6 +51,8 @@ public sealed class AuditLog(ILogger<AuditLog> logger, TimeProvider timeProvider
     public void MessageChanged(CurrentUser user, int departureId, Guid messageId) =>
         LogMessage(user, "changed", departureId, messageId);
 
+    // The line means that the call succeeded. A message that is already hidden gives a line too, while the database
+    // keeps the one who hid it first.
     public void MessageHidden(CurrentUser user, int departureId, Guid messageId) =>
         LogMessage(user, "hid", departureId, messageId);
 

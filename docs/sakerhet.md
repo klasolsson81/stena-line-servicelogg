@@ -271,8 +271,8 @@ att paketen och historiken är rena och att headrarna kom på plats, men de prö
 | F-1: NUL i `location`, `description`, `closingNote` och `text` gav 500, och andra kontrolltecken sparades. I granskningen av #137 hittades samma fel i `email` vid inloggningen, utan token, och i genomgången av request-DTO:er i texten i ett avgångsmeddelande från #84 | API8 Security Misconfiguration (indata som inte valideras ger serverfel) | `curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary '{"category":"Cabin","location":"Hytt 7312","severity":"Low","description":"a\u0000b"}' <api>/api/problems` gav 500. Inloggningen: `{"email":"a\u0000b","password":"x"}` mot `/api/auth/login` gav 500 (`PostgresException 22021` från `LoginLock`) | `FreeTextTests` (16 fall röda, `f9f6081`; inloggningen 4 fall röda, `04e74b4`; avgångsmeddelandet 4 fall röda, `d1a90e1`) | `[NoControlCharacters]` på de fyra fälten, radbrytning och tabb tillåtna (`e6d4bec`), på `LoginRequest.Email` (`4ed210d`) och på `PassengerMessageRequest.Text` (`a059ddd`) | MB-6.1, MB-6.2, MB-6.3 (#138) |
 | F-2: API:t skickade inga säkerhetsheaders (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS) | API8 Security Misconfiguration | `curl -s -D - -o /dev/null <api>/health` visade ingen av headrarna | `SecurityHeadersTests.Every_answer_has_the_security_headers` (`fb0048a`) | `UseSecurityHeaders` sätter headrarna när svaret startar, också på fel, och HSTS utanför Development (`708a002`) | MB-7.1 (#139) |
 | F-3: `Server: Kestrel` i varje svar | API8 Security Misconfiguration | Samma curl visade `Server: Kestrel` | `SecurityHeadersTests.Kestrel_sends_no_server_header` (`fb0048a`) | `AddServerHeader = false` i Kestrels inställningar (`708a002`) | MB-7.2 (#139) |
-| F-4 (lucka): Ingen loggrad visade vem som rättade ett problem eller försökte nå en annan enhets problem | API8 Security Misconfiguration (bristande loggning, hotmodellens G-1 Repudiation) | Inte med curl, eftersom curl inte kan visa loggen. Luckan kommer från kravet i #17 och hotmodellen, och testet var rött utan loggraden | `AuditLogTests` (`be4761e`; tilldelningen 2 fall röda, `91fe04f`) | `AuditLog` skriver användarens id (`sub`), handlingen, problemets id och tiden (`ad434a2`), och vid tilldelning av ansvarig (`e474b48`) | MB-8.1, MB-8.2 (#140) |
-| F-5: En klient når inte taket i drift. Orsaken är okänd, se hypotesen. Lokalt och i testerna fungerar taken | API4 Unrestricted Resource Consumption | Två serier mot `GET /api/public/departures` i [efter-körningen](#efter-körningen-i-drift): 310 och 620 anrop gav bara 200, med taket 300 per minut. Logout fick 204 0,6 s efter att refresh hade fått 429, i både före- och efter-körningen, medan samma rad gav 429 lokalt | Inget än: felet syns bara bakom plattformens proxyer | Öppen, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152). Orkestratorn beslutar om lagningen | MB-3.2, MB-3.3, MB-4.1 (Must) |
+| F-4 (lucka): Ingen loggrad visade vem som rättade eller tilldelade ett problem, vem som publicerade, ändrade eller dolde ett avgångsmeddelande, eller vem som försökte nå en annan enhets problem eller ett annat fartygs meddelanden | API8 Security Misconfiguration (bristande loggning, hotmodellens G-1 Repudiation) | Inte med curl, eftersom curl inte kan visa loggen. Luckan kommer från kravet i #17 och hotmodellen, och testet var rött utan loggraden | `AuditLogTests` (`be4761e`; tilldelningen 2 fall röda, `91fe04f`; avgångsmeddelandena 2 fall röda, `a50d4e7`, CI [49065602737](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49065602737)) | `AuditLog` skriver användarens id (`sub`), handlingen, problemets eller avgångens och meddelandets id och tiden (`ad434a2`), vid tilldelning av ansvarig (`e474b48`) och för avgångsmeddelanden (`c3091f0`) | MB-8.1, MB-8.2 (#140) |
+| F-5: En klient når inte taket i drift. Orsaken är okänd, se hypotesen. Lokalt och i testerna fungerar taken | API4 Unrestricted Resource Consumption | Två serier mot `GET /api/public/departures` i [efter-körningen](#efter-körningen-i-drift): 310 och 620 anrop gav bara 200, med taket 300 per minut. Logout fick 204 0,6 s efter att refresh hade fått 429 i efter-körningen. Före-körningen gav samma utfall men mätte inte tiden. Samma rad gav 429 lokalt | Inget än: felet syns bara bakom plattformens proxyer | Öppen, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152). Orkestratorn beslutar om lagningen | MB-3.2, MB-3.3, MB-4.1 (Must) |
 
 F-1–F-3 bevisades med curl mot API:t lokalt den 12 december 2026 och i drift i [före-körningen](#före-körningen-i-drift).
 Felet i inloggningen hittades i granskningen av #137 och felet i avgångsmeddelandet i genomgången nedan, inte i
@@ -719,7 +719,8 @@ avgångsmeddelandet och ansvarig, och API:t skickar säkerhetsheadrarna och inge
 | 124–127 | F-5: 310 anrop gav 200, och de tre kontrollanropen fick 200 utan `Retry-After` |
 
 **OWASP-klassningen gjordes om** efter före-körningen, när kolumnen kom in i skriptet. Före-tabellen står kvar som den
-var. Åtta anrop har en annan kategori i de nya tabellerna: annan enhet i query och header och problemet som ändå hamnar
+var. Åtta anrop eller serier, rad 22, 23, 29, 42, 43, 60, 61 och 110 i före-tabellen, har en annan kategori i de nya
+tabellerna: annan enhet i query och header och problemet som ändå hamnar
 på M/S Sydvind (API1 till API3, servern sätter fälten), DELETE av ett problem på ett annat fartyg (API5 till API1),
 sidstorlek och sökning över gränsen (API4 till API8, felaktig indata), TRACE och OPTIONS med token (API8 till API9) och
 inloggningsserien med ny `X-Forwarded-For` (API4, API2 till API4).
@@ -901,9 +902,8 @@ för svar med 401. Webbens larm är desamma som före, med samma bedömning: HST
 ### Missbruksberättelser och tester
 
 Alla 20 acceptanskriterier i MB-1–MB-8 har minst ett test. Räknat på `main` efter #149 och med PR B: 55 märkningar
-`[Trait("Abuse", …)]` i backend (en teori räknas en gång) och 4 tester i frontenden. Missbrukstesterna var röda innan
-de blev gröna: de i #17 i CI före varje lagning (se Fynd), och de i funktionernas issues enligt arbetssättet i
-CONTRIBUTING.
+`[Trait("Abuse", …)]` i backend (en teori räknas en gång) och 4 tester i frontenden. Missbrukstesterna i #17 var röda i CI
+före lagningen (se Fynd). De övriga följer arbetssättet i CONTRIBUTING, utom de som prövar beteende som redan fanns.
 
 | MB | Backend | Frontend | I drift |
 |---|---|---|---|
@@ -932,9 +932,9 @@ CONTRIBUTING.
 
 | Vad | Varför | Läge |
 |---|---|---|
-| En annan klient från en annan publik IP-adress får sitt eget tak, samtidigt som vår adress har fått 429 (kommentaren på #17) | Kräver en andra publik adress eller en loggrad med `RemoteIpAddress`, och loggen i Render läses inte enligt omfattningen. Integrationstesterna i #45 och #57 visar att två klienter bakom samma proxy har var sitt tak, men i drift räknas taket inte per klient (F-5) | Öppet, del av #152 |
+| En annan klient från en annan publik IP-adress får sitt eget tak, samtidigt som vår adress har fått 429 (kommentaren på #17) | Kräver en andra publik adress eller en loggrad med `RemoteIpAddress`, och loggen i Render läses inte enligt omfattningen. Integrationstesterna i #45 och #57 visar att två klienter bakom samma proxy har var sitt tak, men i drift når en klient inte taket (F-5, orsaken okänd) | Öppet, del av #152 |
 | Loggraderna från `AuditLog` (F-4) i drift | Loggen i Render läses inte. Raderna är bevisade med `AuditLogTests` | Öppet |
-| Injektionen i arkivet (rad 39) och TRACE utan token (rad 60) i drift | Cloudflare stoppade båda innan de nådde API:t. Injektionen är bevisad lokalt, och TRACE gav 405 lokalt | Bara lokalt eller stoppat av plattformen |
+| Injektionen i arkivet (rad 39) och TRACE utan token (rad 60) i drift | Observerat: injektionen fick 403 med `Server: cloudflare`, troligen från Cloudflares brandvägg, och TRACE fick 405, troligen från plattformen. Injektionen är bevisad lokalt, och TRACE gav 405 lokalt | Bara lokalt eller stoppat av plattformen |
 | `<script>` i en problembeskrivning i gränssnittet | Prövat med API:t (texten returneras oförändrad) och med komponenttestet för den publika sidan, men inte i webbläsaren med ett problem | Öppet |
 | Logout fick 204 i stället för 429 i före-körningen | Samma i efter-körningen, 0,6 s efter 429 på refresh, så det fasta fönstret förklarar det inte. Ett av bevisen för F-5 | F-5, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152) |
 | Dolda meddelanden på den publika sidan i drift | Inget dolt meddelande fanns på M/S Nordvinds avgångar i dag. Prövat lokalt | Bara lokalt |

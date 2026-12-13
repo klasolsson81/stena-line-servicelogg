@@ -215,7 +215,9 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
   - **Två proxyled är inte dokumenterat.** Att Render har två proxyled bygger inte på Renders egen dokumentation, utan
     på en artikel och en kommentar med uppmätta headers. Antalet prövas därför mot den driftsatta appen i
     [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17), och det ändras med en miljövariabel utan
-    ny kod. Källorna står i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
+    ny kod. Källorna står i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop). Prövningen i #17 gav
+    F-5: en klient når inte taket i drift, se
+    [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152).
     `ASPNETCORE_FORWARDEDHEADERS_ENABLED` får inte sättas: API:t stoppar vid start om den är `true`, eftersom taket
     annars skulle räknas på adressen som klienten skrev själv.
   - **Prova lokalt.** Med API:t igång ger loopen nedan 401 fem gånger och sedan 429. Den använder en e-post som inte
