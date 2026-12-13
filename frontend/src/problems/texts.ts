@@ -221,6 +221,19 @@ export const closedProblemTexts = {
   outcome: (status: string, note: string | null) => (note ? `${status}: ${note}` : status),
 };
 
+// The warning in V-3 when an open problem with the same category and place exists (UC-1.A3), with the
+// microcopy from the prototype (docs/05-design/prototyp).
+export const similarProblemTexts = {
+  title: 'Liknande öppet problem finns',
+  what: (category: string, location: string) => `${category}, ${location}`,
+  loggedBy: (time: string, createdBy: string) => `Loggat ${time} av ${createdBy}`,
+  question: 'Vill du ändå spara ett nytt problem?',
+  announcement: 'Liknande öppet problem finns. Knappen heter nu Spara ändå.',
+  submitAnyway: 'Spara ändå',
+  cancel: 'Avbryt',
+  cancelled: 'Inget nytt problem sparades. Det liknande problemet finns i listan.',
+};
+
 // Who is responsible for a problem, in V-4 (US-2.4), with the microcopy from the prototype
 // (docs/05-design/prototyp).
 export const assigneeTexts = {

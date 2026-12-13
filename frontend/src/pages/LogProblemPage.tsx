@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useSignedInSession } from '../auth/session';
 import { Alert } from '../components/Alert';
 import { BottomActions } from '../components/BottomActions';
@@ -12,6 +12,7 @@ import { apiErrorMessage } from '../lib/apiErrorMessage';
 import { focusInView } from '../lib/focus';
 import { rejectedFields } from '../lib/rejectedFields';
 import { paths } from '../paths';
+import { cancelledProblemKey } from '../problems/useCancelledProblem';
 import { createProblem } from '../problems/createProblem';
 import { openProblemsKey } from '../problems/openProblems';
 import { problemKey } from '../problems/problem';
@@ -24,10 +25,13 @@ import {
   type ProblemAnswers,
   type ProblemFieldErrors,
 } from '../problems/problemForm';
-import { logProblemTexts as texts, problemFormTexts } from '../problems/texts';
+import { logProblemTexts as texts, problemFormTexts, similarProblemTexts } from '../problems/texts';
+import { SimilarProblemWarning } from '../problems/SimilarProblemWarning';
+import { similarProblemsKey, useSimilarProblems } from '../problems/similarProblems';
 import type { SavedProblemState } from '../problems/useSavedProblem';
 
-// V-3. From V-2 it takes 4 taps plus text: Logga problem, a category, a severity and Spara problem.
+// V-3. From V-2 it takes 4 taps plus text: Logga problem, a category, a severity and Spara problem. A warning
+// about a similar open problem adds no tap: the save button then reads Spara ändå (UC-1.A3).
 export function LogProblemPage() {
   const { unitType } = useSignedInSession();
   const navigate = useNavigate();
@@ -38,6 +42,7 @@ export function LogProblemPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
   const fieldRefs = useProblemFieldRefs();
+  const similar = useSimilarProblems(answers.category, answers.location);
 
   // Focus moves to the heading when the view opens, so a screen reader says where the user is.
   useEffect(() => headingRef.current?.focus(), []);
@@ -78,6 +83,8 @@ export function LogProblemPage() {
           queryClient.setQueryData(problemKey(saved.id), saved);
           // The overview fetches the list again instead of showing it without the new problem.
           void queryClient.resetQueries({ queryKey: openProblemsKey });
+          // The page is still mounted until the navigation, so the answer is marked old without a new read.
+          void queryClient.invalidateQueries({ queryKey: similarProblemsKey, refetchType: 'none' });
           void navigate(paths.overview, {
             replace: true,
             state: { savedProblemId: saved.id } satisfies SavedProblemState,
@@ -104,16 +111,36 @@ export function LogProblemPage() {
             errors={fieldErrors}
             {...fieldRefs}
           />
+          {/* Always on the page, so that a screen reader reads the text when it is filled in. */}
+          <p role="status" className="sr-only">
+            {similar.length > 0 ? similarProblemTexts.announcement : ''}
+          </p>
+          {similar.length > 0 && <SimilarProblemWarning problems={similar} />}
           <RequiredNote />
           <BottomActions>
             {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
-            <button
-              type="submit"
-              aria-disabled={create.isPending}
-              className={`${buttonClassName('primary')} w-full aria-disabled:cursor-wait md:w-auto`}
-            >
-              {create.isPending ? texts.submitting : texts.submit}
-            </button>
+            <div className="flex gap-3">
+              {similar.length > 0 && (
+                <Link
+                  to={paths.overview}
+                  onClick={() => queryClient.setQueryData(cancelledProblemKey, true)}
+                  className={`${buttonClassName()} flex-1 md:flex-none`}
+                >
+                  {similarProblemTexts.cancel}
+                </Link>
+              )}
+              <button
+                type="submit"
+                aria-disabled={create.isPending}
+                className={`${buttonClassName('primary')} flex-1 aria-disabled:cursor-wait md:flex-none`}
+              >
+                {create.isPending
+                  ? texts.submitting
+                  : similar.length > 0
+                    ? similarProblemTexts.submitAnyway
+                    : texts.submit}
+              </button>
+            </div>
           </BottomActions>
         </form>
       </Page>
