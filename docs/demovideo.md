@@ -63,9 +63,9 @@ byggde den ligger utanför repot.
 
 ## Granskning
 
-Videon gjordes i nio versioner. Klas såg version 4 och 5 och gav fem synpunkter: uttalet, ingen jargong, ett trovärdigt
-möte, inga overkliga AI-scener och en röd tråd genom hela videon. Från version 4 granskades varje version av en panel med
-sju AI-kritiker, som satte betyg från 1 till 10.
+Videon gjordes i nio versioner. Klas gav fem synpunkter på version 4: uttalet, ingen jargong, ett trovärdigt möte, inga
+overkliga AI-scener och en röd tråd genom hela videon, och påpekade ett uttal i version 5. Från version 4 granskades
+varje version av en panel med sju AI-kritiker, som satte betyg från 1 till 10.
 
 | Kritiker | V4 | V5 | V6 | V7 | V8 |
 |---|---|---|---|---|---|
