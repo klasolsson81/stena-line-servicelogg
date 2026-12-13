@@ -215,9 +215,11 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
     ([säkerhetsgranskningen](docs/sakerhet.md#verifieringen-av-152-i-drift)), så det är inte prövat. En egen
     `X-Forwarded-For` påverkar då inget. Först lästes `X-Forwarded-For` med `ForwardLimit` 2, men granskningen i
     [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17) visade att en klient då inte nådde taket i
-    drift (F-5, lagat i #153). Lagningen är verifierad i drift: den publika sidans tak räknas per klient, visat med en
-    mobil på ett annat nät, medan ett eget tak per klient för inloggningen inte är prövat i drift. Orsaken före
-    lagningen är ett motiverat undantag ([#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152),
+    drift (F-5, lagat i #153). Efter lagningen visar ett test i drift att en mobil på ett annat nät inte delar datorns
+    tak på den publika sidan. Att taken räknas på klientens adress följer av koden, konfigurationen och testerna, och
+    ett eget tak per klient för inloggningen är inte prövat i drift. Två motiverade undantag kvarstår: orsaken före
+    lagningen och en jämförelse av adressen API:t ser med testarens publika adress
+    ([#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152),
     [säkerhetsgranskningen](docs/sakerhet.md#fynd)). Mer, och risken om
     API:t nås utan Cloudflare, i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
     `ASPNETCORE_FORWARDEDHEADERS_ENABLED` får inte sättas: API:t stoppar vid start om den är `true`. Med `dotnet run`
