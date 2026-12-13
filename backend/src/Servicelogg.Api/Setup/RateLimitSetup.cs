@@ -15,6 +15,7 @@ public static class RateLimitSetup
     public const string PublicPolicy = "public";
 
     private const string ForwardLimitSetting = "ForwardedHeaders:ForwardLimit";
+    private const string HeaderNameSetting = "ForwardedHeaders:ForwardedForHeaderName";
     private const string HostForwardedHeadersSetting = "ForwardedHeaders_Enabled";
 
     public static IServiceCollection AddRateLimits(this IServiceCollection services)
@@ -28,7 +29,9 @@ public static class RateLimitSetup
 
     // The proxies in front of the API add the address they got the call from last in X-Forwarded-For, but keep what the
     // client wrote there. Only the last ForwardLimit addresses come from the platform, so only they are read. The lists
-    // of known proxies are empty, because the platform's addresses are not known in advance.
+    // of known proxies are empty, because the platform's addresses are not known in advance. In production the address
+    // is read from Cloudflare's CF-Connecting-IP instead (#152): Cloudflare always writes it with one address of its own,
+    // while Render does not document how many proxies add to X-Forwarded-For.
     private static void AddClientAddress(IServiceCollection services)
     {
         services.AddOptions<ForwardedHeadersOptions>()
@@ -36,12 +39,17 @@ public static class RateLimitSetup
             {
                 forwarded.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
                 forwarded.ForwardLimit = configuration.GetValue<int>(ForwardLimitSetting);
+                forwarded.ForwardedForHeaderName =
+                    configuration[HeaderNameSetting] ?? ForwardedHeadersDefaults.XForwardedForHeaderName;
                 forwarded.KnownProxies.Clear();
                 forwarded.KnownIPNetworks.Clear();
             })
             .Validate(
                 forwarded => forwarded.ForwardLimit >= 1,
                 $"{ForwardLimitSetting} must be at least 1: the number of proxies in front of the API, 2 at Render.")
+            .Validate(
+                forwarded => !string.IsNullOrWhiteSpace(forwarded.ForwardedForHeaderName),
+                $"{HeaderNameSetting} must name a header, for example X-Forwarded-For, or CF-Connecting-IP at Render.")
             .Validate<IConfiguration>(
                 (_, configuration) => !IsTrue(configuration[HostForwardedHeadersSetting]),
                 $"{HostForwardedHeadersSetting} (ASPNETCORE_FORWARDEDHEADERS_ENABLED) must not be true. The host would "

@@ -204,12 +204,13 @@ public class RateLimitSetupTests(PostgresFixture postgres)
     // A limit or a window of zero would stop every login. A forward limit of zero would count every client on the
     // address of Render's proxy, so that one client could stop the logins of all. ForwardedHeaders_Enabled, which
     // ASPNETCORE_FORWARDEDHEADERS_ENABLED sets, makes the host read X-Forwarded-For before Program.cs does, so that
-    // Program.cs reads the address that the client wrote itself.
+    // Program.cs reads the address that the client wrote itself. A header name of only spaces would read no address.
     [Theory]
     [InlineData("RateLimit:Auth:PermitLimit", "0")]
     [InlineData("RateLimit:Auth:Window", "00:00:00")]
     [InlineData("ForwardedHeaders:ForwardLimit", "0")]
     [InlineData("ForwardedHeaders_Enabled", "true")]
+    [InlineData("ForwardedHeaders:ForwardedForHeaderName", " ")]
     public async Task The_api_stops_before_the_database_with_a_setting_that_breaks_the_limit(
         string setting, string value)
     {
