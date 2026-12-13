@@ -17,6 +17,10 @@ public class AuditLogTests(PostgresFixture postgres)
 {
     private const string Description = "Trasig läslampa i hytten";
 
+    private const string Assignee = "Elektriker Johan Ek";
+
+    private const string AssignJson = $$"""{ "assigneeName": "{{Assignee}}" }""";
+
     private const string CreateJson =
         $$"""{ "category": "Cabin", "location": "Hytt 412", "severity": "Medium", "description": "{{Description}}" }""";
 
@@ -72,6 +76,50 @@ public class AuditLogTests(PostgresFixture postgres)
         AssertNothingSecret([line]);
     }
 
+    // PUT /api/problems/{id}/assignee came with #148, after the first run in production (#17).
+    [Fact]
+    [Trait("Abuse", "MB-8.1")]
+    public async Task An_attempt_to_assign_another_units_problem_is_logged_with_who_what_and_when()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync())
+        {
+            TestServices = services => services.AddFakeLogging(),
+        };
+        var id = await CreateAsync(await api.LoggedInAs(SeedAccounts.MalinLind));
+        var lena = await api.LoggedInAs(SeedAccounts.LenaStrand);
+
+        var response = await lena.PutAsync(
+            $"/api/problems/{id}/assignee", Json(AssignJson), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var line = Assert.Single(LinesAbout(api, id));
+        Assert.Equal(LogLevel.Warning, line.Level);
+        AssertLine(line, await UserIdAsync(api, SeedAccounts.LenaStrand), "assign", api.Time.GetUtcNow().ToString("O"));
+        AssertNothingSecret([line]);
+    }
+
+    // The database keeps who is responsible, but not who assigned them.
+    [Fact]
+    [Trait("Abuse", "MB-8.2")]
+    public async Task An_assigned_problem_is_logged_with_who_and_when()
+    {
+        await using var api = new ApiFactory(await postgres.CreateDatabaseAsync())
+        {
+            TestServices = services => services.AddFakeLogging(),
+        };
+        var id = await CreateAsync(await api.LoggedInAs(SeedAccounts.MalinLind));
+        var henrik = await api.LoggedInAs(SeedAccounts.HenrikBerg);
+
+        var response = await henrik.PutAsync(
+            $"/api/problems/{id}/assignee", Json(AssignJson), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var line = Assert.Single(LinesAbout(api, id));
+        Assert.Equal(LogLevel.Information, line.Level);
+        AssertLine(line, await UserIdAsync(api, SeedAccounts.HenrikBerg), "assigned", api.Time.GetUtcNow().ToString("O"));
+        AssertNothingSecret([line]);
+    }
+
     private static List<FakeLogRecord> LinesAbout(ApiFactory api, Guid problemId) =>
         api.Services.GetFakeLogCollector().GetSnapshot()
             .Where(record => record.Message.Contains(problemId.ToString(), StringComparison.Ordinal))
@@ -89,7 +137,7 @@ public class AuditLogTests(PostgresFixture postgres)
         string[] secrets =
         [
             SeedAccounts.Password, "Bearer", "eyJ", "@servicelogg.test", "Anders Vik", "Lena Strand", "Malin Lind",
-            Description,
+            "Henrik Berg", Description, Assignee,
         ];
         Assert.All(lines, line => Assert.DoesNotContain(
             secrets, secret => line.Message.Contains(secret, StringComparison.OrdinalIgnoreCase)));
