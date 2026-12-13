@@ -254,8 +254,9 @@ från min dator och är enstaka mätningar, inte ett prestandatest.
   är prövad med preflight-anropet och med att sidan laddar, men inte med en inloggning i webbläsaren.
 - **Klientens adress i API:t.** Granskningen i [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17)
   visade att en klient inte nådde taket i drift med `X-Forwarded-For` (F-5, orsaken okänd). API:t läser nu `CF-Connecting-IP`
-  ([#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152)), och det verifieras i drift efter
-  driftsättningen. Adressen som API:t ser är inte mätt direkt, eftersom det kräver en tillfällig loggrad.
+  ([#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152)). I verifieringen gav inloggningen 429
+  vid anrop 6, och en egen `CF-Connecting-IP` gav 403 och inget nytt tak. Den publika sidans tak är inte prövat i drift
+  efter lagningen ([verifieringen](sakerhet.md#verifieringen-av-152-i-drift)). Adressen som API:t ser är inte mätt direkt, eftersom det kräver en tillfällig loggrad.
 
 **Inför en demo:** schemat är best effort, och ett API som somnar tar nästan en halv minut att väcka (mätt ovan). Anropa
 `/health` en stund före demon, eller starta körningen av [`keep-awake.yml`](../.github/workflows/keep-awake.yml) för hand

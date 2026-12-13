@@ -210,7 +210,8 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
     personalen. I driften är det Renders proxy som ansluter till API:t, inte klienten, så adressen läses från en
     header. Där läser API:t Cloudflares `CF-Connecting-IP`, som enligt Cloudflare har en enda adress
     (`ForwardedHeaders:ForwardedForHeaderName` i `appsettings.Production.json`). Att Cloudflare skriver över en
-    `CF-Connecting-IP` som klienten själv skickar är ett antagande, som verifieringen i drift prövar. En egen
+    `CF-Connecting-IP` som klienten själv skickar är ett antagande. I verifieringen i drift gav en egen header 403 och
+    inget nytt tak ([säkerhetsgranskningen](docs/sakerhet.md#verifieringen-av-152-i-drift)). En egen
     `X-Forwarded-For` påverkar då inget. Först lästes `X-Forwarded-For` med `ForwardLimit` 2, men granskningen i
     [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17) visade att en klient då inte nådde taket i
     drift (F-5, lagas i [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152)). Mer, och risken om
