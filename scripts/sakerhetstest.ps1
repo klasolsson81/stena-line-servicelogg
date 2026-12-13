@@ -7,12 +7,13 @@
 #   .\scripts\sakerhetstest.ps1 -SkipWrites
 #   .\scripts\sakerhetstest.ps1 -ExpiredToken <a token from a login more than 15 minutes ago>
 #   .\scripts\sakerhetstest.ps1 -MarkdownPath resultat.md
+#   .\scripts\sakerhetstest.ps1 -PublicLimit 5     # the limit on the public page that the API was started with
 #
 # Without -SkipWrites the script logs a few problems on M/S Sydvind, each in a place of its own, and closes them with the
 # note "Säkerhetstest #17" at the end. The calls that need a new problem on another unit only run locally. With
 # -SkipWrites it only sends calls that change no problem or note when the API works as it should: reads, and writes
-# that must be refused. Every login stores a refresh token, so no run is without writes. The script exits with 1 if a call gives another
-# result than expected. A client may call login, refresh and logout five times in a window of a minute (#45), so the
+# that must be refused. Every login stores a refresh token, so no run is without writes. The script exits with 1 if a
+# call gives another result than expected. A client may call login, refresh and logout five times in a window of a minute (#45), so the
 # script waits when it reaches the limit, and tests the limit itself last.
 param(
     [string] $BaseUrl = 'http://localhost:5080',
@@ -20,6 +21,7 @@ param(
     [string] $ExpiredToken,
     [switch] $SkipWrites,
     [int] $MaxId = 10,
+    [int] $PublicLimit = 300,
     [string] $MarkdownPath
 )
 
@@ -132,6 +134,9 @@ function Remove-Signature([string] $Token) {
 
 $Results = New-Object System.Collections.Generic.List[object]
 
+# The category in OWASP API Security Top 10 (2023) of the rows that follow, set at the start of each part of the script.
+$Owasp = '–'
+
 function Add-Result([string] $Call, [string] $Name, $Expected, $Actual) {
     $Results.Add([pscustomobject]@{
         Nr = $Results.Count + 1
@@ -140,8 +145,12 @@ function Add-Result([string] $Call, [string] $Name, $Expected, $Actual) {
         Förväntad = $Expected
         Faktisk = $Actual
         OK = $(if ("$Actual" -eq "$Expected") { 'ja' } else { 'NEJ' })
+        OWASP = $Owasp
     })
 }
+
+# The names of an object's fields, sorted, to compare with the fields a DTO may have.
+function Get-Fields($Object) { ($Object.PSObject.Properties.Name | Sort-Object) -join ', ' }
 
 function Test-Call {
     param(
@@ -245,9 +254,11 @@ trap {
 # A new problem on another unit than M/S Sydvind is only logged locally, never in production.
 $IsLocal = $BaseUrl -match '^https?://(localhost|127\.0\.0\.1)([:/]|$)'
 
+$Owasp = 'API2'
 # Open without a token
 Test-Call 'Hälsokontroll utan token' 200 GET '/health' | Out-Null
 
+$Owasp = 'API2'
 # 401: the server does not know who calls (MB-3.1, MB-4.2)
 Test-Call 'Utan token' 401 POST '/api/problems' -Body 'problem.json' | Out-Null
 Test-Call 'Utan token' 401 GET "/api/problems/$unknownId" | Out-Null
@@ -266,6 +277,7 @@ if ($ExpiredToken) {
     Test-Call 'Utgången token' 401 GET '/api/problems' -Token $ExpiredToken | Out-Null
 }
 
+$Owasp = 'API5'
 # 201 for each role that may log a problem, and 403 for the route manager (AK-1.1.1, AK-1.1.2, AK-1.1.6)
 if (-not $SkipWrites) {
     Test-Create 'Personal på fartyg' $anders $lena | Out-Null
@@ -277,6 +289,7 @@ if (-not $SkipWrites) {
 }
 Test-Call 'Ruttansvarig' 403 POST '/api/problems' -Token $eva -Body 'problem.json' | Out-Null
 
+$Owasp = 'API1'
 # 200 for the own unit and the route manager, 404 for another unit's problem and an unknown id (MB-1.1)
 Test-Call 'Personal, samma fartyg' 200 GET "/api/problems/$($nordvind.id)" -Token $sara | Out-Null
 Test-Call 'Ruttansvarig, hela rutten' 200 GET "/api/problems/$($nordvind.id)" -Token $eva | Out-Null
@@ -293,6 +306,7 @@ Test-Call 'Problemets fartyg i query och header' 404 GET "/api/problems/$($nordv
     -Token $anders -Headers @("X-Ship-Id: $($nordvind.unitId)") | Out-Null
 
 if (-not $SkipWrites) {
+    $Owasp = 'API3'
     # The server sets the unit, the departure, the creator and the status (MB-2.3)
     $extraBody = New-Problem -Extra @{
         role = 'Ruttansvarig'; status = 'Closed'; shipId = $nordvind.unitId; unitType = 'Terminal'
@@ -307,6 +321,7 @@ if (-not $SkipWrites) {
     Add-Result 'POST /api/problems?shipId={Nordvind}' 'Problemet ligger ändå på M/S Sydvind' 'M/S Sydvind' $query.unitName
 }
 
+$Owasp = 'API8'
 # 400 and 415 as ProblemDetails (AK-1.1.4)
 # Sent by M/S Sydvind, so that a call that wrongly got through would only write on Sydvind.
 Test-Call 'Tom body' 400 POST '/api/problems' -Token $anders -Body 'problem-empty.json' | Out-Null
@@ -315,6 +330,7 @@ Test-Call 'Flaggor i enumfält ("Medium, High")' 400 POST '/api/problems' -Token
 Test-Call 'Fel Content-Type' 415 POST '/api/problems' -Token $anders -Body 'problem.json' -ContentType 'text/plain' |
     Out-Null
 
+$Owasp = 'API1'
 # Another unit's data: change, close, delete and search (#17, MB-1.2, MB-1.3)
 Test-Call 'Personal på annat fartyg rättar' 404 PUT "/api/problems/$($nordvind.id)" -Token $anders `
     -Body 'problem.json' | Out-Null
@@ -326,6 +342,7 @@ $search = Test-Call 'Personal på annat fartyg söker med fartygets id' 200 GET 
 Add-Result "GET /api/problems?shipId={Nordvind}" 'Svaret gäller ändå den egna enheten' $sydvindId `
     ($search.Body | ConvertFrom-Json).unitId
 
+$Owasp = 'API5'
 # Wrong role (#33)
 Test-Call 'Personal läser topp fem' 403 GET "/api/recurring-problems?shipId=$sydvindId" -Token $anders | Out-Null
 Test-Call 'Skiftledare läser mätningen' 403 GET '/api/metrics' -Token $karin | Out-Null
@@ -336,6 +353,7 @@ Test-Call 'Personal sparar överlämning' 403 POST '/api/handover-notes' -Token 
 # The archive: only the route manager searches it, and the search text is a parameter, never SQL (#17, AK-3.2.2)
 Test-Call 'Personal söker i arkivet' 403 GET '/api/archive' -Token $malin | Out-Null
 $all = Test-Call 'Ruttansvarig söker i arkivet' 200 GET '/api/archive' -Token $eva
+$Owasp = 'API8'
 # In production Cloudflare, in front of Render, may block the call with a 403 page before it reaches the API.
 $injection = Invoke-Api -Method GET -Path '/api/archive?q=%27%20OR%201%3D1%20--' -Token $eva
 $outcome = if ($injection.Status -eq 200 -and ($injection.Body | ConvertFrom-Json).totalCount -eq 0) {
@@ -352,6 +370,7 @@ Test-Call 'Sida 0' 400 GET '/api/archive?page=0' -Token $eva | Out-Null
 Test-Call 'Sidstorlek över gränsen' 400 GET '/api/archive?pageSize=100000' -Token $eva | Out-Null
 Test-Call 'Sökning över 100 tecken' 400 GET "/api/archive?q=$('a' * 101)" -Token $eva | Out-Null
 
+$Owasp = 'API1'
 # Ids 1 to MaxId for each unit with each role. Only the status codes are printed. Staff and shift leaders always get
 # their own unit (200 with their unit's id), the route manager 200 for a unit that exists and 404 otherwise (MB-1.3).
 foreach ($caller in @(
@@ -380,6 +399,7 @@ foreach ($caller in @(
     }
 }
 
+$Owasp = 'API9'
 # Recon: Swagger and OpenAPI only exist in Development, and other methods get 401 without a token and 405 with one
 Test-Call 'Swagger utan token' 401 GET '/swagger' | Out-Null
 Test-Call 'Swagger-sidan utan token' 401 GET '/swagger/index.html' | Out-Null
@@ -390,6 +410,7 @@ else { Test-Call 'TRACE utan token' 401 TRACE '/api/problems' | Out-Null }
 Test-Call 'TRACE med token' 405 TRACE '/api/problems' -Token $malin | Out-Null
 Test-Call 'OPTIONS utan Origin, med token' 405 OPTIONS '/api/problems' -Token $malin | Out-Null
 
+$Owasp = 'API8'
 # Wrong types, empty fields and extreme values: 400 with ProblemDetails, never 500 (AK-1.1.4, #37)
 $invalid = [ordered]@{
     'Trasig JSON' = '{ "category": "Cabin", '
@@ -416,6 +437,8 @@ Test-Call 'NUL i stängningen' 400 POST "/api/problems/$($sydvind.id)/close" -To
     -Body (New-Body 'nul-close.json' '{ "status": "Fixed", "closingNote": "a\u0000b" }') | Out-Null
 Test-Call 'NUL i överlämningen' 400 POST '/api/handover-notes' -Token $lena `
     -Body (New-Body 'nul-note.json' '{ "text": "a\u0000b" }') | Out-Null
+Test-Call 'NUL i ansvarig' 400 PUT "/api/problems/$($sydvind.id)/assignee" -Token $lena `
+    -Body (New-Body 'nul-assignee.json' '{ "assigneeName": "a\u0000b" }') | Out-Null
 # A passenger message on M/S Sydvind's departure (MB-6.3). The API rejects it, so nothing is published.
 $departures = Invoke-Api -Method GET -Path '/api/departures' -Token $lena
 $departure = if ($departures.Status -eq 200) { ($departures.Body | ConvertFrom-Json) | Select-Object -First 1 }
@@ -435,12 +458,14 @@ Test-Call 'Fartygs-id som text' 400 GET '/api/problems?shipId=abc' -Token $eva |
 Test-Call 'Fartygs-id 0 i topp fem' 400 GET '/api/recurring-problems?shipId=0' -Token $eva | Out-Null
 Test-Call 'Ett id som inte är ett Guid' 404 GET '/api/problems/abc' -Token $malin | Out-Null
 
+$Owasp = 'API4'
 # A body over the limit of 1 MB (#37). A large description, so that the JSON is valid.
 $large = New-Body 'large.json' ('{ "category": "Cabin", "location": "Hytt 412", "severity": "Low", "description": "' +
     ('a' * (1024 * 1024)) + '" }')
 Test-Call 'Body över 1 MB' 413 POST '/api/problems' -Token $anders -Body $large | Out-Null
 
 if (-not $SkipWrites) {
+    $Owasp = 'API8'
     # <script> in free text is saved and returned as text in JSON (#17, MB-5.1 for the problems)
     $script = '<script>alert(1)</script>'
     $xss = Test-Create '<script> i beskrivningen' $anders $lena -Body (New-Problem $script)
@@ -449,6 +474,7 @@ if (-not $SkipWrites) {
     Add-Result 'GET /api/problems/{id}' 'Svaret är JSON' 'application/json; charset=utf-8' $saved.Headers['content-type']
 }
 
+$Owasp = 'API8'
 # CORS: a foreign Origin gets no Access-Control-Allow-Origin (#37, #40)
 $foreign = Test-Call 'Främmande Origin' 200 GET '/health' -Headers @('Origin: https://annan-sajt.test')
 Test-Header 'GET /health, Origin: https://annan-sajt.test' $foreign 'Access-Control-Allow-Origin' $null
@@ -464,7 +490,13 @@ foreach ($response in @(@{ Call = 'GET /health'; Response = Invoke-Api -Method G
     Test-Header $response.Call $response.Response 'Referrer-Policy' 'no-referrer'
     if ($IsHttps) { Test-Hsts $response.Call $response.Response }
     # Deployed, Server is the platform's own, and the platform passes on the API's Server as X-Render-Origin-Server.
-    Test-Header $response.Call $response.Response $(if ($IsHttps) { 'X-Render-Origin-Server' } else { 'Server' }) $null
+    # When the API sends none, the platform writes its own name there.
+    if ($IsHttps) {
+        $origin = $response.Response.Headers['x-render-origin-server']
+        Add-Result $response.Call 'API:ts Server i X-Render-Origin-Server' 'saknas eller Render' `
+            $(if ($null -eq $origin -or $origin -eq 'Render') { 'saknas eller Render' } else { $origin })
+    }
+    else { Test-Header $response.Call $response.Response 'Server' $null }
     Test-Header $response.Call $response.Response 'X-Powered-By' $null
 }
 
@@ -480,6 +512,55 @@ if ($WebUrl) {
         $(if ($web.Headers['content-security-policy'] -match "script-src 'self'") { 'ja' } else { 'nej' })
 }
 
+# The public departure page, the only data read without a token (#85). Only public fields, and no hidden message.
+$Owasp = 'API3'
+$public = Test-Call 'Dagens avgångar utan token' 200 GET '/api/public/departures'
+$publicDepartures = @(($public.Body | ConvertFrom-Json) | ForEach-Object { $_ })
+Add-Result 'GET /api/public/departures' 'Bara publika fält i listan' 'arrivesAt, departsAt, from, id, shipName, to' `
+    $(if ($publicDepartures) { Get-Fields $publicDepartures[0] } else { 'inga avgångar' })
+Test-Call 'Ett id som inte är ett tal' 400 GET '/api/public/departures/abc' | Out-Null
+Test-Call 'En avgång som inte finns' 404 GET '/api/public/departures/2147483647' | Out-Null
+Test-Call 'Skrivande anrop mot den publika sökvägen' 401 POST '/api/public/departures' -Body 'handover-note.json' |
+    Out-Null
+# The shift leader's view of the same departure shows the hidden messages too, so the two can be compared.
+$henrik = Get-Token 'henrik.berg@servicelogg.test'    # Skiftledare, M/S Nordvind
+$ownDepartures = @(((Invoke-Api -Method GET -Path '/api/departures' -Token $henrik).Body | ConvertFrom-Json) |
+    ForEach-Object { $_ })
+$withHidden = $ownDepartures | Where-Object { $_.messages | Where-Object isHidden } | Select-Object -First 1
+if ($withHidden) {
+    $detail = Test-Call 'En avgång med ett dolt meddelande' 200 GET "/api/public/departures/$($withHidden.id)"
+    $shown = $detail.Body | ConvertFrom-Json
+    Add-Result "GET /api/public/departures/$($withHidden.id)" 'Bara publika fält i detaljen' `
+        'arrivesAt, departsAt, from, id, messages, shipName, to' (Get-Fields $shown)
+    Add-Result "GET /api/public/departures/$($withHidden.id)" 'Bara text och tid i meddelandet' 'publishedAt, text' `
+        $(if ($shown.messages) { Get-Fields @($shown.messages)[0] } else { 'inga meddelanden' })
+    $hiddenTexts = @($withHidden.messages | Where-Object isHidden | ForEach-Object text)
+    $visibleTexts = @($withHidden.messages | Where-Object { -not $_.isHidden } | ForEach-Object text | Sort-Object)
+    $shownTexts = @($shown.messages | ForEach-Object text)
+    Add-Result "GET /api/public/departures/$($withHidden.id)" "Dolda meddelanden syns inte ($($hiddenTexts.Count) dolda)" `
+        'inga dolda' $(if ($shownTexts | Where-Object { $hiddenTexts -contains $_ }) { 'dolt syns' } else { 'inga dolda' })
+    Add-Result "GET /api/public/departures/$($withHidden.id)" 'Alla synliga meddelanden syns' 'alla' `
+        $(if ((@($shownTexts | Sort-Object) -join "`n") -eq ($visibleTexts -join "`n")) { 'alla' } else { 'inte alla' })
+}
+else {
+    Add-Result 'GET /api/departures' 'Ett dolt meddelande på M/S Nordvinds avgångar i dag att jämföra med' 'finns' 'saknas'
+}
+# <script> in a passenger message is returned unchanged as a JSON string (MB-5.1). Publishing it would show it to
+# everyone on the public page, so it is only done locally.
+if ($IsLocal -and -not $SkipWrites) {
+    $Owasp = 'API8'
+    $current = $ownDepartures | Where-Object isCurrent | Select-Object -First 1
+    Test-Call '<script> i ett avgångsmeddelande (bara lokalt)' 201 POST "/api/departures/$($current.id)/messages" `
+        -Token $henrik -Body (New-Body 'script-message.json' '{ "text": "<script>alert(1)</script>" }') | Out-Null
+    $page = Invoke-Api -Method GET -Path "/api/public/departures/$($current.id)"
+    Add-Result "GET /api/public/departures/$($current.id)" '<script> returneras oförändrad (bara lokalt)' `
+        '<script>alert(1)</script>' `
+        $(if (($page.Body | ConvertFrom-Json).messages.text -contains '<script>alert(1)</script>') { '<script>alert(1)</script>' } else { 'saknas' })
+    Add-Result "GET /api/public/departures/$($current.id)" 'Svaret är JSON (bara lokalt)' 'application/json; charset=utf-8' `
+        $page.Headers['content-type']
+}
+
+$Owasp = 'API2'
 # A refresh token that has been used: the old one gets 401, and the chain is revoked, so the new one too (#44)
 $tokens = Get-Tokens 'sara.ek@servicelogg.test'
 $first = New-Body 'refresh-first.json' (@{ refreshToken = $tokens.refreshToken } | ConvertTo-Json -Compress)
@@ -491,6 +572,7 @@ Add-Result 'POST /api/auth/refresh' 'Refresh token som redan har använts' 401 (
 Add-Result 'POST /api/auth/refresh' 'Den nya efter återanvändningen (kedjan återkallad)' 401 `
     (Invoke-Auth '/api/auth/refresh' $second).Status
 
+$Owasp = 'API4'
 # The limit on login, refresh and logout, last, since it closes them for a minute: 429 with Retry-After, also when
 # every call has a new X-Forwarded-For (#45, MB-4.1). An e-mail that does not exist, so that no account is locked.
 # The API trusts the last two addresses in X-Forwarded-For, which only the platform's proxies write. Without the
@@ -520,14 +602,45 @@ foreach ($path in '/api/auth/refresh', '/api/auth/logout') {
     }
 }
 
+# The limit on the public page (#57, MB-3.2, MB-3.3): 429 with Retry-After once a client has made PublicLimit calls in a
+# window, also with a new X-Forwarded-For. One series, in groups of ten sent at the same time, so that it fits in the
+# window. It stops after the group where the first 429 came, and never sends more than the limit plus ten (Omfattning,
+# Tillägg den 13 december). -PublicLimit 0 skips it.
+if ($PublicLimit -gt 0) {
+    $Owasp = 'API4'
+    $codes = New-Object System.Collections.Generic.List[string]
+    $seriesStart = [DateTime]::UtcNow
+    # Anything but 200 and 429, such as a block page from Cloudflare, stops the series too.
+    while ($codes.Count -le $PublicLimit -and -not ($codes | Where-Object { $_ -notin '200', '429' }) -and
+        $codes -notcontains '429') {
+        $group = @('-s', '-Z', '--parallel-max', '10', '-w', "%{http_code}`n") + $CertificateCheck
+        foreach ($index in 1..10) { $group += @('-o', 'NUL', "$BaseUrl/api/public/departures") }
+        foreach ($code in @(& curl.exe @group | Where-Object { $_ })) { $codes.Add($code) }
+    }
+    $seriesEnd = [DateTime]::UtcNow
+    $ok = @($codes | Where-Object { $_ -eq '200' }).Count
+    $limitedCount = @($codes | Where-Object { $_ -eq '429' }).Count
+    $time = "$($seriesStart.ToString('HH:mm:ss'))–$($seriesEnd.ToString('HH:mm:ss')) UTC"
+    Add-Result "GET /api/public/departures x$($codes.Count)" `
+        "429 efter taket på $PublicLimit (200 x$ok, 429 x$limitedCount, $time)" 'ja' `
+        $(if ($limitedCount -gt 0 -and $ok -le $PublicLimit -and $ok + $limitedCount -eq $codes.Count) { 'ja' } else { 'nej' })
+    foreach ($attempt in 1..3) {
+        $forwarded = if ($IsHttps) { @("X-Forwarded-For: 198.51.100.$attempt") } else { @() }
+        $response = Invoke-Api -Method GET -Path '/api/public/departures' -Headers $forwarded
+        $call = if ($IsHttps) { 'GET /api/public/departures, ny X-Forwarded-For' } else { 'GET /api/public/departures' }
+        Add-Result $call "Samma klient efter taket ($attempt av 3), Retry-After $($response.RetryAfter) s" 429 $response.Status
+    }
+}
+
+$Owasp = '–'
 Close-Created
 
 # Wide enough that no column is cut off in a narrow console.
 $Results | Format-Table -AutoSize | Out-String -Width 400 | Write-Host
 if ($MarkdownPath) {
-    $lines = @('| Nr | Anrop | Fall | Förväntad | Faktisk | OK |', '|---|---|---|---|---|---|')
+    $lines = @('| Nr | Anrop | Fall | Förväntad | Faktisk | OK | OWASP |', '|---|---|---|---|---|---|---|')
     $lines += $Results | ForEach-Object {
-        $cells = @($_.Nr, "``$($_.Anrop)``", $_.Fall, $_.Förväntad, $_.Faktisk, $_.OK) |
+        $cells = @($_.Nr, "``$($_.Anrop)``", $_.Fall, $_.Förväntad, $_.Faktisk, $_.OK, $_.OWASP) |
             ForEach-Object { "$_".Replace('|', '\|').Replace('<', '&lt;') }
         "| $($cells -join ' | ') |"
     }
