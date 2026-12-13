@@ -94,7 +94,9 @@ Efter-körningen anger vilken commit som var driftsatt.
   som också ska få 429 med `Retry-After`. Det är det enda undantaget från regeln om få anrop. Det är inget lasttest:
   serien är en klient, så stor som taket och klar på några sekunder, och den stänger bara vår egen adress i högst en
   minut. Blockerar Cloudflare serien (403 eller en utmaning) stoppas den och redovisas. Lokalt sätts taket till 5 med
-  `RateLimit__Public__PermitLimit`, så att serien blir kort.
+  `RateLimit__Public__PermitLimit`, så att serien blir kort. Orkestratorn godkände serien samma natt, före körningen,
+  med villkoren att den körs först när #149 är driftsatt, är en enda serie från vår adress utan annan last samtidigt,
+  avbryts efter gruppen med det första 429 och att tiden står i tabellen.
 - **Utgången token** och NUL i e-posten vid inloggningen (MB-6.2) körs som rader i skriptet i både den lokala körningen
   och efter-körningen.
 
@@ -150,8 +152,9 @@ Basadressen är `http://localhost:5080`. Mot en annan adress:
   markdown, med kategorin i OWASP API Security Top 10 (2023) på varje rad.
 - **Den publika sidan** prövas utan token: bara publika fält, och inga dolda meddelanden jämfört med Henrik Bergs vy av
   samma avgång på M/S Nordvind. `<script>` i ett avgångsmeddelande publiceras bara lokalt.
-- **`-PublicLimit`** är taket för den publika sidan som API:t kör med, 300 i drift (#57). Skriptet skickar taket plus
-  tio anrop, tio åt gången, och sedan tre till som ska få 429 med `Retry-After`. Lokalt startas API:t med
+- **`-PublicLimit`** är taket för den publika sidan som API:t kör med, 300 i drift (#57). Skriptet skickar grupper om
+  tio anrop samtidigt och slutar efter gruppen med det första 429, eller ett annat svar än 200, och aldrig efter mer än
+  taket plus tio. Sedan skickar det tre till som ska få 429 med `Retry-After`. Tiden för serien står på raden. Lokalt startas API:t med
   `RateLimit__Public__PermitLimit=5` och skriptet med `-PublicLimit 5`. `-PublicLimit 0` hoppar över raderna.
 - **Id:na läses från API:t**: M/S Sydvinds id ur Anders Viks token, och problemen på M/S Nordvind och Terminal Göteborg
   ur `GET /api/problems` med respektive enhets token. Raderna där ett fartyg och en terminal har samma id prövar bara
@@ -244,6 +247,7 @@ före-körningen. Båda prövas i drift i efter-körningen.
 | Fält | Regel | Varför |
 |---|---|---|
 | `ProblemFormRequest.Location`, `.Description`, `CloseProblemRequest.ClosingNote`, `CreateHandoverNoteRequest.Text` | `[NoControlCharacters]` | Fritext som sparas i PostgreSQL. Radbrytning och tabb är tillåtna |
+| `AssignProblemRequest.AssigneeName` (från #148) | `[NoControlCharacters]` | Fritext som sparas. Regeln kom med #148, med tester under MB-6.1, eftersom NUL gav 500 |
 | `PassengerMessageRequest.Text` (från #84) | `[NoControlCharacters]` | Fritext som sparas. Saknade regeln: NUL gav 500 (MB-6.3), lagat i #137 |
 | `LoginRequest.Email` | `[NoControlCharacters]` | Söks i databasen (`LoginLock` och Identity) |
 | `LoginRequest.Password` | Ingen | Jämförs bara med hashen och når aldrig databasen som text |

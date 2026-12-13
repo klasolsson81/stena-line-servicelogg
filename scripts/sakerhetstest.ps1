@@ -437,6 +437,8 @@ Test-Call 'NUL i stängningen' 400 POST "/api/problems/$($sydvind.id)/close" -To
     -Body (New-Body 'nul-close.json' '{ "status": "Fixed", "closingNote": "a\u0000b" }') | Out-Null
 Test-Call 'NUL i överlämningen' 400 POST '/api/handover-notes' -Token $lena `
     -Body (New-Body 'nul-note.json' '{ "text": "a\u0000b" }') | Out-Null
+Test-Call 'NUL i ansvarig' 400 PUT "/api/problems/$($sydvind.id)/assignee" -Token $lena `
+    -Body (New-Body 'nul-assignee.json' '{ "assigneeName": "a\u0000b" }') | Out-Null
 # A passenger message on M/S Sydvind's departure (MB-6.3). The API rejects it, so nothing is published.
 $departures = Invoke-Api -Method GET -Path '/api/departures' -Token $lena
 $departure = if ($departures.Status -eq 200) { ($departures.Body | ConvertFrom-Json) | Select-Object -First 1 }
@@ -595,17 +597,27 @@ foreach ($path in '/api/auth/refresh', '/api/auth/logout') {
 }
 
 # The limit on the public page (#57, MB-3.2, MB-3.3): 429 with Retry-After once a client has made PublicLimit calls in a
-# window, also with a new X-Forwarded-For. curl sends the series ten at a time, so that it fits in the window, and the
-# series is the size of the limit and no more (Omfattning, Tillägg den 13 december). -PublicLimit 0 skips it.
+# window, also with a new X-Forwarded-For. One series, in groups of ten sent at the same time, so that it fits in the
+# window. It stops after the group where the first 429 came, and never sends more than the limit plus ten (Omfattning,
+# Tillägg den 13 december). -PublicLimit 0 skips it.
 if ($PublicLimit -gt 0) {
     $Owasp = 'API4'
-    $series = @('-s', '-Z', '--parallel-max', '10', '-w', "%{http_code}`n") + $CertificateCheck
-    foreach ($index in 1..($PublicLimit + 10)) { $series += @('-o', 'NUL', "$BaseUrl/api/public/departures") }
-    $codes = @(& curl.exe @series | Where-Object { $_ })
+    $codes = New-Object System.Collections.Generic.List[string]
+    $seriesStart = [DateTime]::UtcNow
+    # Anything but 200 and 429, such as a block page from Cloudflare, stops the series too.
+    while ($codes.Count -lt $PublicLimit + 10 -and -not ($codes | Where-Object { $_ -notin '200', '429' }) -and
+        $codes -notcontains '429') {
+        $group = @('-s', '-Z', '--parallel-max', '10', '-w', "%{http_code}`n") + $CertificateCheck
+        foreach ($index in 1..10) { $group += @('-o', 'NUL', "$BaseUrl/api/public/departures") }
+        foreach ($code in @(& curl.exe @group | Where-Object { $_ })) { $codes.Add($code) }
+    }
+    $seriesEnd = [DateTime]::UtcNow
     $ok = @($codes | Where-Object { $_ -eq '200' }).Count
     $limitedCount = @($codes | Where-Object { $_ -eq '429' }).Count
-    Add-Result "GET /api/public/departures x$($codes.Count)" "429 efter taket på $PublicLimit (200 x$ok, 429 x$limitedCount)" `
-        'ja' $(if ($limitedCount -gt 0 -and $ok -le $PublicLimit -and $ok + $limitedCount -eq $codes.Count) { 'ja' } else { 'nej' })
+    $time = "$($seriesStart.ToString('HH:mm:ss'))–$($seriesEnd.ToString('HH:mm:ss')) UTC"
+    Add-Result "GET /api/public/departures x$($codes.Count)" `
+        "429 efter taket på $PublicLimit (200 x$ok, 429 x$limitedCount, $time)" 'ja' `
+        $(if ($limitedCount -gt 0 -and $ok -le $PublicLimit -and $ok + $limitedCount -eq $codes.Count) { 'ja' } else { 'nej' })
     foreach ($attempt in 1..3) {
         $forwarded = if ($IsHttps) { @("X-Forwarded-For: 198.51.100.$attempt") } else { @() }
         $response = Invoke-Api -Method GET -Path '/api/public/departures' -Headers $forwarded
