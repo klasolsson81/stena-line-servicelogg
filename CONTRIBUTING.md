@@ -516,9 +516,11 @@ public class ProblemServiceTests
   sätter fler inställningar med `Settings`, till exempel `Seed:ResetDemoData`.
 - **En egen signeringsnyckel.** `ApiFactory` sätter `Jwt:Key` till en nyckel som slumpas för varje körning, så
   testerna behöver inga user-secrets.
-- **Ett högt tak.** `ApiFactory` sätter `RateLimit:Auth:PermitLimit` till 1000, så att tester som loggar in många
-  gånger inte får 429. Testerna av taket sätter en egen, liten gräns med `Settings`
-  ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Rate limitern räknar fönstret på den
+- **Ett högt tak.** `ApiFactory` sätter både `RateLimit:Auth:PermitLimit` och `RateLimit:Public:PermitLimit` till
+  1000, så att tester som loggar in eller läser den publika sidan många gånger inte får 429. Testerna av taken sätter
+  en egen, liten gräns med `Settings`
+  ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45),
+  [#57](https://github.com/klasolsson81/stena-line-servicelogg/issues/57)). Rate limitern räknar fönstret på den
   riktiga klockan, inte på `FakeTimeProvider`, så testerna av taket har ett fönster på en timme, som aldrig hinner slå
   om under ett test.
 - **En falsk klocka.** `ConfigureTestServices` byter `TimeProvider` mot en `FakeTimeProvider`, som testet når som

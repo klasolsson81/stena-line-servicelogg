@@ -461,11 +461,17 @@ taket.
 
 - **300 anrop per minut.** `RateLimit:Public:PermitLimit` (300) och `RateLimit:Public:Window` (`00:01:00`) står i
   `appsettings.json` och prövas vid start på samma sätt som `RateLimit:Auth`. Taket är högt eftersom passagerarna
-  ombord troligen delar fartygets publika adress bakom NAT, och då räknas de som en klient. Ett besök på V-10 kostar två
-  anrop, listan och detaljen, så 300 räcker för omkring 150 passagerare som öppnar sidan samma minut. En enskild
-  klient stoppas ändå vid fem anrop per sekund i genomsnitt.
+  ombord troligen delar fartygets publika adress bakom NAT, och då räknas de som en klient. En enskild klient stoppas
+  ändå vid fem anrop per sekund i genomsnitt.
+- **Vad ett besök kostar** (uppmätt i webbläsaren i granskningen av #57): 1 anrop när sidan öppnas, 1 till för varje
+  byte av avgång, också tillbaka till en avgång som redan är hämtad, och 2 till varje gång fliken får fokus igen,
+  eftersom både listan och avgången hämtas på nytt. En passagerare som öppnar sidan och väljer sin avgång kostar alltså
+  2 anrop, och 300 räcker då för 150 sådana passagerare samma minut. En passagerare som dessutom går tillbaka till
+  fliken två gånger under minuten kostar 6, och då räcker 300 för 50. Gränsen är ett beslut för Klas och ändras med
+  `RateLimit__Public__PermitLimit` utan ny kod.
 - **Över taket** blir svaret detsamma som för `auth`: 429 med `Retry-After` och en ProblemDetails. V-10 visar då sin
-  felruta med *Försök igen*.
+  felruta med *Försök igen* direkt. Avgångssidan försöker inte igen av sig själv vid 429, eftersom varje nytt anrop i
+  fönstret bara räknas mot taket. Vid andra fel försöker den två gånger till.
 
 **Klientens adress hos Render.** API:t ser inte klientens adress direkt, utan adressen till plattformens proxy.
 Proxyerna lägger till adresser sist i `X-Forwarded-For`, men de tar inte bort det som klienten själv har skickat i
@@ -510,10 +516,12 @@ inte, och två spärrar hindrar det var för sig:
 
 - **`UseCors` svarar först.** `FrontendCorsSetup` registrerar en default policy, så `UseCors` svarar 204 på varje
   preflight innan anropet når `UseRateLimiter`, oavsett endpoint. Ordningen spelar alltså roll i dag.
-- **Routingen.** `AuthController` har inget `[EnableCors]`, så routingen ger inte heller preflighten den endpoint som
-  har taket.
+- **Routingen.** Varken `AuthController` eller `PublicDeparturesController` har `[EnableCors]`, så routingen ger inte
+  heller preflighten den endpoint som har taket.
 
-Ett test spikar att preflights inte räknas. Det blir rött först när båda spärrarna tas bort (B10 i PR #112).
+Ett test per tak spikar att preflights inte räknas. Testet för `auth` blir rött först när båda spärrarna tas bort (B10
+i PR #112). Den publika sidan skickar själv ingen preflight, eftersom en GET utan token är ett enkelt anrop, men en
+preflight som räknades skulle låta en annan webbplats använda upp taket för alla passagerare på fartyget.
 
 Accepterade risker:
 
@@ -528,6 +536,13 @@ Accepterade risker:
   lösenord mot många konton, vilket är just det taket ska stoppa. Adresserna under onrender.com har i dag bara IPv4,
   eftersom de saknar AAAA-post (kontrollerat 9 december 2026), så klienterna når API:t över IPv4 och risken godtas.
   Får appen IPv6 behöver beslutet prövas igen.
+- **Den publika sidan på fartygets delade adress** (#57). En enda passagerare eller ett skript på fartygets nät kan
+  använda upp det publika taket och stänga V-10 för alla ombord i upp till en minut, eftersom de troligen delar en
+  publik adress. Gränsen kan höjas med `RateLimit__Public__PermitLimit` utan ny kod. Personalens inloggning påverkas
+  inte, eftersom taken räknas var för sig.
+- **IPv6 för den publika sidan** (#57). Som för inloggningen räknas varje IPv6-adress för sig, så den som har ett helt
+  IPv6-nät kan få ett nytt publikt tak för varje adress. Adresserna under onrender.com har i dag bara IPv4, så risken
+  godtas. Får appen IPv6 behöver beslutet prövas igen.
 - **Många klienter.** Ett tak per klient stoppar inte många klienter samtidigt. Det skyddet kan bara plattformen ge
   (se [hotmodellen](hotmodell.md), G-2 Denial of service).
 
