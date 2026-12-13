@@ -253,9 +253,13 @@ från min dator och är enstaka mätningar, inte ett prestandatest.
 - **Inloggning i webbläsaren.** Jag skrev inte in något lösenord i formuläret. Kombinationen frontend, CSP, CORS och API
   är prövad med preflight-anropet och med att sidan laddar, men inte med en inloggning i webbläsaren.
 - **Klientens adress i API:t.** Granskningen i [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17)
-  visade att en klient inte nådde taket i drift med `X-Forwarded-For` (F-5, orsaken okänd). API:t läser nu `CF-Connecting-IP`
-  ([#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152)), och det verifieras i drift efter
-  driftsättningen. Adressen som API:t ser är inte mätt direkt, eftersom det kräver en tillfällig loggrad.
+  visade att en klient inte nådde taket i drift med `X-Forwarded-For` (F-5, orsaken okänd). API:t läser nu
+  `CF-Connecting-IP` ([#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152)). I verifieringen nåddes
+  inloggningens tak vid anrop 6 från vår klient, förnyelse och utloggning delade räknaren och fick 429, också med ny
+  `X-Forwarded-For`, och en egen `CF-Connecting-IP` gav 403, troligen från Cloudflare, så anropen nådde troligen inte
+  API:t. Den publika sidans tak nåddes vid anrop 301, och en ny `X-Forwarded-For` gav inget nytt tak
+  ([verifieringen](sakerhet.md#verifieringen-av-152-i-drift)). Adressen som API:t ser är inte mätt direkt, eftersom det
+  kräver en tillfällig loggrad.
 
 **Inför en demo:** schemat är best effort, och ett API som somnar tar nästan en halv minut att väcka (mätt ovan). Anropa
 `/health` en stund före demon, eller starta körningen av [`keep-awake.yml`](../.github/workflows/keep-awake.yml) för hand

@@ -446,8 +446,9 @@ if ($departure.id) {
     Test-Call 'NUL i avgångsmeddelandet' 400 POST "/api/departures/$($departure.id)/messages" -Token $lena `
         -Body (New-Body 'nul-message.json' '{ "text": "a\u0000b" }') | Out-Null
 }
-# Without a token (MB-6.2). Locally the own X-Forwarded-For gives the call a window of its own, so the limit on login
-# is not used up. Deployed, the platform's addresses count, and Invoke-Auth waits if the limit is reached.
+# Without a token (MB-6.2). With dotnet run the own X-Forwarded-For gives the call a window of its own, so the limit on
+# login is not used up. Deployed, the API reads CF-Connecting-IP (#152), the header changes nothing, and Invoke-Auth
+# waits if the limit is reached.
 $nulLogin = Invoke-Auth '/api/auth/login' `
     (New-Body 'nul-login.json' "{ ""email"": ""a\u0000b"", ""password"": ""$Password"" }") `
     -Headers @('X-Forwarded-For: 198.51.100.17')
@@ -575,9 +576,10 @@ Add-Result 'POST /api/auth/refresh' 'Den nya efter återanvändningen (kedjan å
 $Owasp = 'API4'
 # The limit on login, refresh and logout, last, since it closes them for a minute: 429 with Retry-After, also when
 # every call has a new X-Forwarded-For (#45, MB-4.1). An e-mail that does not exist, so that no account is locked.
-# The API trusts the last two addresses in X-Forwarded-For, which only the platform's proxies write. Without the
-# proxies, locally, the client's own header would count, so it is only sent over HTTPS. The window is fixed, so a
-# series can start just before it ends: then the limit is reached after more than five calls, at most ten.
+# Deployed, the API runs as Production and reads the client's address from CF-Connecting-IP (#152), so a new
+# X-Forwarded-For must not give a new limit. With dotnet run the API reads X-Forwarded-For, and the client's own header
+# would count, so it is only sent over HTTPS. The window is fixed, so a series can start just before it ends: then the
+# limit is reached after more than five calls, at most ten.
 $wrong = New-Body 'login-wrong.json' '{ "email": "finns-inte@servicelogg.test", "password": "fel-losenord" }'
 $limited = $null
 foreach ($attempt in 1..10) {
@@ -603,9 +605,9 @@ foreach ($path in '/api/auth/refresh', '/api/auth/logout') {
 }
 
 # The limit on the public page (#57, MB-3.2, MB-3.3): 429 with Retry-After once a client has made PublicLimit calls in a
-# window, also with a new X-Forwarded-For. One series, in groups of ten sent at the same time, so that it fits in the
-# window. It stops after the group where the first 429 came, and never sends more than the limit plus ten (Omfattning,
-# Tillägg den 13 december). -PublicLimit 0 skips it.
+# window, also with a new X-Forwarded-For, which the deployed API does not read (#152). One series, in groups of ten
+# sent at the same time, so that it fits in the window. It stops after the group where the first 429 came, and never
+# sends more than the limit plus ten (Omfattning, Tillägg den 13 december). -PublicLimit 0 skips it.
 if ($PublicLimit -gt 0) {
     $Owasp = 'API4'
     $codes = New-Object System.Collections.Generic.List[string]
