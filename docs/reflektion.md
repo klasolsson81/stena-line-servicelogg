@@ -236,7 +236,7 @@ testet. Svar som inte ändrade något (till exempel 4 dec 3, 4 dec 5 och 4 dec 8
 | KF-4 | Topp fem återkommande per fartyg, 30 dagar | Aggregerad endpoint och vy. Återkommande lagras inte | `GET /api/recurring-problems` ([`RecurringProblemsController.cs`](../backend/src/Servicelogg.Api/Controllers/RecurringProblemsController.cs)); V-7 [`RecurringProblemsPage.tsx`](../frontend/src/pages/RecurringProblemsPage.tsx); AK-3.1.1–3.1.3; [#122] |
 | KF-5 | Avgångar seedas, ingen koppling till bokning, en rutt | Ingen admin-roll, inget admin-gränssnitt, en rutt | [`DepartureSchedule.cs`](../backend/src/Servicelogg.Api/Data/Seed/DepartureSchedule.cs); 06, Beslut i modellen; [#103] |
 | KF-6 | Skaparen rättar samma skift, skiftledaren ändrar, ingen tar bort | Roll- och tidsbaserad rättning. Arkivering i stället för radering | [`ShiftRule.cs`](../backend/src/Servicelogg.Api/Domain/ShiftRule.cs), `PUT /api/problems/{id}`; AK-1.3.1–1.3.5, AK-2.1.4; [#120] |
-| KF-7 | Ett meddelande hör till en avgång, inte till ett problem | Främmande nyckel till avgången, endpoint under avgången | 06, Beslut i modellen. [STATUS: US-3.3 och US-3.4 ligger inte på main 12 dec] |
+| KF-7 | Ett meddelande hör till en avgång, inte till ett problem | Främmande nyckel till avgången, endpoint under avgången | 06, Beslut i modellen. Byggt: US-3.3 ([#84], stängd 12 dec 23:16 UTC) och US-3.4 ([#85], stängd 13 dec 00:09 UTC) |
 | KF-8 | Hög ska synas tydligt överst | Sortering med Hög först, markering av Hög som varit öppen mer än ett skift | V-2; AK-1.2.1, AK-2.3.1–2.3.2; [#118]; [#132] |
 | KF-9 | Cirka 5–15 problem per avgång. Hytter och skyltar återkommer oftast | Underlag till M-2 och till seedens datamängd | 06, M-2 Nuläge |
 | KF-10 | Inget olöst problem försvinner vid skiftbytet, och samma hytt anmäls inte tio gånger | Definitionen av framgång blev M-1 och M-2 | 06, Mätvärden; [#134]; `GET /api/metrics` |
@@ -254,7 +254,7 @@ testet. Svar som inte ändrade något (till exempel 4 dec 3, 4 dec 5 och 4 dec 8
 | 1 dec 4 | Skiftledaren ska få veta om ett Hög-problem varit öppet mer än ett skift. En markering i appen räcker | US-2.3: markering i appen, ingen e-post | [#132]; AK-2.3.1–2.3.2 |
 | 1 dec 5 | Att tilldela en person är bra att ha | Could, byggs inte som Must | US-2.4 ([#81]) |
 | 4 dec 6 | En kort överlämningsanteckning från skiftledaren är välkommen | `HandoverNote`, V-6 och överlämningskortet i V-2 | [#117] |
-| 4 dec 9 | Meddelanden på en publik sida, max 200 tecken | Publik avgångssida (Could) | US-3.4 ([#85]). [STATUS: inte byggd på main 12 dec] |
+| 4 dec 9 | Meddelanden på en publik sida, max 200 tecken | Publik avgångssida (Could) | US-3.4 ([#85]), stängd 13 dec 00:09 UTC |
 
 - **Hur kedjan går från fråga till test (ett exempel att följa):** KF-11 (ett skift är en avgång) → `ShiftRule`
   ([#120]) → AK-1.3.1–1.3.3 och AK-2.3.1 med tester märkta `[Trait("Krav", "AK-…")]` → markeringen i V-2
@@ -321,22 +321,22 @@ som är tekniskt skuld eller en begränsning är märkt så.
 
 Underlaget nedan är kandidater med källa. Prioriteringen och motiveringen är din.
 
-- **Stories som inte byggdes (Could):**
+- **Could-stories, byggda efter den första planen:** alla fyra är stängda som genomförda på GitHub 13 dec.
 
   | Story | Varför Could | Status |
   |---|---|---|
-  | US-1.4 Varna vid liknande öppet problem ([#77]) | Eget förslag mot dubbletter (KF-10), inte nödvändigt för v1-kärnan | [STATUS: In progress 12 dec] |
-  | US-2.4 Tilldela ansvarig person ([#81]) | Kunden: "bra att ha" (1 dec 5, 4 dec 4) | [STATUS: Backlog 12 dec] |
-  | US-3.3 Publicera avgångsmeddelanden ([#84]) | Kunden satte meddelanden sist (30 nov 7) | [STATUS: In progress 12 dec] |
-  | US-3.4 Läsa publika meddelanden utan inloggning ([#85]) | Hänger ihop med US-3.3 | [STATUS: Backlog 12 dec] |
+  | US-1.4 Varna vid liknande öppet problem ([#77]) | Eget förslag mot dubbletter (KF-10), inte nödvändigt för v1-kärnan | Stängd 13 dec 01:48 UTC |
+  | US-2.4 Tilldela ansvarig person ([#81]) | Kunden: "bra att ha" (1 dec 5, 4 dec 4) | Stängd 13 dec 01:18 UTC |
+  | US-3.3 Publicera avgångsmeddelanden ([#84]) | Kunden satte meddelanden sist (30 nov 7) | Stängd 12 dec 23:16 UTC |
+  | US-3.4 Läsa publika meddelanden utan inloggning ([#85]) | Hänger ihop med US-3.3 | Stängd 13 dec 00:09 UTC |
 
   Källa: [04, Prioritering (MoSCoW)](04-user-stories.md#prioritering-moscow). Acceptanskriterierna för dem
-  (AK-1.4.1, AK-2.4.1, AK-3.3.1–3.3.4, AK-3.4.1–3.4.4) har inga tester på `main` 12 december. [STATUS: kontrollera
-  vid inlämning]
-- **Skydden som hör till de publika meddelandena:** skydd mot skript i meddelandena (MB-5, [#90]), och taket för den
-  publika avgångssidan ([#57]) som ska stå emot `X-Forwarded-For` (MB-3.3, [#68]). De hör till US-3.3 och US-3.4
-  (hotmodellen, topp fem hot 3 och 5). [STATUS: #57, #84 och #85 är stängda på GitHub 13 dec, kontrollera att
-  skydden och Could-storyerna stämmer med det som står här]
+  (AK-1.4.1, AK-2.4.1, AK-3.3.1–3.3.4, AK-3.4.1–3.4.4) hade inga tester på `main` 12 december och har tester med
+  `[Trait("Krav", …)]` på `main` 13 december.
+- **Skydden som hör till de publika meddelandena är byggda:** taket för den publika avgångssidan ([#57], stängd
+  13 dec 02:05 UTC) som ska stå emot `X-Forwarded-For` (MB-3.3, [#68]) och skydd mot skript i meddelandena (MB-5,
+  [#90], stängd 13 dec 05:59 UTC). De hör till US-3.3 och US-3.4 (hotmodellen, topp fem hot 3 och 5). Det taket
+  nåddes först efter [#153], se F-5 i avsnitt 3.
 - **Fynden från säkerhetsgenomgången ([#17], sakerhet.md):** alla fem fynd är lagade, och granskningen är stängd.
   Det som inte är visat är underlag för vad som kan prövas vidare:
   - Orsaken till F-5 före [#153] är en hypotes (en proxyled till i kedjan), inte bevisad.
@@ -396,8 +396,8 @@ Hur arbetet följde planen och tidsramen.
   - Klientens förnyelse av token ([#114]) lades till, efter att refresh token först inte användes i klienten ([#110]).
   - CI-reparationen efter CVE:n ([#116], [#123]) hörde inte till planen.
   - Genomgången av alla vyer ([#97]) och tre nya missbruksberättelser (MB-6–MB-8, [#138]–[#140]) tillkom 12 dec.
-  - Taket för den publika avgångssidan ([#57]) och Could-storyn US-3.4 ([#85]) fanns inte med i den första
-    planen för Del B. [STATUS: båda är stängda 13 dec, kontrollera formuleringen]
+  - Taket för den publika avgångssidan ([#57]) och Could-storyerna byggdes sist, efter Must-storyerna. [#57], [#77],
+    [#81], [#84] och [#85] är stängda som genomförda 12–13 dec.
   - Dokumentationen följde med: till exempel flyttades avvikelserna från domänmodellen in i 06 under Avvikelser i
     koden ([#103]).
 - **Arbetssättet:** en issue och en PR i taget, `Closes #<nr>`, merge commit, aldrig direkt till `main`, och en
@@ -443,7 +443,7 @@ Hur arbetet följde planen och tidsramen.
   2. Personal gör skiftledarens handlingar eller höjer sin roll. Skydd: policyer och `Krav`- och `Abuse`-tester
      (MB-2.1, MB-2.3, MB-4.2).
   3. Någon tar över ett skiftledarkonto och når passagerarna. Skydd: spärr, tak ([#45]), refresh-rotation. Delen om
-     passagerarna är inte byggd eftersom US-3.3 och US-3.4 inte är det.
+     passagerarna kom med US-3.3 och US-3.4 ([#84], [#85]), med skydd mot skript (MB-5, [#90]) och tak ([#57]).
   4. En hemlighet läcker. Skydd: `Jwt__Key` och anslutningssträngen är `sync: false` i `render.yaml`, gitleaks, secret
      scanning och push protection ([#47], kommentaren 12 dec).
   5. De öppna endpointerna överbelastas. Skydd: taket för inloggningen och taket för den publika sidan ([#57]). Båda
@@ -502,9 +502,11 @@ Hur arbetet följde planen och tidsramen.
     | Samma fel anmäls upprepade gånger | US-3.1 topp fem per fartyg ([#82]) | Done |
     | Uppföljning av återkommande brister | US-3.1, US-3.2 arkivet ([#83]) | Done |
 
-- **Testunderlag på `main` 12 dec:** 29 acceptanskriterier och 8 missbruksberättelsekriterier (MB-1.1, 1.2, 1.3, 2.1,
-  2.3, 3.1, 4.1, 4.2) har tester med `[Trait("Krav", …)]` och `[Trait("Abuse", …)]`. Alla Must-stories är täckta, och
-  Could-storyerna inte. Senast räknade totaler: 70 enhetstester och 175 integrationstester (9 dec, [#45], kommentaren).
+- **Testunderlag:** på `main` 12 dec hade 29 acceptanskriterier och 8 missbruksberättelsekriterier (MB-1.1, 1.2, 1.3,
+  2.1, 2.3, 3.1, 4.1, 4.2) tester med `[Trait("Krav", …)]` och `[Trait("Abuse", …)]`, och Could-storyerna hade inga.
+  På `main` 13 dec har 39 olika acceptanskriterier och 19 olika missbruksberättelsekriterier märkta tester i backend
+  (MB-5.2 prövas i frontenden), räknat med `grep` på traits. Alla 20 kriterier i MB-1–MB-8 har minst ett test
+  (sakerhet.md, Missbruksberättelser och tester). Senast räknade totaler: 70 enhetstester och 175 integrationstester (9 dec, [#45], kommentaren).
   [SIFFRA: antal tester och CI-körning vid v1.0]
 - **Mätt med M-1 och M-2 ([#16]):**
   - Mätt 12 december 2026 klockan 21:15 UTC som Ruttansvarig mot den driftsatta appen (merge-commit 2aecfb2), med
@@ -534,8 +536,8 @@ Hur arbetet följde planen och tidsramen.
   - Källa för vilken del av meningen varje mått följer upp: 06, M-1 och M-2, *Följer upp del av problemet*.
   - Kundens egen definition av framgång efter en månad är att inget olöst problem försvinner vid skiftbytet och att samma
   hytt inte anmäls tio gånger utan åtgärd (KF-10).
-- **Demon:** [#19] är inte klar, och demovideon visar huvudflödet för varje roll och ett nekat missbruk. [STATUS: länk
-  till videon när den finns]
+- **Demon:** [#19] är inte stängd 13 dec, och demovideon visar huvudflödet för varje roll och ett nekat missbruk.
+  [STATUS: länk till videon när [#19] är stängd]
 - **Leveransen:** driftsatt app på `https://servicelogg-demo-web.onrender.com`, kontrollerad 12 december
   ([#47], kommentaren 12 dec). [STATUS: taggen v1.0 i #20]
 
