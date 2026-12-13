@@ -487,7 +487,7 @@ inte är kända i förväg.
   ([Renders önskelista](https://feedback.render.com/features/p/send-the-correct-xforwardedfor),
   [Renders forum](https://community.render.com/t/what-number-of-proxies-sit-in-front-of-an-express-app-deployed-on-render/35981)).
   Ingen av källorna är Renders egen dokumentation.
-- **Antagande, prövat i drift.** Att Cloudflare skriver över en `CF-Connecting-IP` som klienten själv skickar står
+- **Antagande, inte avgjort i drift.** Att Cloudflare skriver över en `CF-Connecting-IP` som klienten själv skickar står
   inte på sidan ovan. Det är ett antagande. I [verifieringen i drift](sakerhet.md#verifieringen-av-152-i-drift)
   gav sex inloggningar med en varierad egen `CF-Connecting-IP` 403, som inloggningen inte kan ge, troligen från
   Cloudflare. En egen header gav alltså inget nytt tak, men anropen nådde troligen inte API:t. Om Cloudflare skriver

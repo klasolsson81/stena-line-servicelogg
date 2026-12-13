@@ -21,6 +21,11 @@ driftsatta appen.
   (körning [49019952313](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49019952313) av
   `deploy.yml`). Driftsättningen av `00529aa` väntade på CI. Varje körning mot driften anger vilken commit som var
   driftsatt, läst från den senaste lyckade körningen av `deploy.yml`.
+  - *Rättat efter körningen:* `deploy.yml` anropar bara deploy hooken och visar inte vilken commit som blev live. Från
+    och med verifieringen av #152 läses commiten i drift därför från Renders deploylista. Orkestratorn (Claude Code)
+    läste deploylistan för API-tjänsten via Renders API, bara läsande och utanför granskningen, för att avgöra vilken
+    commit som var live. Ingen inställning ändrades, inga hemligheter eller miljövariabler lästes och ingenting av
+    plattformen prövades. Det som omfattningen utesluter är att pröva eller ändra plattformen.
 - **Ingår inte.** Stena Lines system, sidor och appar. Renders egna tjänster: dashboarden, Renders API, deploy hooks
   och databasen direkt. Databasen nås bara genom vårt API. Inte heller Cloudflare eller GitHub granskas.
 
@@ -140,6 +145,9 @@ Starttid, sluttid, numret på det första 429 i varje serie och `Retry-After` re
 verifieringen, och inga fler anrop görs innan orkestratorn har fått rapporten. Orkestratorn godkände verifieringen
 före körningen, med den här omfattningen.
 
+*Rättat efter körningen:* steg 1 har bara 6 anrop, så "vid högst anrop 10" kan inte nås. Med 6 anrop kommer 429
+vid anrop 6, eller inte alls om fönstret slår om under serien.
+
 ### Tillägg den 13 december 2026 kl. 06:26 UTC, före serien mot den publika sidan
 
 Skrivet, committat och pushat före det första anropet. Verifieringen av #152 avbröts efter steg 2 (se
@@ -159,6 +167,11 @@ Totalt högst 626 anrop, bara mot vår egen app, från vår adress och utan anna
 eller något annat svar än 200 eller 429 i serie A, stoppas körningen direkt. Då sparas det svarets headers och text,
 men inga tokens och inga IP-adresser utöver 198.51.100.x, och orkestratorn får rapporten innan något mer körs.
 Förnyelse och utloggning ingår inte. Klas godkände serien före körningen ("Kör serien"), genom orkestratorn.
+
+*Rättat efter körningen:* `9e1adc8` (#144, bara docs och skript) driftsattes 06:25, och Renders deploylista visar
+`dep-dcf3kj5g1s2s739b2uu0` för `9e1adc8`, startad 06:25:16 UTC och live 06:25:56 UTC. `2ec1c6e` är avaktiverad sedan
+dess, så serien kördes mot `9e1adc8`. Backend och frontend är desamma som i `2ec1c6e`: `git diff --stat 2ec1c6e
+9e1adc8` visar bara `.gitignore`, README, `docs/ai-logg.md`, `docs/matning.md` och `scripts/mata.ps1`.
 
 ### Tillägg den 13 december 2026 kl. 06:48 UTC, före serien mot förnyelse och utloggning
 
@@ -187,6 +200,11 @@ Serien består av exakt detta, högst 16 anrop och aldrig fler än 20:
 Ett svar som inte är väntat stoppar serien. Då sparas det svarets headers och text, men inga tokens, lösenord eller
 IP-adresser utöver 198.51.100.x, och orkestratorn får rapporten innan något mer körs. Tokens och lösenord skrivs aldrig
 i loggen, i docs eller i terminalen. Bara vår egen app, från vår adress och utan annan last.
+
+*Rättat efter körningen:* `9e1adc8` (#144, bara docs och skript) driftsattes 06:25, och Renders deploylista visar
+`dep-dcf3kj5g1s2s739b2uu0` för `9e1adc8`, startad 06:25:16 UTC och live 06:25:56 UTC. `2ec1c6e` är avaktiverad sedan
+dess, så serien kördes mot `9e1adc8`. Backend och frontend är desamma som i `2ec1c6e`: `git diff --stat 2ec1c6e
+9e1adc8` visar bara `.gitignore`, README, `docs/ai-logg.md`, `docs/matning.md` och `scripts/mata.ps1`.
 
 ## Behörigheten
 
@@ -346,7 +364,7 @@ att paketen och historiken är rena och att headrarna kom på plats, men de prö
 | F-2: API:t skickade inga säkerhetsheaders (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS) | API8 Security Misconfiguration | `curl -s -D - -o /dev/null <api>/health` visade ingen av headrarna | `SecurityHeadersTests.Every_answer_has_the_security_headers` (`fb0048a`) | `UseSecurityHeaders` sätter headrarna när svaret startar, också på fel, och HSTS utanför Development (`708a002`) | MB-7.1 (#139) |
 | F-3: `Server: Kestrel` i varje svar | API8 Security Misconfiguration | Samma curl visade `Server: Kestrel` | `SecurityHeadersTests.Kestrel_sends_no_server_header` (`fb0048a`) | `AddServerHeader = false` i Kestrels inställningar (`708a002`) | MB-7.2 (#139) |
 | F-4 (lucka): Ingen loggrad visade vem som rättade eller tilldelade ett problem, vem som publicerade, ändrade eller dolde ett avgångsmeddelande, eller vem som försökte nå en annan enhets problem eller ett annat fartygs meddelanden | API8 Security Misconfiguration (bristande loggning, hotmodellens G-1 Repudiation) | Inte med curl, eftersom curl inte kan visa loggen. Luckan kommer från kravet i #17 och hotmodellen, och testet var rött utan loggraden | `AuditLogTests` (`be4761e`; tilldelningen 2 fall röda, `91fe04f`; avgångsmeddelandena 2 fall röda, `a50d4e7`, CI [49065602737](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49065602737)) | `AuditLog` skriver användarens id (`sub`), handlingen, problemets eller avgångens och meddelandets id och tiden (`ad434a2`), vid tilldelning av ansvarig (`e474b48`) och för avgångsmeddelanden (`c3091f0`) | MB-8.1, MB-8.2 (#140) |
-| F-5: En klient når inte taket i drift. Orsaken är okänd, se hypotesen. Lokalt och i testerna fungerar taken | API4 Unrestricted Resource Consumption | Två serier mot `GET /api/public/departures` i [efter-körningen](#efter-körningen-i-drift): 310 och 620 anrop gav bara 200, med taket 300 per minut. Logout fick 204 0,6 s efter att refresh hade fått 429 i efter-körningen. Före-körningen gav samma utfall men mätte inte tiden. Samma rad gav 429 lokalt | `ClientAddressHeaderTests` (`f2876c8`, 7 fall röda i CI [49063352905](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49063352905)). De återskapar inte felet i drift, utan prövar lagningen: samma `CF-Connecting-IP` delar tak, en annan har ett eget och en egen `X-Forwarded-For` ger inget eget | API:t läser klientens adress från `CF-Connecting-IP` i Production (`9a858ff`, #153, mergad som `2ec1c6e`, CI [49071060190](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49071060190)). I drift nåddes inloggningens tak vid anrop 6 från vår klient efter lagningen, se [verifieringen](#verifieringen-av-152-i-drift). Den publika sidans tak nåddes vid anrop 301 från vår klient, och tre anrop med ny `X-Forwarded-For` fick 429 i samma fönster, se [serien mot den publika sidan](#serien-mot-den-publika-sidan). Vilken adress API:t räknar på och ett eget tak per klient är inte visade, och inte heller orsaken till F-5. Förnyelse och utloggning delar inloggningens räknare: refresh fick 429 vid anrop 6 efter en inloggning, logout fick 429 direkt efter, och refresh och logout med ny `X-Forwarded-For` fick 429 i samma fönster, se [serien mot förnyelse och utloggning](#serien-mot-förnyelse-och-utloggning). Delvis verifierad, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152) öppen | MB-3.2, MB-3.3, MB-4.1 (Must) |
+| F-5: En klient nådde inte taket i drift före #153. Orsaken är inte visad, se hypotesen. Lokalt och i testerna fungerade taken | API4 Unrestricted Resource Consumption | Två serier mot `GET /api/public/departures` i [efter-körningen](#efter-körningen-i-drift): 310 och 620 anrop gav bara 200, med taket 300 per minut. Logout fick 204 0,6 s efter att refresh hade fått 429 i efter-körningen. Före-körningen gav samma utfall men mätte inte tiden. Samma rad gav 429 lokalt | `ClientAddressHeaderTests` (`f2876c8`, 7 fall röda i CI [49063352905](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49063352905)). De återskapar inte felet i drift, utan prövar lagningen: samma `CF-Connecting-IP` delar tak, en annan har ett eget och en egen `X-Forwarded-For` ger inget eget | API:t läser klientens adress från `CF-Connecting-IP` i Production (`9a858ff`, #153, mergad som `2ec1c6e`, CI [49071060190](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49071060190)). I drift nåddes inloggningens tak vid anrop 6 från vår klient efter lagningen, se [verifieringen](#verifieringen-av-152-i-drift). Den publika sidans tak nåddes vid anrop 301 från vår klient, och tre anrop med ny `X-Forwarded-For` fick 429 i samma fönster, se [serien mot den publika sidan](#serien-mot-den-publika-sidan). Vilken adress API:t räknar på och ett eget tak per klient är inte visade, och inte heller orsaken till F-5. Förnyelse och utloggning delar inloggningens räknare: refresh fick 429 vid anrop 6 efter en inloggning, logout fick 429 direkt efter, och refresh och logout med ny `X-Forwarded-For` fick 429 i samma fönster, se [serien mot förnyelse och utloggning](#serien-mot-förnyelse-och-utloggning). Delvis verifierad, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152) öppen | MB-3.2, MB-3.3, MB-4.1 (Must) |
 
 F-1–F-3 bevisades med curl mot API:t lokalt den 12 december 2026 och i drift i [före-körningen](#före-körningen-i-drift).
 Felet i inloggningen hittades i granskningen av #137 och felet i avgångsmeddelandet i genomgången nedan, inte i
@@ -960,8 +978,8 @@ annan last samtidigt.
 
 Serien tog 25 s, kortare än fönstret på 60 s. Den kunde alltså korsa högst en fönstergräns, och ett av fönstren fick
 minst 310 anrop. Med en stabil adress hade 429 kommit oavsett var fönstret började. Därmed är det bevisat att en klient
-inte når taket i drift (F-5). Orsaken är okänd, se hypotesen under [Fynd](#fynd). Svaret cachas inte av Cloudflare: ett GET efter den första serien visade
-`cf-cache-status: DYNAMIC`. Inga fler serier gjordes.
+inte nådde taket i drift med `257bb39` (F-5). Orsaken är okänd, se hypotesen under [Fynd](#fynd). Svaret cachas inte av
+Cloudflare: ett GET efter den första serien visade `cf-cache-status: DYNAMIC`. Inga fler serier gjordes.
 
 ### Verifieringen av #152 i drift
 
@@ -993,7 +1011,8 @@ UTC, utlöst av deploy hook från [deploy-körningen
 #### Serien mot den publika sidan
 
 Enligt [tillägget kl. 06:26](#tillägg-den-13-december-2026-kl-0626-utc-före-serien-mot-den-publika-sidan), pushat
-06:26:21 UTC (`8776ae5`), med `2ec1c6e` i drift. Ett första försök 06:27 skickade inget anrop: curl avvisade
+06:26:21 UTC (`8776ae5`), med `9e1adc8` i drift (live 06:25:56 UTC, #144, bara docs och skript, så koden är densamma
+som i `2ec1c6e`). Ett första försök 06:27 skickade inget anrop: curl avvisade
 `-w`-formatet lokalt, eftersom ett värde som börjar med `@` läses som ett filnamn, och inga svarsfiler skapades.
 Skriptet fick då en gräns på 62 grupper och ett stopp om en grupp inte ger tio svar, och provades lokalt mot en fil.
 Det första anropet mot driften gick 06:34:44.6 UTC, från vår adress och utan annan last. Totalt 316 anrop.
@@ -1017,10 +1036,11 @@ Det första 429 hade `content-type: application/problem+json`, `retry-after: 60`
 
 #### Serien mot förnyelse och utloggning
 
-Enligt [tillägget kl. 06:48](#tillägg-den-13-december-2026-kl-0648-utc-före-serien-mot-förnyelse-och-utloggning),
-pushat 06:49:05 UTC (`f695864`), med `2ec1c6e` i drift. Skriptet provades först lokalt mot en stub, med och utan tak,
-utan anrop mot driften. Det första anropet mot driften gick 06:50:47.5 UTC, 65 minuter efter det senaste anropet mot
-`/api/auth`, från vår adress och utan annan last. Totalt 12 anrop. Inga tokens eller lösenord skrevs ut.
+Enligt [tillägget kl. 06:48](#tillägg-den-13-december-2026-kl-0648-utc-före-serien-mot-förnyelse-och-utloggning), pushat
+06:49:05 UTC (`f695864`), med `9e1adc8` i drift (samma kod som `2ec1c6e`, se ovan). Skriptet provades först lokalt mot
+en stub, med och utan tak, utan anrop mot driften. Det första anropet mot driften gick 06:50:47.5 UTC, 65 minuter efter
+det senaste anropet mot `/api/auth`, från vår adress och utan annan last. Totalt 12 anrop. Inga tokens eller lösenord
+skrevs ut.
 
 | Anrop | Tid (UTC) | Anrop | Väntat | Svar | `Retry-After` |
 |---|---|---|---|---|---|
@@ -1100,7 +1120,7 @@ som redan fanns.
 | Loggraderna från `AuditLog` (F-4) i drift | Loggen i Render läses inte. Raderna är bevisade med `AuditLogTests` | Öppet |
 | Injektionen i arkivet (rad 39) och TRACE utan token (rad 60) i drift | Observerat: injektionen fick 403 med `Server: cloudflare`, troligen från Cloudflares brandvägg, och TRACE fick 405, troligen från plattformen. Injektionen är bevisad lokalt, och TRACE gav 405 lokalt | Bara lokalt eller stoppat av plattformen |
 | `<script>` i en problembeskrivning i gränssnittet | Prövat med API:t (texten returneras oförändrad) och med komponenttestet för den publika sidan, men inte i webbläsaren med ett problem | Öppet |
-| Logout fick 204 i stället för 429 i före-körningen | Samma i efter-körningen, 0,6 s efter 429 på refresh, så det fasta fönstret förklarar det inte. Ett av bevisen för F-5. Efter #153 fick logout 429 direkt efter ett 429 på refresh, se [serien mot förnyelse och utloggning](#serien-mot-förnyelse-och-utloggning) | F-5, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152) |
+| Logout fick 204 i stället för 429 i före-körningen | Samma i efter-körningen, 0,6 s efter 429 på refresh, så det fasta fönstret förklarar det inte. Ett av bevisen för F-5. Efter #153 fick logout 429 direkt efter ett 429 på refresh, se [serien mot förnyelse och utloggning](#serien-mot-förnyelse-och-utloggning) | Prövat i drift efter #153 (429). F-5 och [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152) är öppna för orsaken och en annan klients tak |
 | Dolda meddelanden på den publika sidan i drift | Inget dolt meddelande fanns på M/S Nordvinds avgångar i dag. Prövat lokalt | Bara lokalt |
 | `<script>` i ett avgångsmeddelande (MB-5.1) i drift | Ett publicerat meddelande syns för alla på den publika sidan. Prövat lokalt, och MB-5.2 med komponenttestet i frontenden | Bara lokalt |
 | 201 när personal och skiftledare i en terminal loggar ett problem | Skulle skapa ett problem på en annan enhet än M/S Sydvind i drift | Bara lokalt |
