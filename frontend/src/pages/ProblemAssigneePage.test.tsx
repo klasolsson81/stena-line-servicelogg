@@ -196,11 +196,12 @@ describe('Problem (V-4): ansvarig person (US-2.4)', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Tilldela' })).toBeNull());
   });
 
-  it('låser problemet när tilldelningen ger 404, så att det inte går att stänga eller ändra', async () => {
-    const closed = { ...problem, status: 'Closed', closingNote: 'Lagat', canEdit: false };
+  it('visar att problemet inte finns när tilldelningen ger 404, eftersom API:t då svarar 404 också på omläsningen', async () => {
+    // A closed problem gives 404 for a shift leader too (docs/06), so the new read ends in the same view
+    // as a problem that is not found, and Stäng problem and the form go with the rest of the view.
     let reads = 0;
     serve({
-      get: () => jsonResponse(200, reads++ === 0 ? problem : closed),
+      get: () => (reads++ === 0 ? jsonResponse(200, problem) : problemDetails(404)),
       save: problemDetails(404),
     });
     const user = userEvent.setup();
@@ -210,10 +211,11 @@ describe('Problem (V-4): ansvarig person (US-2.4)', () => {
     await user.type(screen.getByRole('textbox', { name: 'Tilldela till' }), 'Jonas');
     await user.click(screen.getByRole('button', { name: 'Spara ansvarig' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('finns inte längre');
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Stäng problem' })).toBeNull());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Problemet hittades inte.');
+    expect(screen.getByRole('link', { name: 'Till översikten' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Stäng problem' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Spara ändringar' })).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Plats' })).toBeDisabled();
+    expect(screen.queryByRole('textbox', { name: 'Plats' })).not.toBeInTheDocument();
   });
 
   it('har ett enda kvitto i taget: att spara problemet tar bort kvittot för ansvarig, och tvärtom', async () => {
