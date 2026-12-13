@@ -220,13 +220,15 @@ ska en annan riktig klient fortfarande få avgångarna.
 
 1. Från datorn: `GET https://servicelogg-demo-api.onrender.com/api/public/departures`, inget annat.
 2. Från Klas egen mobil på mobildata, med wifi avstängt: Klas laddar
-   `https://servicelogg-demo-web.onrender.com/departures` medan datorns adress har 429 och noterar klockslaget för varje laddning.
+   `https://servicelogg-demo-web.onrender.com/departures` medan datorns adress har 429 och noterar klockslaget för
+   varje laddning.
 
 **Serien från datorn.**
 
 1. Anrop i grupper om 20 parallella tills det första 429. Upp till 19 anrop i samma grupp kan komma efter det.
-2. Mättnaden hålls i 4 minuter efter det första 429. Ett kontrollanrop per sekund, och när ett kontrollanrop får 200
-   (nytt fönster) skickas genast grupper om 20 parallella tills 429 igen, så att luckorna blir så korta som möjligt.
+2. Mättnaden hålls i 4 minuter efter det första 429. Ett kontrollanrop per sekund, och när ett kontrollanrop får
+   200 (nytt fönster) skickas genast grupper om 20 parallella tills 429 igen, så att luckorna blir så korta som
+   möjligt.
 3. **Tak:** högst 2 000 anrop totalt. Nås taket före de 4 minuterna slutar serien där, och det står i loggen.
 
 **Stoppvillkor.** Ett 5xx, en timeout (10 s per anrop), ett uteblivet svar eller något annat svar än 200 eller 429
@@ -237,6 +239,20 @@ avbryter serien direkt, och orkestratorn får rapporten innan något mer körs.
 **Inga adresser.** Loggen sparar per anrop bara tiden i UTC med millisekunder, statuskoden och fasen. Tiden är gruppens
 start plus curls `time_total`. Inga IP-adresser loggas eller skrivs ned, varken datorns eller mobilens, eftersom
 mobilens adress är persondata. Bara vår egen app och ingen annan last.
+
+### Tillägg den 13 december 2026 kl. 09:56 UTC, före omkörningen av mobiltestet
+
+Skrivet, committat och pushat före det första anropet i omkörningen. Körningen 09:54 avbröts på stoppvillkoret efter
+20 anrop: alla gav `000`, 19 vid anslutningsgränsen på 5 s och 1 vid gränsen på 10 s för hela anropet. Tjänsten hade
+troligen sovit, eftersom keep-awake senast kördes 08:44 UTC. Orkestratorn (Claude Code) gjorde därefter ett anrop mot
+`/health`, inte mot `/api/public/departures`, kl. 09:55:20 UTC för att se om tjänsten svarade. Svaret var 200 på
+0,22 s (namnuppslag 0,03 s, anslutning 0,06 s och TLS 0,13 s). Klas godkände omkörningen genom orkestratorn: hans "Vi
+kör mobiltestet nu" gäller samma test med en längre anslutningsgräns.
+
+Serien körs om med `--connect-timeout 15`. Gränsen för hela anropet höjs från 10 s till 20 s, eftersom den annars
+skulle slå till före anslutningsgränsen. I övrigt gäller samma mål, tak och stoppvillkor som i tillägget 09:53. Taket
+på 2 000 anrop gäller totalt, inklusive de 20 från 09:54, så omkörningen får högst 1 980 anrop. Slår stoppvillkoret
+till igen avbryts serien, och inga nya försök görs utan nytt besked.
 
 ## Behörigheten
 
