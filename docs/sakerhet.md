@@ -140,6 +140,26 @@ Starttid, sluttid, numret på det första 429 i varje serie och `Retry-After` re
 verifieringen, och inga fler anrop görs innan orkestratorn har fått rapporten. Orkestratorn godkände verifieringen
 före körningen, med den här omfattningen.
 
+### Tillägg den 13 december 2026 kl. 06:26 UTC, före serien mot den publika sidan
+
+Skrivet, committat och pushat före det första anropet. Verifieringen av #152 avbröts efter steg 2 (se
+[verifieringen](#verifieringen-av-152-i-drift)), och Klas valde sedan att köra serien mot den publika sidan. I drift
+finns fortfarande `2ec1c6e`, live 05:44:23 UTC enligt Renders deploylista. Serien består av exakt detta, i den här
+ordningen:
+
+1. **Serie A:** högst 620 `GET /api/public/departures` i grupper om tio, utan egen `CF-Connecting-IP` och utan egen
+   `X-Forwarded-For`. Serien stoppas efter gruppen med det första 429, så upp till nio anrop i samma grupp kan komma
+   efter det. Varje anrop sparar statuskod och tid, och det första 429 sparar `Retry-After` och svarets headers.
+2. **Serie B**, direkt efter det första 429 och inom samma fönster: 3 anrop mot samma endpoint, vart och ett med en ny
+   `X-Forwarded-For` (198.51.100.11–13). Väntat svar är 429. Det prövar för den publika sidan att taket gäller även när
+   varje anrop har en ny `X-Forwarded-For` (#17).
+3. **Kontroll:** vänta `Retry-After` plus 5 s och gör sedan 3 vanliga anrop. Väntat svar är 200.
+
+Totalt högst 626 anrop, bara mot vår egen app, från vår adress och utan annan last. Kommer inget 429 inom 620 anrop,
+eller något annat svar än 200 eller 429 i serie A, stoppas körningen direkt. Då sparas det svarets headers och text,
+men inga tokens och inga IP-adresser utöver 198.51.100.x, och orkestratorn får rapporten innan något mer körs.
+Förnyelse och utloggning ingår inte. Klas godkände serien före körningen ("Kör serien"), genom orkestratorn.
+
 ## Behörigheten
 
 Testmatrisen för behörigheten ([#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)) prövar att
