@@ -254,6 +254,9 @@ skulle slå till före anslutningsgränsen. I övrigt gäller samma mål, tak oc
 på 2 000 anrop gäller totalt, inklusive de 20 från 09:54, så omkörningen får högst 1 980 anrop. Slår stoppvillkoret
 till igen avbryts serien, och inga nya försök görs utan nytt besked.
 
+*Rättat efter körningen:* Klas sa bara "Vi kör mobiltestet nu". Orkestratorn bedömde att det godkännandet gällde samma
+test även vid omkörningen, och Klas fick veta det i chatten när omkörningen startade.
+
 ### Tillägg den 13 december 2026 kl. 10:00 UTC, före den andra omkörningen av mobiltestet
 
 Skrivet, committat och pushat före det första anropet. Omkörningen 09:56 dog av ett lokalt loggfel efter 80 anrop, inte
@@ -267,9 +270,14 @@ Taket för den här körningen är 1 900 anrop, så att det blir högst 2 000 to
 09:56. Mål, stoppvillkor och gränser är desamma som i tillägget 09:56. Händer något oväntat igen, i driften eller
 lokalt, avbryts serien utan nya försök.
 
+*Rättat efter körningen:* Klas sa bara "Vi kör mobiltestet nu". Orkestratorn bedömde att det godkännandet gällde samma
+test även vid den andra omkörningen, och Klas fick veta det i chatten när omkörningen startade.
+
 *Resultat, skrivet efter körningen:* serien startade 10:00:32.889 UTC och slutade 10:04:41.341 UTC efter 1 611 anrop,
 utan avbrott. Med de 20 från 09:54 och de 80 från 09:56 blev det 1 711 anrop av 2 000 under dagen. Det första 429 kom
-10:00:40.826, och mättnaden hölls till 10:04:40. Svaren var 1 381 × 200 och 230 × 429, inget annat.
+10:00:40.826, och mättnaden hölls till 10:04:40. Svaren var 1 381 × 200 och 230 × 429, inget annat. Orkestratorn
+(Claude Code) läste Renders deploylista igen efter körningen, kl. 10:08 UTC, bara läsande. Då var `9e1adc8` fortfarande
+live, i samma deploy `dep-dcf3kj5g1s2s739b2uu0`. Driften var alltså densamma före, under och efter körningen.
 
 | Fönster för datorn | 200 till datorn | Lucka, då datorn kunde få 200 |
 |---|---|---|
@@ -475,7 +483,7 @@ att paketen och historiken är rena och att headrarna kom på plats, men de prö
 | F-2: API:t skickade inga säkerhetsheaders (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS) | API8 Security Misconfiguration | `curl -s -D - -o /dev/null <api>/health` visade ingen av headrarna | `SecurityHeadersTests.Every_answer_has_the_security_headers` (`fb0048a`) | `UseSecurityHeaders` sätter headrarna när svaret startar, också på fel, och HSTS utanför Development (`708a002`) | MB-7.1 (#139) |
 | F-3: `Server: Kestrel` i varje svar | API8 Security Misconfiguration | Samma curl visade `Server: Kestrel` | `SecurityHeadersTests.Kestrel_sends_no_server_header` (`fb0048a`) | `AddServerHeader = false` i Kestrels inställningar (`708a002`) | MB-7.2 (#139) |
 | F-4 (lucka): Ingen loggrad visade vem som rättade eller tilldelade ett problem, vem som publicerade, ändrade eller dolde ett avgångsmeddelande, eller vem som försökte nå en annan enhets problem eller ett annat fartygs meddelanden | API8 Security Misconfiguration (bristande loggning, hotmodellens G-1 Repudiation) | Inte med curl, eftersom curl inte kan visa loggen. Luckan kommer från kravet i #17 och hotmodellen, och testet var rött utan loggraden | `AuditLogTests` (`be4761e`; tilldelningen 2 fall röda, `91fe04f`; avgångsmeddelandena 2 fall röda, `a50d4e7`, CI [49065602737](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49065602737)) | `AuditLog` skriver användarens id (`sub`), handlingen, problemets eller avgångens och meddelandets id och tiden (`ad434a2`), vid tilldelning av ansvarig (`e474b48`) och för avgångsmeddelanden (`c3091f0`) | MB-8.1, MB-8.2 (#140) |
-| F-5: En klient nådde inte taket i drift före #153. Orsaken är inte visad, se hypotesen. Lokalt och i testerna fungerade taken | API4 Unrestricted Resource Consumption | Två serier mot `GET /api/public/departures` i [efter-körningen](#efter-körningen-i-drift): 310 och 620 anrop gav bara 200, med taket 300 per minut. Logout fick 204 0,6 s efter att refresh hade fått 429 i efter-körningen. Före-körningen gav samma utfall men mätte inte tiden. Samma rad gav 429 lokalt | `ClientAddressHeaderTests` (`f2876c8`, 7 fall röda i CI [49063352905](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49063352905)). De återskapar inte felet i drift, utan prövar lagningen: samma `CF-Connecting-IP` delar tak, en annan har ett eget och en egen `X-Forwarded-For` ger inget eget | API:t läser klientens adress från `CF-Connecting-IP` i Production (`9a858ff`, #153, mergad som `2ec1c6e`, CI [49071060190](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49071060190)). I drift nåddes inloggningens tak vid anrop 6 från vår klient efter lagningen, se [verifieringen](#verifieringen-av-152-i-drift). Den publika sidans tak nåddes vid anrop 301 från vår klient, och tre anrop med ny `X-Forwarded-For` fick 429 i samma fönster, se [serien mot den publika sidan](#serien-mot-den-publika-sidan). Vilken adress API:t räknar på och ett eget tak per klient är inte visade, och inte heller orsaken till F-5. Förnyelse och utloggning delar inloggningens räknare: refresh fick 429 vid anrop 6 efter en inloggning, logout fick 429 direkt efter, och refresh och logout med ny `X-Forwarded-For` fick 429 i samma fönster, se [serien mot förnyelse och utloggning](#serien-mot-förnyelse-och-utloggning). Delvis verifierad, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152) öppen | MB-3.2, MB-3.3, MB-4.1 (Must) |
+| F-5: En klient nådde inte taket i drift före #153. Orsaken är inte visad, se hypotesen. Lokalt och i testerna fungerade taken | API4 Unrestricted Resource Consumption | Två serier mot `GET /api/public/departures` i [efter-körningen](#efter-körningen-i-drift): 310 och 620 anrop gav bara 200, med taket 300 per minut. Logout fick 204 0,6 s efter att refresh hade fått 429 i efter-körningen. Före-körningen gav samma utfall men mätte inte tiden. Samma rad gav 429 lokalt | `ClientAddressHeaderTests` (`f2876c8`, 7 fall röda i CI [49063352905](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49063352905)). De återskapar inte felet i drift, utan prövar lagningen: samma `CF-Connecting-IP` delar tak, en annan har ett eget och en egen `X-Forwarded-For` ger inget eget. Lokalt visar de mekanismen: före lagningen räknades taket på adressen ur `X-Forwarded-For`, så anrop med samma `CF-Connecting-IP` men olika `X-Forwarded-For` fick inget gemensamt tak | API:t läser klientens adress från `CF-Connecting-IP` i Production (`9a858ff`, #153, mergad som `2ec1c6e`, CI [49071060190](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49071060190)). I drift nåddes inloggningens tak vid anrop 6 från vår klient efter lagningen, se [verifieringen](#verifieringen-av-152-i-drift). Den publika sidans tak nåddes vid anrop 301 från vår klient, och tre anrop med ny `X-Forwarded-For` fick 429 i samma fönster, se [serien mot den publika sidan](#serien-mot-den-publika-sidan). Att taket räknas per klient i drift visades med [mobiltestet](#tillägg-den-13-december-2026-kl-1000-utc-före-den-andra-omkörningen-av-mobiltestet): Klas mobil fick avgångarna medan vår adress hade 429. Vilken adress API:t räknade på före lagningen är inte visat, se [hypotesen](#fynd). Förnyelse och utloggning delar inloggningens räknare: refresh fick 429 vid anrop 6 efter en inloggning, logout fick 429 direkt efter, och refresh och logout med ny `X-Forwarded-For` fick 429 i samma fönster, se [serien mot förnyelse och utloggning](#serien-mot-förnyelse-och-utloggning). Verifierad i drift. Orsaken före lagningen är ett motiverat undantag, se F-5 och hypotesen ([#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152)) | MB-3.2, MB-3.3, MB-4.1 (Must) |
 
 F-1–F-3 bevisades med curl mot API:t lokalt den 12 december 2026 och i drift i [före-körningen](#före-körningen-i-drift).
 Felet i inloggningen hittades i granskningen av #137 och felet i avgångsmeddelandet i genomgången nedan, inte i
@@ -488,6 +496,15 @@ flera partitioner så att ingen nådde taket. Andra orsaker är inte uteslutna, 
 den driftsatta versionen eller att gränsen är satt till något annat i miljön, eftersom loggen och miljövariablerna i
 Render inte lästes. Inga fler anrop gjordes efter den andra serien. Att inloggningen nådde taket vid anrop 6 efter #153
 stämmer med hypotesen, men bevisar den inte.
+
+**Efter mobiltestet.** Visat i drift efter #153: vår klient når båda taken vid rätt anrop, en ny `X-Forwarded-For` ger
+inget nytt tak, och en annan riktig klient får avgångarna medan vår adress har 429
+([mobiltestet](#tillägg-den-13-december-2026-kl-1000-utc-före-den-andra-omkörningen-av-mobiltestet)). Taket räknas alltså per klient. Mellan `257bb39` och `2ec1c6e` var den enda ändringen som rör taken vilken header adressen
+läses från. Policyerna och gränserna i koden är oförändrade. Det stämmer med att adressen var orsaken till F-5. Inte
+visat är vilken adress API:t räknade på före lagningen, och om kedjan hade ett proxyled till. Det kan inte längre visas
+i drift, eftersom driften kör lagningen och loggen i Render inte läses. Det är ett motiverat undantag. Det röda testet
+`f2876c8` visar mekanismen lokalt: när taket räknas på en adress ur `X-Forwarded-For` som varierar mellan anropen, får
+varje adress ett eget tak. Mobiltestet visar effekten av lagningen i drift.
 
 Inloggningens 429 kom vid anrop 7 i efter-körningen (rad 120). Det räknas inte som bevis: skriptet godtar högst tio,
 eftersom ett fast fönster kan slå om under serien.
@@ -1209,8 +1226,8 @@ som redan fanns.
 | MB-2.3 | 4: `ProblemsControllerAssignTests`, `-CloseTests`, `ProblemsControllerTests`, `-UpdateTests` | – | Servern sätter fälten |
 | MB-3.1 | 6: `ArchiveControllerTests`, `AuthorizationSetupTests`, `DeparturesControllerTests`, `HandoverNotesControllerTests`, `PublicDeparturesControllerTests`, `RecurringProblemsControllerTests` | – | Utan token ger 401, den publika sidan 200 |
 | MB-3.2 | 5: `PublicRateLimitTests`, `ClientAddressHeaderTests` | 1: `PublicDeparturesPage` | Efter #153: 429 vid anrop 301 med `Retry-After: 60`, och 200 efter fönstret. Före: inget 429 (**F-5**) |
-| MB-3.3 | 5: `PublicRateLimitTests`, `ClientAddressHeaderTests` | – | Efter #153: ny `X-Forwarded-For` gav 429 i samma fönster. Ett eget tak per klient är inte visat. Före: inget 429 (**F-5**) |
-| MB-4.1 | 5: `RateLimitSetupTests`, `ClientAddressHeaderTests` | 1: `LoginPage` | Efter #153: taket nåddes vid anrop 6 från vår klient, med `Retry-After: 60`. Förnyelse och utloggning delar räknaren och fick 429, också med ny `X-Forwarded-For`. Ett eget tak per klient är inte visat. Före: 429 efter inloggningsserien, men logout släpptes igenom (**F-5**) |
+| MB-3.3 | 5: `PublicRateLimitTests`, `ClientAddressHeaderTests` | – | Efter #153: ny `X-Forwarded-For` gav 429 i samma fönster, och en annan riktig klient fick 200 medan vår hade 429 (mobiltestet). Före: inget 429 (**F-5**) |
+| MB-4.1 | 5: `RateLimitSetupTests`, `ClientAddressHeaderTests` | 1: `LoginPage` | Efter #153: taket nåddes vid anrop 6 från vår klient, med `Retry-After: 60`. Förnyelse och utloggning delar räknaren och fick 429, också med ny `X-Forwarded-For`. Ett eget tak per klient är visat för den publika sidan (mobiltestet), som räknas på samma adress, men inte prövat för inloggningen. Före: 429 efter inloggningsserien, men logout släpptes igenom (**F-5**) |
 | MB-4.2 | 3: `ArchiveControllerTests`, `AuthorizationSetupTests`, `RecurringProblemsControllerTests` | – | Ändrad roll i token ger 401 (rad 8–9) |
 | MB-5.1 | 1: `PublicDeparturesControllerTests` | – | Bara lokalt |
 | MB-5.2 | – | 1: `PublicDeparturesPage` | Komponenttestet |
@@ -1226,14 +1243,21 @@ som redan fanns.
 
 | Vad | Varför | Läge |
 |---|---|---|
-| En annan klient från en annan publik IP-adress får sitt eget tak, samtidigt som vår adress har fått 429 (kommentaren på #17) | Kräver en andra publik adress eller en loggrad med `RemoteIpAddress`, och loggen i Render läses inte enligt omfattningen. Integrationstesterna i #45, #57 och #153 visar att två klienter har var sitt tak. I drift nådde en klient inte taket före #153 (F-5, orsaken okänd) | Öppet, del av #152 |
-| Om Cloudflare skriver över en `CF-Connecting-IP` som klienten skickar, och hur API:t hanterar en sådan header i drift | Anropen med egen header fick 403, som inloggningen inte kan ge. De nådde troligen inte API:t, så hur API:t hanterar headern i drift är inte prövat. Att svaret kom från Cloudflare är inte bevisat, eftersom headers och text inte sparades | Öppet, del av #152 |
+| En annan klient från en annan publik IP-adress får sitt eget tak, samtidigt som vår adress har fått 429 (kommentaren på #17) | Prövat med Klas mobil på mobildata medan datorns adress hade 429 på den publika sidan. Avgångarna syntes alla tre gångerna, och datorn fick exakt 300 × 200 i varje helt fönster. Integrationstesterna i #45, #57 och #153 visar samma sak för båda taken | Prövat i drift med [mobiltestet](#tillägg-den-13-december-2026-kl-1000-utc-före-den-andra-omkörningen-av-mobiltestet) |
+| Om Cloudflare skriver över en `CF-Connecting-IP` som klienten skickar, och hur API:t hanterar en sådan header i drift | Anropen med egen header fick 403, som inloggningen inte kan ge. De nådde troligen inte API:t, så hur API:t hanterar headern i drift är inte prövat. Att svaret kom från Cloudflare är inte bevisat, eftersom headers och text inte sparades | Motiverat undantag: anropen nådde inte API:t i drift. Antagandet står som antagande i den tekniska planen |
 | Loggraderna från `AuditLog` (F-4) i drift | Loggen i Render läses inte. Raderna är bevisade med `AuditLogTests` | Öppet |
 | Injektionen i arkivet (rad 39) och TRACE utan token (rad 60) i drift | Observerat: injektionen fick 403 med `Server: cloudflare`, troligen från Cloudflares brandvägg, och TRACE fick 405, troligen från plattformen. Injektionen är bevisad lokalt, och TRACE gav 405 lokalt | Bara lokalt eller stoppat av plattformen |
 | `<script>` i en problembeskrivning i gränssnittet | Prövat med API:t (texten returneras oförändrad) och med komponenttestet för den publika sidan, men inte i webbläsaren med ett problem | Öppet |
-| Logout fick 204 i stället för 429 i före-körningen | Samma i efter-körningen, 0,6 s efter 429 på refresh, så det fasta fönstret förklarar det inte. Ett av bevisen för F-5. Efter #153 fick logout 429 direkt efter ett 429 på refresh, se [serien mot förnyelse och utloggning](#serien-mot-förnyelse-och-utloggning) | Prövat i drift efter #153 (429). F-5 och [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152) är öppna för orsaken och en annan klients tak |
+| Logout fick 204 i stället för 429 i före-körningen | Samma i efter-körningen, 0,6 s efter 429 på refresh, så det fasta fönstret förklarar det inte. Ett av bevisen för F-5. Efter #153 fick logout 429 direkt efter ett 429 på refresh, se [serien mot förnyelse och utloggning](#serien-mot-förnyelse-och-utloggning) | Prövat i drift efter #153 (429). Orsaken före lagningen är ett motiverat undantag, se F-5 |
 | Dolda meddelanden på den publika sidan i drift | Inget dolt meddelande fanns på M/S Nordvinds avgångar i dag. Prövat lokalt | Bara lokalt |
 | `<script>` i ett avgångsmeddelande (MB-5.1) i drift | Ett publicerat meddelande syns för alla på den publika sidan. Prövat lokalt, och MB-5.2 med komponenttestet i frontenden | Bara lokalt |
 | 201 när personal och skiftledare i en terminal loggar ett problem | Skulle skapa ett problem på en annan enhet än M/S Sydvind i drift | Bara lokalt |
 | Aktiv skanning, fuzzing och lasttest | Ingår inte enligt omfattningen. ZAP kördes bara passivt | Görs inte |
 | Permissions-Policy, Cross-Origin-Opener-Policy och liknande på frontenden (ZAP, låg risk) | Bedömt som inget fynd, se ZAP-avsnittet. Kan läggas till i `render.yaml` som en extra spärr | Öppet, som möjlig härdning |
+
+**Motiverat undantag i #17.** Punkten att varje anrop är kört mot den driftsatta appen är uppfylld utom för anropen
+nedan. Tre stoppades av plattformen och nådde inte API:t: injektionen i arkivet (403 med `Server: cloudflare`), TRACE
+utan token (405) och anropen med egen `CF-Connecting-IP` (403). Två kördes bara lokalt, eftersom de hade ändrat data
+som andra ser i drift: `<script>` i ett avgångsmeddelande, som syns för alla på den publika sidan, och 201 när personal
+och skiftledare i en terminal loggar ett problem, som skapar ett problem på en annan enhet. Dolda meddelanden prövades
+bara lokalt, eftersom inget dolt meddelande fanns i drift. Alla är prövade lokalt, och skälen står i tabellen ovan.
