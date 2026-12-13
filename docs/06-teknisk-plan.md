@@ -432,7 +432,7 @@ efterhand. XSS måste därför stoppas av andra lager, se [G-3](hotmodell.md#g-3
 Login, refresh och logout går att anropa utan access token. Taket `auth` begränsar hur många anrop en klient får göra
 mot dem (#45, MB-4.1). Det är ASP.NET Cores inbyggda rate limiter (`AddRateLimiter` och `UseRateLimiter`) med ett fast
 fönster, registrerad i `Setup/RateLimitSetup.cs`. `AuthController` har `[EnableRateLimiting("auth")]`, så taket gäller
-bara de tre endpointerna. `/health` och resten av API:t har inget tak.
+bara de tre endpointerna. Den publika sidan har ett eget tak (nedan), och `/health` och resten av API:t har inget.
 
 - **Fem anrop per fönster.** `RateLimit:Auth:PermitLimit` (5) och `RateLimit:Auth:Window` (`00:01:00`) står i
   `appsettings.json` och prövas vid start, som `RefreshToken:Lifetime`: noll eller mindre stoppar API:t innan det rör
@@ -453,6 +453,26 @@ bara de tre endpointerna. `/health` och resten av API:t har inget tak.
   En klient hinner alltså låsa högst ett konto per fönster.
 - **Per klient.** Taket räknas på klientens adress (`HttpContext.Connection.RemoteIpAddress`). Ett tak för alla
   tillsammans skulle låta en enda klient stänga inloggningen för hela personalen.
+
+**Taket för den publika sidan.** `PublicDeparturesController` har `[EnableRateLimiting("public")]` (#57, MB-3.2). Det
+är samma sorts tak som `auth`, med ett fast fönster och klienten räknad på samma adress, men med egna värden och egen
+räkning. En passagerare över det publika taket kan alltså fortfarande logga in, och tvärtom. Listan och detaljen delar
+taket.
+
+- **300 anrop per minut.** `RateLimit:Public:PermitLimit` (300) och `RateLimit:Public:Window` (`00:01:00`) står i
+  `appsettings.json` och prövas vid start på samma sätt som `RateLimit:Auth`. Taket är högt eftersom passagerarna
+  ombord troligen delar fartygets publika adress bakom NAT, och då räknas de som en klient. En enskild klient stoppas
+  ändå vid fem anrop per sekund i genomsnitt.
+- **Vad ett besök kostar** (uppmätt i webbläsaren i granskningen av #57): 1 anrop när sidan öppnas, 1 till för varje
+  byte av avgång, också tillbaka till en avgång som redan är hämtad, och 2 till varje gång fliken får fokus igen,
+  eftersom både listan och avgången hämtas på nytt. En passagerare som öppnar sidan och väljer sin avgång kostar alltså
+  2 anrop, och 300 räcker då för 150 sådana passagerare samma minut. En passagerare som dessutom går tillbaka till
+  fliken två gånger under minuten kostar 6, och då räcker 300 för 50. Gränsen är ett beslut för Klas och ändras med
+  `RateLimit__Public__PermitLimit` utan ny kod.
+- **Över taket** blir svaret detsamma som för `auth`: 429 med `Retry-After` och en ProblemDetails. V-10 visar då sin
+  felruta med *Försök igen* direkt. Avgångssidan försöker inte igen av sig själv vid 429, eftersom ett nytt anrop också
+  får 429 tills fönstret har gått. Ett avvisat anrop förbrukar inget i det fasta fönstret. Vid andra fel försöker den
+  två gånger till.
 
 **Klientens adress hos Render.** API:t ser inte klientens adress direkt, utan adressen till plattformens proxy.
 Proxyerna lägger till adresser sist i `X-Forwarded-For`, men de tar inte bort det som klienten själv har skickat i
@@ -497,10 +517,12 @@ inte, och två spärrar hindrar det var för sig:
 
 - **`UseCors` svarar först.** `FrontendCorsSetup` registrerar en default policy, så `UseCors` svarar 204 på varje
   preflight innan anropet når `UseRateLimiter`, oavsett endpoint. Ordningen spelar alltså roll i dag.
-- **Routingen.** `AuthController` har inget `[EnableCors]`, så routingen ger inte heller preflighten den endpoint som
-  har taket.
+- **Routingen.** Varken `AuthController` eller `PublicDeparturesController` har `[EnableCors]`, så routingen ger inte
+  heller preflighten den endpoint som har taket.
 
-Ett test spikar att preflights inte räknas. Det blir rött först när båda spärrarna tas bort (B10 i PR #112).
+Ett test per tak spikar att preflights inte räknas. Testet för `auth` blir rött först när båda spärrarna tas bort (B10
+i PR #112). Den publika sidan skickar själv ingen preflight, eftersom en GET utan token är ett enkelt anrop, men en
+preflight som räknades skulle låta en annan webbplats använda upp taket för alla passagerare på fartyget.
 
 Accepterade risker:
 
@@ -515,6 +537,13 @@ Accepterade risker:
   lösenord mot många konton, vilket är just det taket ska stoppa. Adresserna under onrender.com har i dag bara IPv4,
   eftersom de saknar AAAA-post (kontrollerat 9 december 2026), så klienterna når API:t över IPv4 och risken godtas.
   Får appen IPv6 behöver beslutet prövas igen.
+- **Den publika sidan på fartygets delade adress** (#57). En enda passagerare eller ett skript på fartygets nät kan
+  använda upp det publika taket och stänga V-10 för alla ombord i upp till en minut, eftersom de troligen delar en
+  publik adress. Gränsen kan höjas med `RateLimit__Public__PermitLimit` utan ny kod. Personalens inloggning påverkas
+  inte, eftersom taken räknas var för sig.
+- **IPv6 för den publika sidan** (#57). Som för inloggningen räknas varje IPv6-adress för sig, så den som har ett helt
+  IPv6-nät kan få ett nytt publikt tak för varje adress. Adresserna under onrender.com har i dag bara IPv4, så risken
+  godtas. Får appen IPv6 behöver beslutet prövas igen.
 - **Många klienter.** Ett tak per klient stoppar inte många klienter samtidigt. Det skyddet kan bara plattformen ge
   (se [hotmodellen](hotmodell.md), G-2 Denial of service).
 

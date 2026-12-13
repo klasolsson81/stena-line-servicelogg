@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Alert } from '../components/Alert';
 import { buttonClassName } from '../components/button';
+import { RequiredNote } from '../components/Field';
 import { MessageText } from '../components/MessageText';
 import { Notice } from '../components/Notice';
 import { Page } from '../components/Page';
@@ -200,6 +201,7 @@ function CurrentDepartureMessages({ departure }: { departure: ShipDeparture }) {
           error={fieldError}
           liveError
         />
+        <RequiredNote />
         <div className="flex flex-col gap-3 md:flex-row">
           {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
           <button

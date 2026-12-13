@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { getSession } from '../auth/session';
@@ -74,6 +74,16 @@ function isListRequest(url: string, init?: RequestInit) {
   return url.endsWith('/api/problems') && init?.method === 'GET';
 }
 
+// The question about a similar problem (UC-1.A3) is asked while the form is filled in. These tests are about the
+// save, so it is answered with no similar problem. LogProblemSimilarPage.test.tsx tests the warning.
+function isSimilarRequest(url: string, init?: RequestInit) {
+  return url.includes('/api/problems/similar') && (init?.method ?? 'GET') === 'GET';
+}
+
+function noSimilarProblems() {
+  return jsonResponse(200, []);
+}
+
 function postCalls(fetchMock: ReturnType<typeof vi.fn>) {
   return fetchMock.mock.calls.filter(([, init]) => (init as RequestInit).method === 'POST');
 }
@@ -81,7 +91,13 @@ function postCalls(fetchMock: ReturnType<typeof vi.fn>) {
 // Every call but the overview's list gets the response.
 function respondWith(response: Response) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) =>
-    Promise.resolve(isListRequest(url, init) ? emptyOverview() : response),
+    Promise.resolve(
+      isListRequest(url, init)
+        ? emptyOverview()
+        : isSimilarRequest(url, init)
+          ? noSimilarProblems()
+          : response,
+    ),
   );
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
@@ -106,6 +122,16 @@ async function fillIn(user: UserEvent, answers: Answers = cabin) {
   }
 }
 
+// V-3 has a live region of its own, so the receipt is the status that is there once V-3 has been left.
+async function findReceipt() {
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('heading', { level: 1, name: 'Logga problem' }),
+    ).not.toBeInTheDocument(),
+  );
+  return screen.findByRole('status');
+}
+
 async function save(user: UserEvent) {
   await user.click(screen.getByRole('button', { name: 'Spara problem' }));
 }
@@ -116,6 +142,7 @@ function respondToSaveWith(response: () => Response) {
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
       if (isListRequest(url, init)) return Promise.resolve(emptyOverview());
+      if (isSimilarRequest(url, init)) return Promise.resolve(noSimilarProblems());
       return Promise.resolve(
         url.endsWith('/api/problems') ? response() : new Response(null, { status: 204 }),
       );
@@ -131,6 +158,7 @@ function answerSaveLater() {
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
       if (isListRequest(url, init)) return Promise.resolve(emptyOverview());
+      if (isSimilarRequest(url, init)) return Promise.resolve(noSimilarProblems());
       return url.endsWith('/api/problems')
         ? new Promise<Response>((resolve) => (respond = resolve))
         : Promise.resolve(new Response(null, { status: 204 }));
@@ -149,7 +177,7 @@ function optionBox(radio: HTMLElement) {
 }
 
 function sentBody(fetchMock: ReturnType<typeof vi.fn>): unknown {
-  const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+  const [, init] = postCalls(fetchMock)[0] as [string, RequestInit];
   return JSON.parse(init.body as string);
 }
 
@@ -389,7 +417,7 @@ describe('Logga problem (V-3)', () => {
       'true',
     );
     expect(screen.getByRole('textbox', { name: 'Beskrivning' })).toHaveFocus();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(postCalls(fetchMock)).toHaveLength(1);
   });
 
   it('AK-1.1.6: säger att problemet inte sparades när API:t svarar 403, och behåller det ifyllda', async () => {
@@ -418,7 +446,7 @@ describe('Logga problem (V-3)', () => {
     await save(user);
 
     await screen.findByRole('heading', { level: 1, name: overviewHeading });
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [url, init] = postCalls(fetchMock)[0] as [string, RequestInit];
     expect(url).toBe('http://localhost:5080/api/problems');
     expect(init.method).toBe('POST');
     expect(sentBody(fetchMock)).toEqual({
@@ -462,7 +490,7 @@ describe('Logga problem (V-3)', () => {
     await fillIn(user);
     await save(user);
 
-    expect(await screen.findByRole('status')).toHaveFocus();
+    expect(await findReceipt()).toHaveFocus();
   });
 
   it('leder inte tillbaka till det skickade formuläret vid Bakåt efter sparandet', async () => {
@@ -473,7 +501,7 @@ describe('Logga problem (V-3)', () => {
     await openFormFromOverview(user);
     await fillIn(user);
     await save(user);
-    await screen.findByRole('status');
+    await findReceipt();
 
     await act(() => router.navigate(-1));
 
@@ -492,7 +520,7 @@ describe('Logga problem (V-3)', () => {
     await openFormFromOverview(user);
     await fillIn(user);
     await save(user);
-    await screen.findByRole('status');
+    await findReceipt();
     await openFormFromOverview(user);
 
     await act(() => router.navigate(-1));
@@ -509,7 +537,7 @@ describe('Logga problem (V-3)', () => {
     await openFormFromOverview(user);
     await fillIn(user);
     await save(user);
-    await screen.findByRole('status');
+    await findReceipt();
     await openFormFromOverview(user);
     await user.click(screen.getByRole('button', { name: 'Logga ut' }));
     await screen.findByRole('heading', { level: 1, name: 'Logga in' });
@@ -572,7 +600,7 @@ describe('Logga problem (V-3)', () => {
     await fillIn(user);
     await save(user);
 
-    const receipt = await screen.findByRole('status');
+    const receipt = await findReceipt();
     expect(receipt).toHaveTextContent('Loggat 9 dec. 14:32 på Terminal Göteborg.');
     expect(receipt).not.toHaveTextContent('avgången');
   });
@@ -591,7 +619,7 @@ describe('Logga problem (V-3)', () => {
     });
     await save(user);
 
-    await screen.findByRole('status');
+    await findReceipt();
     expect(sentBody(fetchMock)).toEqual({
       category: 'Other',
       location: 'Café däck 7',
@@ -615,7 +643,7 @@ describe('Logga problem (V-3)', () => {
       'aria-disabled',
       'true',
     );
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(postCalls(fetchMock)).toHaveLength(1);
   });
 
   it('säger att fartyget saknar pågående avgång vid 409, och behåller det ifyllda', async () => {
@@ -678,7 +706,7 @@ describe('Logga problem (V-3)', () => {
     ],
     [
       'servern svarar 500',
-      () => vi.fn().mockResolvedValue(problemDetails(500)),
+      () => vi.fn(() => Promise.resolve(problemDetails(500))),
       'Det gick inte att spara problemet. Försök igen om en stund.',
     ],
   ])('visar ett begripligt fel när %s', async (_case, createFetch, message) => {

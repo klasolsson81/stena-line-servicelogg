@@ -215,6 +215,16 @@ describe('Översikt för enheten (V-2)', () => {
     expect(screen.getByRole('link', { name: 'Logga problem' })).toBeVisible();
   });
 
+  it('visar inte sorteringen "Hög först" över en tom lista', async () => {
+    signInAs('Personal');
+    respondByPath({ '/api/problems': () => jsonResponse(200, { ...nordvind, problems: [] }) });
+
+    renderAt('/');
+
+    await screen.findByText('Inga öppna problem på enheten.');
+    expect(screen.queryByText('Hög först')).not.toBeInTheDocument();
+  });
+
   it('visar felet med Försök igen när listan inte går att hämta, och listan efter ett nytt försök', async () => {
     signInAs('Personal');
     let answer = () => jsonResponse(500, { status: 500 }, 'application/problem+json');

@@ -96,6 +96,14 @@ describe('Meddelanden till passagerare (V-9)', () => {
     ).toBeVisible();
   });
 
+  it('förklarar stjärnan vid fältet som måste fyllas i, som i V-3 till V-6', async () => {
+    stubApi({ [list]: departuresWith([]) });
+    await openMessages();
+
+    expect(await screen.findByRole('textbox', { name: /Nytt meddelande/ })).toBeRequired();
+    expect(screen.getByText('Fält med * måste fyllas i.')).toBeInTheDocument();
+  });
+
   it('AK-3.3.1: visar den pågående avgången och bara de publicerade meddelandena, inte de dolda', async () => {
     stubApi({ [list]: departuresWith([visible, hidden]) });
     await openMessages();

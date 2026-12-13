@@ -6,11 +6,13 @@ using Microsoft.Extensions.Options;
 
 namespace Servicelogg.Api.Setup;
 
-// The limit auth on login, refresh and logout, counted for each client (#45). Program.cs puts UseForwardedHeaders and
-// UseRateLimiter in the pipeline.
+// The limits on the endpoints that answer without a token, counted for each client: auth on login, refresh and logout
+// (#45) and public on the page for passengers (#57). Program.cs puts UseForwardedHeaders and UseRateLimiter in the
+// pipeline.
 public static class RateLimitSetup
 {
     public const string AuthPolicy = "auth";
+    public const string PublicPolicy = "public";
 
     private const string ForwardLimitSetting = "ForwardedHeaders:ForwardLimit";
     private const string HostForwardedHeadersSetting = "ForwardedHeaders_Enabled";
@@ -18,7 +20,9 @@ public static class RateLimitSetup
     public static IServiceCollection AddRateLimits(this IServiceCollection services)
     {
         AddClientAddress(services);
-        AddAuthPolicy(services);
+        AddRejection(services);
+        AddFixedWindowPolicy(services, AuthPolicy, "RateLimit:Auth");
+        AddFixedWindowPolicy(services, PublicPolicy, "RateLimit:Public");
         return services;
     }
 
@@ -46,19 +50,7 @@ public static class RateLimitSetup
             .ValidateOnStart();
     }
 
-    private static void AddAuthPolicy(IServiceCollection services)
-    {
-        // Like RefreshToken:Lifetime: a limit or a window of zero would stop every login, so the API stops at start.
-        services.AddOptions<AuthRateLimitOptions>()
-            .BindConfiguration(AuthRateLimitOptions.SectionName)
-            .Validate(
-                limit => limit.PermitLimit > 0,
-                "RateLimit:Auth:PermitLimit must be more than zero, for example 5.")
-            .Validate(
-                limit => limit.Window > TimeSpan.Zero,
-                "RateLimit:Auth:Window must be more than zero, for example 00:01:00 for a minute.")
-            .ValidateOnStart();
-
+    private static void AddRejection(IServiceCollection services) =>
         services.AddRateLimiter(rateLimiter =>
         {
             rateLimiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -84,15 +76,31 @@ public static class RateLimitSetup
             };
         });
 
+    // The rate limiter keeps the partitions of each policy apart, so a client over one limit is not stopped by the other.
+    private static void AddFixedWindowPolicy(IServiceCollection services, string policy, string section)
+    {
+        // Like RefreshToken:Lifetime: a limit or a window of zero would stop every call, so the API stops at start.
+        services.AddOptions<RateLimitOptions>(policy)
+            .BindConfiguration(section)
+            .Validate(limit => limit.PermitLimit > 0, $"{section}:PermitLimit must be more than zero, for example 5.")
+            .Validate(
+                limit => limit.Window > TimeSpan.Zero,
+                $"{section}:Window must be more than zero, for example 00:01:00 for a minute.")
+            .ValidateOnStart();
+
         // The limit and the window are read from the validated options when the first call needs the policy.
         services.AddOptions<RateLimiterOptions>()
-            .Configure<IOptions<AuthRateLimitOptions>>((rateLimiter, authLimit) =>
-                rateLimiter.AddPolicy(AuthPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
+            .Configure<IOptionsMonitor<RateLimitOptions>>((rateLimiter, limits) =>
+                rateLimiter.AddPolicy(policy, context => RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
-                    _ => new FixedWindowRateLimiterOptions
+                    _ =>
                     {
-                        PermitLimit = authLimit.Value.PermitLimit,
-                        Window = authLimit.Value.Window,
+                        var limit = limits.Get(policy);
+                        return new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = limit.PermitLimit,
+                            Window = limit.Window,
+                        };
                     })));
     }
 

@@ -5,16 +5,17 @@ import { useSignedInSession } from '../auth/session';
 import { sessionTexts } from '../auth/texts';
 import { passengerMessagesTexts } from '../messages/texts';
 import { paths } from '../paths';
+import { layoutTexts as texts } from './texts';
 
 const navItems: { to: string; label: string; ability?: Ability }[] = [
-  { to: paths.overview, label: 'Översikt' },
+  { to: paths.overview, label: texts.overview },
   {
     to: paths.passengerMessages,
     label: passengerMessagesTexts.navLabel,
     ability: 'writePassengerMessages',
   },
-  { to: paths.recurringProblems, label: 'Topp fem', ability: 'viewRecurringProblems' },
-  { to: paths.archive, label: 'Arkiv', ability: 'searchArchive' },
+  { to: paths.recurringProblems, label: texts.recurringProblems, ability: 'viewRecurringProblems' },
+  { to: paths.archive, label: texts.archive, ability: 'searchArchive' },
 ];
 
 export function AppLayout() {
@@ -29,7 +30,7 @@ export function AppLayout() {
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-20 focus:flex focus:min-h-tap focus:items-center focus:rounded focus:bg-surface focus:px-4"
       >
-        Hoppa till innehållet
+        {texts.skipToContent}
       </a>
       <header className="border-b border-line bg-surface">
         <div className="flex min-h-14 flex-wrap items-center gap-x-4 px-4 py-1 md:min-h-16 md:gap-x-8 md:px-8">
@@ -37,12 +38,12 @@ export function AppLayout() {
             to={paths.overview}
             className="inline-flex min-h-tap items-center text-lg font-bold text-text no-underline"
           >
-            Servicelogg
+            {texts.appName}
           </Link>
           {/* The menu and Logga ut move together below Servicelogg when they do not fit beside it. From 360 px
               they share a row. At 320 px Ruttansvarig's three links fill it, and Logga ut wraps to the right. */}
           <div className="flex flex-auto flex-wrap items-center gap-x-1 md:gap-x-8">
-            <nav aria-label="Huvudmeny">
+            <nav aria-label={texts.mainMenu}>
               <ul className="flex md:gap-2">
                 {visibleItems.map((item) => (
                   <li key={item.to} className="flex">

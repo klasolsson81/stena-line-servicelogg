@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { stubApi } from '../test/fakeApi';
+import { callsTo, stubApi } from '../test/fakeApi';
 import { jsonResponse } from '../test/http';
 import { renderAt } from '../test/renderAt';
 
@@ -141,6 +141,20 @@ describe('Publik avgångssida (V-10)', () => {
       );
     },
   );
+
+  // A new call fails too until the window has passed, so the error is shown at once.
+  it('MB-3.2: försöker inte igen när taket för anrop svarar 429 och visar felet direkt', async () => {
+    const fetchMock = stubApi({
+      [list]: jsonResponse(200, [nordvind]),
+      'GET /api/public/departures/101': problemDetails(429),
+    });
+    renderAt('/departures/101');
+
+    expect(
+      await screen.findByText('För många försök. Vänta en stund och försök igen.'),
+    ).toBeVisible();
+    expect(callsTo(fetchMock, 'GET', '/api/public/departures/101')).toHaveLength(1);
+  });
 
   it('MB-5.2: visar ett meddelande med skriptkod som vanlig text och kör inget skript', async () => {
     const script = '<script>alert(1)</script>';
