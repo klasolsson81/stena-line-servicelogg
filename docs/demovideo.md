@@ -64,8 +64,8 @@ byggde den ligger utanför repot.
 ## Granskning
 
 Videon gjordes i nio versioner. Klas gav fem synpunkter på version 4: uttalet, ingen jargong, ett trovärdigt möte, inga
-overkliga AI-scener och en röd tråd genom hela videon, och påpekade ett uttal i version 5. Från version 4 granskades
-varje version av en panel med sju AI-kritiker, som satte betyg från 1 till 10.
+overkliga AI-scener och en röd tråd genom hela videon, och påpekade ett uttal i version 5. Version 4–8 granskades var och
+en av en panel med sju AI-kritiker, som satte betyg från 1 till 10.
 
 | Kritiker | V4 | V5 | V6 | V7 | V8 |
 |---|---|---|---|---|---|
@@ -78,8 +78,9 @@ varje version av en panel med sju AI-kritiker, som satte betyg från 1 till 10.
 | Finish | 5,5 | 6,5 | 7 | 7 | 7 |
 | **Medel** | **5,5** | **6,8** | **7,4** | **7,7** | **8,0** |
 
-Version 9 rättar det mesta som panelen krävde av version 8 och fick ingen egen panelrunda. Den kontrollerades i stället ruta
-för ruta mot version 8, med mätning av ljudet och en OCR-sökning efter text som inte får synas. Klas valde version 9.
+Version 9 rättar det mesta som panelen krävde av version 8 och fick ingen egen panelrunda. Den kontrollerades i stället
+med stillbilder vid de ändrade ställena, jämförda med version 8, med mätning av ljudet och en OCR-sökning efter text som
+inte får synas. Klas valde version 9.
 
 ## AI-märkning och rättigheter
 
@@ -96,10 +97,12 @@ för ruta mot version 8, med mätning av ljudet och en OCR-sökning efter text s
 ## Kända brister
 
 - Fören på fartyget hänger ut över kajen i öppningsbilden (0:02–0:11).
-- Arkivet visar fyra rader för Hytt 7312, medan kortet säger *6 gånger på 30 dagar* (2:43–2:49). Texten ovanför rubriken säger att det
-  finns fler rader nedanför.
-- Den sista halvsekunden är svart, med bara AI-etiketten kvar.
-- Två påhittade klockslag går att halvläsa bakom en suddning (1:15–1:16).
+- Måsarna i öppningsbilden är utsmetade (0:05–0:09).
+- Handen som lyfter radion hackar (0:37–0:45).
+- Arkivet visar fyra rader för Hytt 7312, medan kortet säger *6 gånger på 30 dagar* (2:43–2:54). Texten ovanför
+  rubriken säger att det finns fler rader nedanför.
+- Den sista knappa sekunden är svart, med bara AI-etiketten kvar.
+- Några påhittade klockslag går att halvläsa vid kanten av en suddning (1:15–1:16).
 - I reprisen är hjässan lite beskuren på två av porträtten (3:30–3:40).
 - Speakerns nivå stiger stegvis i 2:42–2:47, där en replik är skarvad.
 
