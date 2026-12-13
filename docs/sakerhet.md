@@ -513,8 +513,8 @@ Kommentaren på #17 påpekar att två klienter på olika nät normalt når Rende
 annan klient ensam inte bevisar att taket räknas på klientens adress. Den ber om en jämförelse av adressen API:t ser med
 testarens publika adress. Att nyckeln är klientens adress, `CF-Connecting-IP`, och inte en Cloudflare-adress följer av
 koden, konfigurationen (`appsettings.Production.json`) och testerna (`ClientAddressHeaderTests`), inte av mobiltestet.
-Jämförelsen gjordes inte, eftersom inga IP-adresser loggas och loggen i Render inte läses. För mobilen kommer att dess
-adress är persondata. Det är ett motiverat undantag.
+Jämförelsen gjordes inte, eftersom inga IP-adresser loggas och loggen i Render inte läses. För mobilen tillkommer att
+dess adress är persondata. Det är ett motiverat undantag.
 
 I de två serierna före #153 nåddes den publika sidans tak aldrig: 310 och 620 anrop gav bara 200. Logout släpptes igenom
 efter ett 429 på refresh. Inloggningen fick däremot 429 före lagningen, vid anrop 6 i före-körningen och vid anrop 7 i
