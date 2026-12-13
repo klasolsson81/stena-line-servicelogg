@@ -6,6 +6,7 @@ import { Alert } from '../components/Alert';
 import { BottomActions } from '../components/BottomActions';
 import { buttonClassName } from '../components/button';
 import { ChoiceGroup, type Choice } from '../components/ChoiceGroup';
+import { RequiredNote } from '../components/Field';
 import { MessageText } from '../components/MessageText';
 import { Notice } from '../components/Notice';
 import { Page } from '../components/Page';
@@ -173,6 +174,7 @@ function CloseForm({ problem }: { problem: Problem }) {
             onChange={(event) => setNote(event.target.value)}
           />
         </fieldset>
+        {!gone && <RequiredNote />}
         {gone ? (
           <Link to={paths.overview} className={`${buttonClassName('secondary')} w-full md:w-auto`}>
             {problemPageTexts.toOverview}

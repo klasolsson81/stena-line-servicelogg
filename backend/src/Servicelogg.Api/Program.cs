@@ -7,7 +7,13 @@ const long MaxRequestBodyBytes = 1024 * 1024;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = MaxRequestBodyBytes);
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = MaxRequestBodyBytes;
+
+    // Server: Kestrel would tell anyone which server the API runs (MB-7.2).
+    options.AddServerHeader = false;
+});
 
 // The controllers read an enum only from one of its names. OpenAPI builds its schemas from the HTTP JSON options, and
 // there JsonStringEnumConverter describes each enum with its names, the same names that the controllers accept.
@@ -42,13 +48,14 @@ await app.MigrateAndSeedDatabaseAsync();
 
 // First, so that everything after it sees the client's address and not the platform's proxy (#45).
 app.UseForwardedHeaders();
+app.UseSecurityHeaders();
 app.UseErrorHandling();
 app.UseCors();
 
 // After CORS, so that a 429 has the CORS header. Before the token is validated, so that a call over the limit costs as
 // little as possible. Two things keep the browser's preflight from being counted, each on its own: UseCors answers
-// every preflight before it gets here, and AuthController has no [EnableCors], so the routing does not give a
-// preflight the endpoint with the limit.
+// every preflight before it gets here, and neither AuthController nor PublicDeparturesController has [EnableCors], so
+// the routing does not give a preflight the endpoint with the limit.
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

@@ -208,17 +208,17 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
     den som prövar ett vanligt lösenord mot många konton, ett försök per konto, låser inget konto men stoppas av taket
     efter fem anrop. Skydden kompletterar varandra.
   - **Per klient.** Taket räknas på klientens adress, så att en enda klient inte kan stänga inloggningen för hela
-    personalen. I driften är det Renders proxy som ansluter till API:t, inte klienten. Plattformens proxyer skriver
-    adresserna sist i headern `X-Forwarded-For`: Cloudflare skriver klientens adress och Renders proxy Cloudflares.
-    Klienten kan också skicka headern själv, och proxyerna behåller det klienten skrev, men det hamnar före
-    plattformens adresser. API:t läser bara de två sista adresserna (`ForwardedHeaders:ForwardLimit`), så en egen
-    `X-Forwarded-For` ger inget nytt tak. Lokalt finns ingen proxy, så där gäller det inte.
-  - **Två proxyled är inte dokumenterat.** Att Render har två proxyled bygger inte på Renders egen dokumentation, utan
-    på en artikel och en kommentar med uppmätta headers. Antalet prövas därför mot den driftsatta appen i
-    [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17), och det ändras med en miljövariabel utan
-    ny kod. Källorna står i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
-    `ASPNETCORE_FORWARDEDHEADERS_ENABLED` får inte sättas: API:t stoppar vid start om den är `true`, eftersom taket
-    annars skulle räknas på adressen som klienten skrev själv.
+    personalen. I driften är det Renders proxy som ansluter till API:t, inte klienten, så adressen läses från en
+    header. Där läser API:t Cloudflares `CF-Connecting-IP`, som enligt Cloudflare har en enda adress
+    (`ForwardedHeaders:ForwardedForHeaderName` i `appsettings.Production.json`). Att Cloudflare skriver över en
+    `CF-Connecting-IP` som klienten själv skickar är ett antagande, som verifieringen i drift prövar. En egen
+    `X-Forwarded-For` påverkar då inget. Först lästes `X-Forwarded-For` med `ForwardLimit` 2, men granskningen i
+    [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17) visade att en klient då inte nådde taket i
+    drift (F-5, lagas i [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152)). Mer, och risken om
+    API:t nås utan Cloudflare, i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
+    `ASPNETCORE_FORWARDEDHEADERS_ENABLED` får inte sättas: API:t stoppar vid start om den är `true`. Med `dotnet run`
+    (Development) och i testerna läses `X-Forwarded-For`. Docker compose kör som Production och läser
+    `CF-Connecting-IP` utan Cloudflare framför, så där kan en klient som sätter headern själv få ett nytt tak.
   - **Prova lokalt.** Med API:t igång ger loopen nedan 401 fem gånger och sedan 429. Den använder en e-post som inte
     finns, så inget konto låses. Den är skriven för PowerShell och använder `curl.exe`, eftersom `curl` i Windows
     PowerShell 5.1 är ett alias för `Invoke-WebRequest`. JSON skickas från en fil, så att skalet inte ändrar
@@ -235,6 +235,15 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
 
     Med `-i` i stället för `-o NUL -w "%{http_code}\n"` visar curl också headern `Retry-After` och ProblemDetails.
     Taket gäller i en minut från det första anropet, sedan börjar räkningen om.
+- **Säkerhetsgranskningen** ([#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17)). Den
+  driftsatta appen och appen lokalt prövades med curl, före och efter lagningarna, och med ZAP baseline. Omfattningen,
+  fynden, tabellerna och vilka tester som täcker varje missbruksberättelse står i [docs/sakerhet.md](docs/sakerhet.md).
+  Skriptet `scripts/sakerhetstest.ps1` kör samma anrop igen.
+- **Taket för den publika sidan** ([#57](https://github.com/klasolsson81/stena-line-servicelogg/issues/57)). Den
+  publika sidan har ett eget tak: 300 anrop per minut och klient mot `GET /api/public/departures` och detaljen
+  tillsammans, i `RateLimit:Public`. Taket är högt eftersom passagerarna ombord troligen delar fartygets adress.
+  Klienten räknas på samma adress som för inloggningen, men räkningarna är skilda, och svaret över taket är detsamma:
+  429 med `Retry-After`. Mer i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
 - **Hemligheter.** `dotnet user-secrets` lokalt, `.env` för docker compose, GitHub Secrets i Actions och
   miljövariabler i driften. Aldrig i repot och aldrig i en image.
 - **Driftsättning** ([#15](https://github.com/klasolsson81/stena-line-servicelogg/issues/15)). När CI har blivit grön

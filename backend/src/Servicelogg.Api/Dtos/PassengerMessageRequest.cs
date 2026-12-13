@@ -9,8 +9,8 @@ public abstract record PassengerMessageRequest
 {
     // The text is trimmed when the JSON is read, so the length is checked without the spaces around it, and a text of
     // only spaces is empty and fails [Required] (AK-3.3.3). Apart from the trim it is stored and returned as it is, and
-    // never read as HTML (MB-5).
-    [Required, StringLength(200)]
+    // never read as HTML (MB-5). PostgreSQL refuses NUL in text (MB-6.3).
+    [Required, StringLength(200), NoControlCharacters]
     public string? Text { get; init => field = value?.Trim(); }
 }
 

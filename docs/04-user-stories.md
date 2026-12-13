@@ -194,6 +194,36 @@ Som skiftledare med ett kapat konto vill jag publicera ett avgångsmeddelande me
   - **MB-5.1** Givet att en Skiftledare på "M/S Nordvind" har publicerat meddelandet `<script>alert(1)</script>` (inom 200 tecken) på avgång "AVG-101", när meddelandet hämtas via den publika meddelande-endpointen, så svarar API:t HTTP 200 och returnerar texten oförändrad som en JSON-sträng, utan att tolka den som HTML. Testas med ett integrationstest.
   - **MB-5.2** Givet att den publika meddelande-endpointen returnerar texten `<script>alert(1)</script>`, när V-10 renderar meddelandet, så visas texten som vanlig text och inget skript körs. Testas med ett komponenttest i frontend.
 
+MB-6–MB-8 kom till under säkerhetsgranskningen i drift (#17), för fynd och luckor som MB-1–MB-5 inte täckte. Issuena är #138 (MB-6), #139 (MB-7) och #140 (MB-8).
+
+### MB-6 Krascha anrop med kontrolltecken i fritext
+
+Som inloggad användare, angripare med ett kapat konto eller angripare utan konto vill jag skicka ett NUL-tecken eller ett annat kontrolltecken i ett fritextfält, eller i e-posten vid inloggningen, så att anropet kraschar med ett serverfel i stället för att valideras, och felloggen fylls med fel som döljer andra.
+
+- **STRIDE:** Denial of Service · **Angriper:** E1, E2, E3, UC-1.H, UC-2.A1, UC-3.H, UC-3.A2, UC-5.H · **Nekas av:** validering och request-DTO:er (#37, #17)
+- **Det här ska nekas:**
+  - **MB-6.1** Givet att en inloggad användare skickar ett kontrolltecken, till exempel NUL (`\u0000`), i `location` eller `description` när ett problem loggas eller rättas, i `closingNote` när ett problem stängs, i `assigneeName` när en ansvarig tilldelas eller i `text` i en överlämningsanteckning, när anropet skickas, så svarar API:t HTTP 400 med ProblemDetails och felet vid fältet, och inget sparas. Radbrytning och tabb räknas inte som kontrolltecken här, eftersom de hör till en text med flera rader.
+  - **MB-6.2** Givet att någon utan token skickar ett kontrolltecken, till exempel NUL (`\u0000`), i `email` vid inloggningen, när anropet skickas, så svarar API:t HTTP 400 med ProblemDetails och felet vid fältet, och ingen token utfärdas.
+  - **MB-6.3** Givet att en skiftledare på ett fartyg skickar ett kontrolltecken, till exempel NUL (`\u0000`), i `text` när ett avgångsmeddelande publiceras eller ändras, när anropet skickas, så svarar API:t HTTP 400 med ProblemDetails och felet vid fältet, och inget sparas.
+
+### MB-7 Kartlägga API:t och utnyttja svar utan säkerhetsheaders
+
+Som angripare på internet vill jag läsa av vilken server API:t kör och utnyttja svar som saknar säkerhetsheaders så att jag kan välja kända sårbarheter för teknikstacken, få webbläsaren att tolka ett svar som något annat än JSON, lägga API:t i en `iframe` eller nå det över okrypterad HTTP.
+
+- **STRIDE:** Information Disclosure / Tampering · **Angriper:** E1, E2, E3 · **Nekas av:** säkerhetsheaders på API:t (#17)
+- **Det här ska nekas:**
+  - **MB-7.1** Givet att någon anropar API:t, med eller utan token, när svaret skickas, så lyckas eller nekas anropet som vanligt, men svaret saknar inte `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` och `Referrer-Policy: no-referrer`, och i drift inte heller `Strict-Transport-Security`.
+  - **MB-7.2** Givet att någon anropar API:t, när svaret skickas, så lyckas eller nekas anropet som vanligt, men svaret har varken `Server` eller `X-Powered-By`, så att det inte avslöjar teknikstacken.
+
+### MB-8 Förneka vad jag har gjort i appen
+
+Som anställd som rättar ett problem fel, eller som försöker läsa ett annat fartygs eller en annan terminals problem, vill jag att ingen kan se att det var jag så att jag kan förneka det i efterhand.
+
+- **STRIDE:** Repudiation · **Angriper:** E1, E2, UC-2.A1, UC-2.F3 · **Nekas av:** loggningen i API:t (#17, hotmodellen G-1)
+- **Det här ska nekas:**
+  - **MB-8.1** Givet att Personal på "M/S Nordvind" försöker läsa, rätta, stänga eller tilldela ett problem som inte finns bland de problem användaren får se, eller Skiftledare försöker publicera, ändra eller dölja ett avgångsmeddelande på en avgång eller med ett meddelande som inte finns bland dem användaren får se, när API:t svarar HTTP 404, så skrivs en loggrad med användarens id (`sub`), problemets eller avgångens och meddelandets id, vad som försöktes och när, utan lösenord, tokens eller personuppgifter.
+  - **MB-8.2** Givet att Personal eller Skiftledare rättar ett öppet problem, eller att Skiftledare tilldelar det en ansvarig, eller publicerar, ändrar eller döljer ett avgångsmeddelande, när API:t svarar med 2xx, så skrivs en loggrad med användarens id (`sub`), problemets eller avgångens och meddelandets id, vad som gjordes och när, utan meddelandets text, eftersom databasen inte sparar vem som rättade problemet eller tilldelade det, eller varje ändring av ett meddelande.
+
 ## Prioritering (MoSCoW)
 
 Prioriteringen följer kundens ordning i 30 nov 7 och avgränsningen i #30 så att alla Must-stories löser kundens huvudproblem och går att bygga och testa under byggfasens vecka:

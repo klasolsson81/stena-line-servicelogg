@@ -8,6 +8,6 @@ public sealed record CreateHandoverNoteRequest
 {
     // The text is trimmed when the JSON is read, so the length is checked without the spaces around it, and a text of
     // only spaces is empty and fails [Required].
-    [Required, StringLength(1000)]
+    [Required, StringLength(1000), NoControlCharacters]
     public string? Text { get; init => field = value?.Trim(); }
 }

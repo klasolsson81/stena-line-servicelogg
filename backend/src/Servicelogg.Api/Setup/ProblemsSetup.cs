@@ -10,6 +10,7 @@ public static class ProblemsSetup
         services.AddScoped<IProblemRepository, ProblemRepository>();
         services.AddScoped<IDepartureRepository, DepartureRepository>();
         services.AddScoped<IProblemService, ProblemService>();
+        services.AddSingleton<AuditLog>();
         return services;
     }
 }
