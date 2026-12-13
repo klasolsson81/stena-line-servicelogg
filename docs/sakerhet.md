@@ -72,6 +72,32 @@ rapporterar tid och det senaste anropet till orkestratorn och Klas och gör inge
 fortsätter först när Klas säger till. Att API:t somnar efter 15 minuter utan trafik och det första anropet tar upp
 till en minut räknas inte som att driften har gått sönder.
 
+### Tillägg den 13 december 2026, före efter-körningen
+
+Skrivet och committat innan efter-körningen görs. Allt ovan gäller fortfarande, med de här tilläggen för den publika
+avgångssidan V-10 (#85, PR #146) och taket för den (#57, PR #149), som driftsätts efter #137 (`0215f9d`).
+Efter-körningen anger vilken commit som var driftsatt.
+
+- **Den publika sidan utan token** ([#85](https://github.com/klasolsson81/stena-line-servicelogg/issues/85)):
+  `GET /api/public/departures` och `GET /api/public/departures/{id}` svarar 200 och har bara de publika fälten. I
+  listan är det id, fartyg, från, till och tider, och i detaljen dessutom meddelanden med bara text och
+  publiceringstid. Dolda meddelanden syns inte: detaljen jämförs med skiftledarens vy av samma avgång, som läses med
+  Henrik Bergs konto på M/S Nordvind. Ett id som inte är ett tal ger 400, ett okänt id 404, och skrivande anrop mot de
+  publika sökvägarna ger 401.
+- **`<script>` i ett avgångsmeddelande** (MB-5.1) kräver att ett meddelande publiceras, och det skulle synas för alla på
+  den publika sidan. Raden körs därför bara lokalt. I drift täcks MB-5.2 av komponenttestet i frontenden.
+- **NUL i ett avgångsmeddelande** (MB-6.3) skickas i drift på M/S Sydvinds pågående avgång med Lena Strands konto. API:t
+  nekar det med 400, så inget publiceras.
+- **Taket för den publika sidan** ([#57](https://github.com/klasolsson81/stena-line-servicelogg/issues/57), MB-3.2,
+  MB-3.3) är 300 anrop per minut och klient. För att se 429 i drift skickar skriptet en gång högst 310
+  `GET /api/public/departures` från en klient, tio åt gången, och sedan tre anrop med en ny `X-Forwarded-For` i varje,
+  som också ska få 429 med `Retry-After`. Det är det enda undantaget från regeln om få anrop. Det är inget lasttest:
+  serien är en klient, så stor som taket och klar på några sekunder, och den stänger bara vår egen adress i högst en
+  minut. Blockerar Cloudflare serien (403 eller en utmaning) stoppas den och redovisas. Lokalt sätts taket till 5 med
+  `RateLimit__Public__PermitLimit`, så att serien blir kort.
+- **Utgången token** och NUL i e-posten vid inloggningen (MB-6.2) körs som rader i skriptet i både den lokala körningen
+  och efter-körningen.
+
 ## Behörigheten
 
 Testmatrisen för behörigheten ([#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)) prövar att
