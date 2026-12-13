@@ -28,4 +28,9 @@ public interface IProblemService
     // first (UC-1.A3). Empty when there is none.
     Task<List<ProblemDto>> GetSimilarAsync(
         CurrentUser user, SimilarProblemsQuery query, CancellationToken cancellationToken);
+
+    // Not found for a problem outside the open problems on the user's unit, also one that is already closed. The
+    // status does not change (US-2.4).
+    Task<ProblemResult> AssignAsync(
+        CurrentUser user, Guid id, AssignProblemRequest request, CancellationToken cancellationToken);
 }

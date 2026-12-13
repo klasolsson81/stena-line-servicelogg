@@ -219,4 +219,32 @@ public class ProblemService(
                 p, CanEdit(user, p, departureId, now), ShiftRule.IsFlagged(p, departureId, now)))
             .ToList();
     }
+
+    // The ShiftLeader policy has let only shift leaders in. The problem is looked up on the user's unit and among the
+    // open ones, so another unit's problem and a closed one give the same not found as one that does not exist.
+    public async Task<ProblemResult> AssignAsync(
+        CurrentUser user, Guid id, AssignProblemRequest request, CancellationToken cancellationToken)
+    {
+        var unit = user.Unit
+            ?? throw new InvalidOperationException("The ShiftLeader policy lets only users with a unit in.");
+        var problem = await problems.FindOpenOnUnitToChangeAsync(id, unit, cancellationToken);
+        if (problem is null)
+        {
+            return ProblemResult.NotFound;
+        }
+
+        // [ApiController] has validated the request, so the name is set.
+        problem.Assign(request.AssigneeName!);
+
+        // Another shift leader may have closed the problem since it was read. It is then not assigned.
+        if (!await problems.SaveIfStillOpenAsync(cancellationToken))
+        {
+            return ProblemResult.NotFound;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var departureId = await ShipDepartureIdAsync(problem, now, cancellationToken);
+        return ProblemResult.Done(
+            ProblemDto.From(problem, canEdit: true, ShiftRule.IsFlagged(problem, departureId, now)));
+    }
 }

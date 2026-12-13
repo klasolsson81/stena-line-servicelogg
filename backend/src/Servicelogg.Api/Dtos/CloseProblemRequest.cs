@@ -13,6 +13,6 @@ public sealed record CloseProblemRequest
 
     // Trimmed when the JSON is read, so that StringLength counts the note without blanks around it and the note is
     // saved trimmed. [Required] refuses a note of only blanks also without it (AK-2.1.3).
-    [Required, StringLength(500)]
+    [Required, StringLength(500), NoControlCharacters]
     public string? ClosingNote { get; init => field = value?.Trim(); }
 }

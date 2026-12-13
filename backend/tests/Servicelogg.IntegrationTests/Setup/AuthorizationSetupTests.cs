@@ -23,14 +23,22 @@ public class AuthorizationSetupTests(PostgresFixture postgres)
     private const string ValidJson =
         """{ "category": "Cabin", "location": "Hytt 412", "severity": "Medium", "description": "Trasig läslampa" }""";
 
-    // The endpoints that #42 lets answer without a token: login, /health, and refresh and logout from #44. A new
-    // endpoint gives 401 until it is added here on purpose.
+    // The endpoints that answer without a token: login and /health from #42, refresh and logout from #44, and the
+    // public page for passengers from #85 (AK-3.4.4). A new endpoint gives 401 until it is added here on purpose.
     private static readonly string[] OpenEndpoints =
-        ["GET /health", "HEAD /health", "POST /api/auth/login", "POST /api/auth/refresh", "POST /api/auth/logout"];
+    [
+        "GET /health",
+        "HEAD /health",
+        "POST /api/auth/login",
+        "POST /api/auth/refresh",
+        "POST /api/auth/logout",
+        "GET /api/public/departures",
+        "GET /api/public/departures/{departureId}",
+    ];
 
     // Of the open endpoints, those that exist answer without a token, and every other endpoint gives 401.
     [Fact]
-    public async Task Only_login_health_refresh_and_logout_answer_without_a_token()
+    public async Task Only_the_open_endpoints_answer_without_a_token()
     {
         await using var api = new ApiFactory(await postgres.CreateDatabaseAsync());
         var client = api.CreateClient();

@@ -96,6 +96,14 @@ describe('Meddelanden till passagerare (V-9)', () => {
     ).toBeVisible();
   });
 
+  it('förklarar stjärnan vid fältet som måste fyllas i, som i V-3 till V-6', async () => {
+    stubApi({ [list]: departuresWith([]) });
+    await openMessages();
+
+    expect(await screen.findByRole('textbox', { name: /Nytt meddelande/ })).toBeRequired();
+    expect(screen.getByText('Fält med * måste fyllas i.')).toBeInTheDocument();
+  });
+
   it('AK-3.3.1: visar den pågående avgången och bara de publicerade meddelandena, inte de dolda', async () => {
     stubApi({ [list]: departuresWith([visible, hidden]) });
     await openMessages();
@@ -105,6 +113,17 @@ describe('Meddelanden till passagerare (V-9)', () => {
     expect(screen.queryByText(hidden.text)).not.toBeInTheDocument();
     expect(published()).toHaveAccessibleName('Publicerade på avgången (1)');
     expect(within(published()).getByText('Publicerat 08:10 av Henrik Berg')).toBeVisible();
+  });
+
+  // The shift leader can see what the passengers see (V-10), as in the prototype.
+  it('AK-3.3.1: länkar till den pågående avgångens publika sida', async () => {
+    stubApi({ [list]: departuresWith([visible]) });
+    await openMessages();
+
+    expect(await screen.findByRole('link', { name: 'Visa publika sidan' })).toHaveAttribute(
+      'href',
+      '/departures/101',
+    );
   });
 
   it('AK-3.3.1: publicerar ett meddelande utan blanksteg runt, och listan visar det', async () => {

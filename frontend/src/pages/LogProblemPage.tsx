@@ -5,6 +5,7 @@ import { useSignedInSession } from '../auth/session';
 import { Alert } from '../components/Alert';
 import { BottomActions } from '../components/BottomActions';
 import { buttonClassName } from '../components/button';
+import { RequiredNote } from '../components/Field';
 import { MessageText } from '../components/MessageText';
 import { Page } from '../components/Page';
 import { apiErrorMessage } from '../lib/apiErrorMessage';
@@ -115,7 +116,7 @@ export function LogProblemPage() {
             {similar.length > 0 ? similarProblemTexts.announcement : ''}
           </p>
           {similar.length > 0 && <SimilarProblemWarning problems={similar} />}
-          <p className="text-sm text-text-muted">{texts.requiredNote}</p>
+          <RequiredNote />
           <BottomActions>
             {/* aria-disabled instead of disabled, since a disabled button loses focus. */}
             <div className="flex gap-3">

@@ -178,6 +178,14 @@ describe('Skriv överlämningsanteckning (V-6)', () => {
     expect(field).toHaveAccessibleDescription('Visas överst i översikten för nästa skift.');
   });
 
+  it('förklarar stjärnan vid fältet som måste fyllas i', async () => {
+    stubApi({ [latest]: noPreviousNote });
+    signInAs('Skiftledare');
+    await openForm();
+
+    expect(screen.getByText('Fält med * måste fyllas i.')).toBeInTheDocument();
+  });
+
   it.each(['', '   \n '])(
     'markerar fältet och skickar inget när anteckningen är tom (%j)',
     async (blank) => {
