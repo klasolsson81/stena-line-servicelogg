@@ -490,7 +490,13 @@ foreach ($response in @(@{ Call = 'GET /health'; Response = Invoke-Api -Method G
     Test-Header $response.Call $response.Response 'Referrer-Policy' 'no-referrer'
     if ($IsHttps) { Test-Hsts $response.Call $response.Response }
     # Deployed, Server is the platform's own, and the platform passes on the API's Server as X-Render-Origin-Server.
-    Test-Header $response.Call $response.Response $(if ($IsHttps) { 'X-Render-Origin-Server' } else { 'Server' }) $null
+    # When the API sends none, the platform writes its own name there.
+    if ($IsHttps) {
+        $origin = $response.Response.Headers['x-render-origin-server']
+        Add-Result $response.Call 'API:ts Server i X-Render-Origin-Server' 'saknas eller Render' `
+            $(if ($null -eq $origin -or $origin -eq 'Render') { 'saknas eller Render' } else { $origin })
+    }
+    else { Test-Header $response.Call $response.Response 'Server' $null }
     Test-Header $response.Call $response.Response 'X-Powered-By' $null
 }
 

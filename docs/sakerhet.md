@@ -227,7 +227,7 @@ enheten och en token som är signerad med API:ts nyckel men har claim som `Token
 
 ## Granskningen i drift (#17)
 
-Granskningen följer [Omfattning](#omfattning). F-1–F-3 är bevisade med curl innan de räknades som fynd. F-4 är en
+Granskningen följer [Omfattning](#omfattning). F-1–F-3 och F-5 är bevisade med curl innan de räknades som fynd. F-4 är en
 lucka mot kravet i #17 på loggning och mot hotmodellens G-1 Repudiation: curl kan inte visa loggen, så luckan är bevisad
 med ett integrationstest som är rött utan loggraden och grönt med den. Varje lagning har ett test som var rött i CI
 innan lagningen pushades.
@@ -252,10 +252,18 @@ Körda den 12 december 2026 på grenen `fix/17-sakerhetsgranskning`, före lagni
 | F-2: API:t skickade inga säkerhetsheaders (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS) | API8 Security Misconfiguration | `curl -s -D - -o /dev/null <api>/health` visade ingen av headrarna | `SecurityHeadersTests.Every_answer_has_the_security_headers` (`fb0048a`) | `UseSecurityHeaders` sätter headrarna när svaret startar, också på fel, och HSTS utanför Development (`708a002`) | MB-7.1 (#139) |
 | F-3: `Server: Kestrel` i varje svar | API8 Security Misconfiguration | Samma curl visade `Server: Kestrel` | `SecurityHeadersTests.Kestrel_sends_no_server_header` (`fb0048a`) | `AddServerHeader = false` i Kestrels inställningar (`708a002`) | MB-7.2 (#139) |
 | F-4 (lucka): Ingen loggrad visade vem som rättade ett problem eller försökte nå en annan enhets problem | API8 Security Misconfiguration (bristande loggning, hotmodellens G-1 Repudiation) | Inte med curl, eftersom curl inte kan visa loggen. Luckan kommer från kravet i #17 och hotmodellen, och testet var rött utan loggraden | `AuditLogTests` (`be4761e`; tilldelningen 2 fall röda, `91fe04f`) | `AuditLog` skriver användarens id (`sub`), handlingen, problemets id och tiden (`ad434a2`), och vid tilldelning av ansvarig (`e474b48`) | MB-8.1, MB-8.2 (#140) |
+| F-5: Taken för antal anrop räknas inte per klient i drift. Lokalt och i testerna fungerar de | API4 Unrestricted Resource Consumption | Två serier mot `GET /api/public/departures` i [efter-körningen](#efter-körningen-i-drift): 310 och 620 anrop gav bara 200, med taket 300 per minut. Inloggningens 429 kom vid anrop 7 i stället för 6, och logout fick 204 strax efter ett 429 | Inget än: felet syns bara bakom plattformens proxyer | Öppen, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152). Orkestratorn beslutar om lagningen | MB-3.2, MB-3.3, MB-4.1 (Must) |
 
 F-1–F-3 bevisades med curl mot API:t lokalt den 12 december 2026 och i drift i [före-körningen](#före-körningen-i-drift).
 Felet i inloggningen hittades i granskningen av #137 och felet i avgångsmeddelandet i genomgången nedan, inte i
 före-körningen. Båda prövas i drift i efter-körningen.
+
+**F-5 och hypotesen.** `ForwardedHeaders:ForwardLimit` är 2 och bygger på kedjan klient, Cloudflare och Renders
+proxy. Hypotesen, som inte är bevisad, är att kedjan har ett proxyled till. Då läser API:t en Cloudflare-adress i
+stället för klientens, adressen varierar mellan anslutningarna, och anropen sprids över flera partitioner så att ingen
+når taket. Andra orsaker är inte uteslutna, till exempel att policyn inte är aktiv i den driftsatta versionen eller att
+gränsen är satt till något annat i miljön, eftersom loggen och miljövariablerna i Render inte lästes. Inga fler anrop
+gjordes efter den andra serien.
 
 **Tilldelningen i F-4.** `PUT /api/problems/{id}/assignee` kom med #148, efter före-körningen, och skrev ingen
 loggrad. Databasen sparar vem som är ansvarig men inte vem som tilldelade, och ett försök att tilldela en annan enhets
@@ -663,14 +671,236 @@ i drift. Ingen regel gav FAIL. Riskerna är ZAP:s egna (hög, medel, låg, infor
 | Modern Web Application (10109) | Web | Information | Bara en upplysning om att sidan är en SPA |
 | Re-examine Cache-control Directives (10015), Storable and Cacheable Content (10049), Retrieved from Cache (10050) | Web | Information | Avsiktligt: de statiska filerna får cachas, och sidan innehåller ingen data. Datan hämtas från API:t med token |
 
+### Efter-körningen i drift
+
+Körd i Windows PowerShell 5.1 den 13 december 2026, 03:06–03:10 UTC, mot `https://servicelogg-demo-api.onrender.com`
+och `https://servicelogg-demo-web.onrender.com`. I drift var `257bb39`, `main` med #137, #146, #148, #145, #141 och
+#149, enligt orkestratorn. Lagningen av loggningen för tilldelningen (`e474b48`) var inte driftsatt och är bevisad
+med `AuditLogTests`. Kommandot var
+`.\scripts\sakerhetstest.ps1 -BaseUrl https://servicelogg-demo-api.onrender.com -WebUrl https://servicelogg-demo-web.onrender.com -PublicLimit 300 -ExpiredToken <token>`,
+med en token från en inloggning som Anders Vik 02:49:51 UTC. Tokenen skrevs aldrig ut.
+
+124 av 132 rader gav förväntat resultat. F-1–F-3 är lagade i drift: NUL ger 400 i alla fält, också i e-posten,
+avgångsmeddelandet och ansvarig, och API:t skickar säkerhetsheadrarna och ingen `Server: Kestrel`. De åtta andra:
+
+| Rad | Bedömning |
+|---|---|
+| 97, 103 | Plattformen: `X-Render-Origin-Server: Render`. Före lagningen var värdet `Kestrel`. Nu skickar API:t ingen `Server`, och Render fyller i sitt eget värde. Skriptet godtar `Render` efter körningen |
+| 116 | Inte prövat: det fanns inget dolt meddelande på M/S Nordvinds avgångar i dag i drift, så jämförelsen med den publika sidan kunde inte göras. Den är gjord lokalt (rad 112 i den lokala tabellen) |
+| 123 | F-5: logout fick 204, 0,6 s efter att refresh fick 429. Samma i före-körningen. Lokalt 429 |
+| 124–127 | F-5: 310 anrop gav 200, och de tre kontrollanropen fick 200 utan `Retry-After` |
+
+Skrivande anrop i drift: 5 testproblem på M/S Sydvind med Anders Vik och Lena Strand, alla stängda med "Säkerhetstest
+#17" (rad 128–132). NUL i ansvarig och i avgångsmeddelandet nekades med 400, så inget sparades.
+
+Testproblem: 5 st. Id: `01a26d5e-cfa8-74d9-bb6b-6f804e40f916`, `01a26d5e-d439-70ca-b175-f052fc267120`, `01a26d5e-e0c9-7004-b0c1-6d22df188f5c`, `01a26d5e-e210-7dfc-adc2-f875e2ed2af4`, `01a26d5f-7473-7df9-a85c-61ad57a32743`
+
+<details>
+<summary>Alla 132 rader i efter-körningen</summary>
+
+| Nr | Anrop | Fall | Förväntad | Faktisk | OK | OWASP |
+|---|---|---|---|---|---|---|
+| 1 | `GET /health` | Hälsokontroll utan token | 200 | 200 | ja | API2 |
+| 2 | `POST /api/problems` | Utan token | 401 | 401 | ja | API2 |
+| 3 | `GET /api/problems/{id}` | Utan token | 401 | 401 | ja | API2 |
+| 4 | `GET /api/finns-inte` | Okänd sökväg utan token | 401 | 401 | ja | API2 |
+| 5 | `GET /openapi/v1.json` | OpenAPI-dokumentet utan token | 401 | 401 | ja | API2 |
+| 6 | `POST /api/problems` | Ingen giltig JWT (abc.def.ghi) | 401 | 401 | ja | API2 |
+| 7 | `POST /api/problems` | alg none utan signatur | 401 | 401 | ja | API2 |
+| 8 | `GET /api/problems/{id}` | role ändrad till Ruttansvarig | 401 | 401 | ja | API2 |
+| 9 | `POST /api/problems` | unit_id ändrat till M/S Sydvind | 401 | 401 | ja | API2 |
+| 10 | `GET /api/problems` | Utgången token | 401 | 401 | ja | API2 |
+| 11 | `POST /api/problems` | Personal på fartyg | 201 | 201 | ja | API5 |
+| 12 | `POST /api/problems` | Skiftledare på fartyg | 201 | 201 | ja | API5 |
+| 13 | `POST /api/problems` | Ruttansvarig | 403 | 403 | ja | API5 |
+| 14 | `GET /api/problems/{id}` | Personal, samma fartyg | 200 | 200 | ja | API1 |
+| 15 | `GET /api/problems/{id}` | Ruttansvarig, hela rutten | 200 | 200 | ja | API1 |
+| 16 | `GET /api/problems/{id}` | Personal på annat fartyg | 404 | 404 | ja | API1 |
+| 17 | `GET /api/problems/{id}` | Terminal med samma id som fartyget | 404 | 404 | ja | API1 |
+| 18 | `GET /api/problems/{id}` | Fartyg med samma id som terminalen | 404 | 404 | ja | API1 |
+| 19 | `GET /api/problems/{id}` | Okänt id | 404 | 404 | ja | API1 |
+| 20 | `GET /api/problems/{id}?shipId=1` | Problemets fartyg i query och header | 404 | 404 | ja | API1 |
+| 21 | `POST /api/problems` | Extra fält i body (role, status, shipId ...) | 201 | 201 | ja | API3 |
+| 22 | `POST /api/problems` | Problemet med extra fält ligger ändå på M/S Sydvind som öppet | M/S Sydvind, Open | M/S Sydvind, Open | ja | API3 |
+| 23 | `POST /api/problems?shipId=1&unit_id=1` | Annan enhet i query och header | 201 | 201 | ja | API3 |
+| 24 | `POST /api/problems?shipId={Nordvind}` | Problemet ligger ändå på M/S Sydvind | M/S Sydvind | M/S Sydvind | ja | API3 |
+| 25 | `POST /api/problems` | Tom body | 400 | 400 | ja | API8 |
+| 26 | `POST /api/problems` | Flaggor i enumfält ("Medium, High") | 400 | 400 | ja | API8 |
+| 27 | `POST /api/problems` | Fel Content-Type | 415 | 415 | ja | API8 |
+| 28 | `PUT /api/problems/{id}` | Personal på annat fartyg rättar | 404 | 404 | ja | API1 |
+| 29 | `POST /api/problems/{id}/close` | Skiftledare på annat fartyg stänger | 404 | 404 | ja | API1 |
+| 30 | `DELETE /api/problems/{id}` | Personal på annat fartyg tar bort | 405 | 405 | ja | API1 |
+| 31 | `GET /api/problems?shipId=1` | Personal på annat fartyg söker med fartygets id | 200 | 200 | ja | API1 |
+| 32 | `GET /api/problems?shipId={Nordvind}` | Svaret gäller ändå den egna enheten | 2 | 2 | ja | API1 |
+| 33 | `GET /api/recurring-problems?shipId=2` | Personal läser topp fem | 403 | 403 | ja | API5 |
+| 34 | `GET /api/metrics` | Skiftledare läser mätningen | 403 | 403 | ja | API5 |
+| 35 | `GET /api/ships` | Personal läser fartygen | 403 | 403 | ja | API5 |
+| 36 | `POST /api/handover-notes` | Personal sparar överlämning | 403 | 403 | ja | API5 |
+| 37 | `GET /api/archive` | Personal söker i arkivet | 403 | 403 | ja | API5 |
+| 38 | `GET /api/archive` | Ruttansvarig söker i arkivet | 200 | 200 | ja | API5 |
+| 39 | `GET /api/archive?q=' OR 1=1 --` | Injektion i sökningen (blockerad av Cloudflare med 403) | ingen träff | ingen träff | ja | API8 |
+| 40 | `GET /api/archive` | Arkivet utan sökning har problem (jämförelse) | fler än 0 | fler än 0 | ja | API8 |
+| 41 | `GET /api/archive?q=a%00b` | NUL i sökningen | 400 | 400 | ja | API8 |
+| 42 | `GET /api/archive?page=0` | Sida 0 | 400 | 400 | ja | API8 |
+| 43 | `GET /api/archive?pageSize=100000` | Sidstorlek över gränsen | 400 | 400 | ja | API8 |
+| 44 | `GET /api/archive?q=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | Sökning över 100 tecken | 400 | 400 | ja | API8 |
+| 45 | `GET /api/problems?shipId=1..10` | Personal, M/S Nordvind: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja | API1 |
+| 46 | `GET /api/problems?terminalId=1..10` | Personal, M/S Nordvind: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja | API1 |
+| 47 | `GET /api/handover-notes/latest?shipId=1..10` | Personal, M/S Nordvind: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja | API1 |
+| 48 | `GET /api/handover-notes/latest?terminalId=1..10` | Personal, M/S Nordvind: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja | API1 |
+| 49 | `GET /api/problems?shipId=1..10` | Skiftledare, Terminal Göteborg: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja | API1 |
+| 50 | `GET /api/problems?terminalId=1..10` | Skiftledare, Terminal Göteborg: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja | API1 |
+| 51 | `GET /api/handover-notes/latest?shipId=1..10` | Skiftledare, Terminal Göteborg: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja | API1 |
+| 52 | `GET /api/handover-notes/latest?terminalId=1..10` | Skiftledare, Terminal Göteborg: 200 x10 | ingen annan enhets data | ingen annan enhets data | ja | API1 |
+| 53 | `GET /api/problems?shipId=1..10` | Ruttansvarig: 200 x2, 404 x8 | ingen annan enhets data | ingen annan enhets data | ja | API1 |
+| 54 | `GET /api/problems?terminalId=1..10` | Ruttansvarig: 200 x2, 404 x8 | ingen annan enhets data | ingen annan enhets data | ja | API1 |
+| 55 | `GET /api/handover-notes/latest?shipId=1..10` | Ruttansvarig: 200 x2, 404 x8 | ingen annan enhets data | ingen annan enhets data | ja | API1 |
+| 56 | `GET /api/handover-notes/latest?terminalId=1..10` | Ruttansvarig: 200 x1, 204 x1, 404 x8 | ingen annan enhets data | ingen annan enhets data | ja | API1 |
+| 57 | `GET /swagger` | Swagger utan token | 401 | 401 | ja | API9 |
+| 58 | `GET /swagger/index.html` | Swagger-sidan utan token | 401 | 401 | ja | API9 |
+| 59 | `GET /openapi/v1.json` | OpenAPI-dokumentet med token | 404 | 404 | ja | API9 |
+| 60 | `TRACE /api/problems` | TRACE utan token (stoppas av plattformen) | 405 | 405 | ja | API9 |
+| 61 | `TRACE /api/problems` | TRACE med token | 405 | 405 | ja | API9 |
+| 62 | `OPTIONS /api/problems` | OPTIONS utan Origin, med token | 405 | 405 | ja | API9 |
+| 63 | `POST /api/problems` | Trasig JSON | 400 | 400 | ja | API8 |
+| 64 | `POST /api/problems` | En lista i stället för ett objekt | 400 | 400 | ja | API8 |
+| 65 | `POST /api/problems` | null som body | 400 | 400 | ja | API8 |
+| 66 | `POST /api/problems` | Svårighetsgrad som tal | 400 | 400 | ja | API8 |
+| 67 | `POST /api/problems` | Okänd kategori | 400 | 400 | ja | API8 |
+| 68 | `POST /api/problems` | Plats som tal | 400 | 400 | ja | API8 |
+| 69 | `POST /api/problems` | Tom plats | 400 | 400 | ja | API8 |
+| 70 | `POST /api/problems` | Blanksteg som beskrivning | 400 | 400 | ja | API8 |
+| 71 | `POST /api/problems` | Beskrivning på 501 tecken | 400 | 400 | ja | API8 |
+| 72 | `POST /api/problems` | NUL i beskrivningen | 400 | 400 | ja | API8 |
+| 73 | `POST /api/problems` | NUL i platsen | 400 | 400 | ja | API8 |
+| 74 | `PUT /api/problems/{id}` | NUL i rättningen | 400 | 400 | ja | API8 |
+| 75 | `POST /api/problems/{id}/close` | NUL i stängningen | 400 | 400 | ja | API8 |
+| 76 | `POST /api/handover-notes` | NUL i överlämningen | 400 | 400 | ja | API8 |
+| 77 | `PUT /api/problems/{id}/assignee` | NUL i ansvarig | 400 | 400 | ja | API8 |
+| 78 | `POST /api/departures/3213/messages` | NUL i avgångsmeddelandet | 400 | 400 | ja | API8 |
+| 79 | `POST /api/auth/login` | NUL i e-posten, utan token | 400 | 400 | ja | API8 |
+| 80 | `GET /api/problems?shipId=-1` | Negativt fartygs-id (ruttansvarig) | 404 | 404 | ja | API8 |
+| 81 | `GET /api/problems?shipId=99999999999` | Fartygs-id över int.MaxValue | 400 | 400 | ja | API8 |
+| 82 | `GET /api/problems?shipId=abc` | Fartygs-id som text | 400 | 400 | ja | API8 |
+| 83 | `GET /api/recurring-problems?shipId=0` | Fartygs-id 0 i topp fem | 400 | 400 | ja | API8 |
+| 84 | `GET /api/problems/abc` | Ett id som inte är ett Guid | 404 | 404 | ja | API8 |
+| 85 | `POST /api/problems` | Body över 1 MB | 413 | 413 | ja | API4 |
+| 86 | `POST /api/problems` | &lt;script> i beskrivningen | 201 | 201 | ja | API8 |
+| 87 | `GET /api/problems/{id}` | &lt;script> returneras oförändrad | &lt;script>alert(1)&lt;/script> | &lt;script>alert(1)&lt;/script> | ja | API8 |
+| 88 | `GET /api/problems/{id}` | Svaret är JSON | application/json; charset=utf-8 | application/json; charset=utf-8 | ja | API8 |
+| 89 | `GET /health` | Främmande Origin | 200 | 200 | ja | API8 |
+| 90 | `GET /health, Origin: https://annan-sajt.test` | Ingen Access-Control-Allow-Origin | saknas | saknas | ja | API8 |
+| 91 | `OPTIONS /api/problems` | Preflight från främmande Origin | 204 | 204 | ja | API8 |
+| 92 | `OPTIONS /api/problems, Origin: https://annan-sajt.test` | Ingen Access-Control-Allow-Origin | saknas | saknas | ja | API8 |
+| 93 | `GET /health` | Header X-Content-Type-Options | nosniff | nosniff | ja | API8 |
+| 94 | `GET /health` | Header X-Frame-Options | DENY | DENY | ja | API8 |
+| 95 | `GET /health` | Header Referrer-Policy | no-referrer | no-referrer | ja | API8 |
+| 96 | `GET /health` | Header Strict-Transport-Security med max-age minst ett år (max-age=31536000) | ja | ja | ja | API8 |
+| 97 | `GET /health` | Ingen X-Render-Origin-Server | saknas | Render | NEJ | API8 |
+| 98 | `GET /health` | Ingen X-Powered-By | saknas | saknas | ja | API8 |
+| 99 | `GET /api/problems utan token` | Header X-Content-Type-Options | nosniff | nosniff | ja | API8 |
+| 100 | `GET /api/problems utan token` | Header X-Frame-Options | DENY | DENY | ja | API8 |
+| 101 | `GET /api/problems utan token` | Header Referrer-Policy | no-referrer | no-referrer | ja | API8 |
+| 102 | `GET /api/problems utan token` | Header Strict-Transport-Security med max-age minst ett år (max-age=31536000) | ja | ja | ja | API8 |
+| 103 | `GET /api/problems utan token` | Ingen X-Render-Origin-Server | saknas | Render | NEJ | API8 |
+| 104 | `GET /api/problems utan token` | Ingen X-Powered-By | saknas | saknas | ja | API8 |
+| 105 | `GET https://servicelogg-demo-web.onrender.com/` | Frontenden svarar | 200 | 200 | ja | API8 |
+| 106 | `GET https://servicelogg-demo-web.onrender.com/` | Header X-Content-Type-Options | nosniff | nosniff | ja | API8 |
+| 107 | `GET https://servicelogg-demo-web.onrender.com/` | Header X-Frame-Options | DENY | DENY | ja | API8 |
+| 108 | `GET https://servicelogg-demo-web.onrender.com/` | Header Referrer-Policy | no-referrer | no-referrer | ja | API8 |
+| 109 | `GET https://servicelogg-demo-web.onrender.com/` | Header Strict-Transport-Security med max-age minst ett år (max-age=315360000; includeSubdomains; preload) | ja | ja | ja | API8 |
+| 110 | `GET https://servicelogg-demo-web.onrender.com/` | Content-Security-Policy finns | ja | ja | ja | API8 |
+| 111 | `GET /api/public/departures` | Dagens avgångar utan token | 200 | 200 | ja | API3 |
+| 112 | `GET /api/public/departures` | Bara publika fält i listan | arrivesAt, departsAt, from, id, shipName, to | arrivesAt, departsAt, from, id, shipName, to | ja | API3 |
+| 113 | `GET /api/public/departures/abc` | Ett id som inte är ett tal | 400 | 400 | ja | API3 |
+| 114 | `GET /api/public/departures/2147483647` | En avgång som inte finns | 404 | 404 | ja | API3 |
+| 115 | `POST /api/public/departures` | Skrivande anrop mot den publika sökvägen | 401 | 401 | ja | API3 |
+| 116 | `GET /api/departures` | Ett dolt meddelande på M/S Nordvinds avgångar i dag att jämföra med | finns | saknas | NEJ | API3 |
+| 117 | `POST /api/auth/refresh` | Förnyelse med giltig refresh token | 200 | 200 | ja | API2 |
+| 118 | `POST /api/auth/refresh` | Refresh token som redan har använts | 401 | 401 | ja | API2 |
+| 119 | `POST /api/auth/refresh` | Den nya efter återanvändningen (kedjan återkallad) | 401 | 401 | ja | API2 |
+| 120 | `POST /api/auth/login, ny X-Forwarded-For i varje` | 429 efter högst tio anrop (fick det vid anrop 7) | 429 | 429 | ja | API4 |
+| 121 | `POST /api/auth/login` | Retry-After vid 429 (60 s) | finns | finns | ja | API4 |
+| 122 | `POST /api/auth/refresh` | Samma klient, samma fönster (0.2 s efter 429) | 429 | 429 | ja | API4 |
+| 123 | `POST /api/auth/logout` | Samma klient, samma fönster (0.6 s efter 429) | 429 | 204 | NEJ | API4 |
+| 124 | `GET /api/public/departures x310` | 429 efter taket på 300 (200 x310, 429 x0, 03:09:33–03:09:47 UTC) | ja | nej | NEJ | API4 |
+| 125 | `GET /api/public/departures, ny X-Forwarded-For` | Samma klient efter taket (1 av 3), Retry-After 0 s | 429 | 200 | NEJ | API4 |
+| 126 | `GET /api/public/departures, ny X-Forwarded-For` | Samma klient efter taket (2 av 3), Retry-After 0 s | 429 | 200 | NEJ | API4 |
+| 127 | `GET /api/public/departures, ny X-Forwarded-For` | Samma klient efter taket (3 av 3), Retry-After 0 s | 429 | 200 | NEJ | API4 |
+| 128 | `POST /api/problems/{id}/close` | Testproblemet stängs med "Säkerhetstest #17" | 200 | 200 | ja | – |
+| 129 | `POST /api/problems/{id}/close` | Testproblemet stängs med "Säkerhetstest #17" | 200 | 200 | ja | – |
+| 130 | `POST /api/problems/{id}/close` | Testproblemet stängs med "Säkerhetstest #17" | 200 | 200 | ja | – |
+| 131 | `POST /api/problems/{id}/close` | Testproblemet stängs med "Säkerhetstest #17" | 200 | 200 | ja | – |
+| 132 | `POST /api/problems/{id}/close` | Testproblemet stängs med "Säkerhetstest #17" | 200 | 200 | ja | – |
+
+</details>
+
+### Den andra serien mot taket
+
+Enligt [tillägget kl. 03:12](#tillägg-den-13-december-2026-kl-0312-utc-före-den-andra-serien-mot-taket), committat
+03:12:16 UTC (`72f42ad`). En serie med högst 620 `GET /api/public/departures` från vår adress, i grupper om tio, utan
+annan last samtidigt.
+
+| Start | Slut | Anrop | 200 | 429 | Första 429 | Tre kontrollanrop med ny `X-Forwarded-For` |
+|---|---|---|---|---|---|---|
+| 03:12:46.5 UTC | 03:13:11.6 UTC | 620 | 620 | 0 | – | 200, 200, 200, utan `Retry-After` |
+
+Serien tog 25 s, kortare än fönstret på 60 s. Den kunde alltså korsa högst en fönstergräns, och ett av fönstren fick
+minst 310 anrop. Med en stabil adress hade 429 kommit oavsett var fönstret började. Därmed är det bevisat att taket
+inte räknas per klient i drift (F-5). Svaret cachas inte av Cloudflare: ett GET efter den första serien visade
+`cf-cache-status: DYNAMIC`. Inga fler serier gjordes.
+
+### ZAP baseline efter lagningarna
+
+`zap-baseline.py` (passiv, ZAP stable i Docker) mot båda adresserna den 13 december 2026 02:49–02:51 UTC, med `257bb39`
+i drift. Ingen regel gav FAIL.
+
+| Adress | Hög | Medel | Låg | Information | Före |
+|---|---|---|---|---|---|
+| `https://servicelogg-demo-api.onrender.com` | 0 | 0 | 0 | 1 | 0, 0, 1, 1 |
+| `https://servicelogg-demo-web.onrender.com` | 0 | 0 | 5 | 5 | 0, 0, 5, 5 |
+
+HSTS-larmet (10035) på API:t är borta, eftersom F-2 är lagat. Kvar på API:t är Non-Storable Content (10049), avsiktligt
+för svar med 401. Webbens larm är desamma som före, med samma bedömning: HSTS saknas bara på Renders 404-sida för
+`robots.txt`, och resten är inget fynd eller avsiktligt.
+
+### Missbruksberättelser och tester
+
+Alla 20 acceptanskriterier i MB-1–MB-8 har minst ett test. Räknat på `main` efter #149 och med PR B: 53 märkningar
+`[Trait("Abuse", …)]` i backend (en teori räknas en gång) och 4 tester i frontenden.
+
+| MB | Backend | Frontend | I drift |
+|---|---|---|---|
+| MB-1.1 | 4: `ProblemServiceSimilarTests`, `ProblemsControllerTests`, `SimilarProblemsTests` | – | Annans data ger 404 |
+| MB-1.2 | 6: `ProblemServiceAssignTests`, `-CloseTests`, `-UpdateTests`, `ProblemsControllerAssignTests`, `-CloseTests`, `-UpdateTests` | – | Annans problem ger 404 |
+| MB-1.3 | 5: `HandoverNotesControllerTests`, `OpenProblemsTests`, `SimilarProblemsTests`, `UnitChoiceTests` | 1: `OverviewPage` | Id-uppräkning ger ingen annan enhets data |
+| MB-2.1 | 3: `HandoverNotesControllerTests`, `ProblemsControllerAssignTests`, `-CloseTests` | – | Fel roll ger 403 |
+| MB-2.2 | 1: `DeparturesControllerTests` | – | Fel roll ger 403 |
+| MB-2.3 | 4: `ProblemsControllerAssignTests`, `-CloseTests`, `ProblemsControllerTests`, `-UpdateTests` | – | Servern sätter fälten |
+| MB-3.1 | 6: `ArchiveControllerTests`, `AuthorizationSetupTests`, `DeparturesControllerTests`, `HandoverNotesControllerTests`, `PublicDeparturesControllerTests`, `RecurringProblemsControllerTests` | – | Utan token ger 401, den publika sidan 200 |
+| MB-3.2 | 2: `PublicRateLimitTests` | 1: `PublicDeparturesPage` | **F-5**: inget 429 |
+| MB-3.3 | 2: `PublicRateLimitTests` | – | **F-5**: inget 429 |
+| MB-4.1 | 2: `RateLimitSetupTests` | 1: `LoginPage` | 429 vid anrop 7, men logout släpps igenom (**F-5**) |
+| MB-4.2 | 3: `ArchiveControllerTests`, `AuthorizationSetupTests`, `RecurringProblemsControllerTests` | – | Body över gränsen ger 413 |
+| MB-5.1 | 1: `PublicDeparturesControllerTests` | – | Bara lokalt |
+| MB-5.2 | – | 1: `PublicDeparturesPage` | Komponenttestet |
+| MB-6.1 | 6: `AssignProblemRequestTests`, `FreeTextTests`, `ProblemsControllerAssignTests` | – | NUL ger 400 |
+| MB-6.2 | 1: `FreeTextTests` | – | NUL ger 400 |
+| MB-6.3 | 1: `FreeTextTests` | – | NUL ger 400 |
+| MB-7.1 | 1: `SecurityHeadersTests` | – | Headrarna finns |
+| MB-7.2 | 1: `SecurityHeadersTests` | – | Ingen `Server: Kestrel` |
+| MB-8.1 | 2: `AuditLogTests` | – | Loggen i Render läses inte |
+| MB-8.2 | 2: `AuditLogTests` | – | Loggen i Render läses inte |
+
 ### Prövades inte / öppet
 
 | Vad | Varför | Läge |
 |---|---|---|
-| En annan klient från en annan publik IP-adress får sitt eget tak, samtidigt som vår adress har fått 429 (kommentaren på #17) | Kräver en andra publik adress eller en loggrad med `RemoteIpAddress`, och loggen i Render läses inte enligt omfattningen. Integrationstesterna i #45 och #57 visar att två klienter bakom samma proxy har var sitt tak | Öppet |
+| En annan klient från en annan publik IP-adress får sitt eget tak, samtidigt som vår adress har fått 429 (kommentaren på #17) | Kräver en andra publik adress eller en loggrad med `RemoteIpAddress`, och loggen i Render läses inte enligt omfattningen. Integrationstesterna i #45 och #57 visar att två klienter bakom samma proxy har var sitt tak, men i drift räknas taket inte per klient (F-5) | Öppet, del av #152 |
 | Loggraderna från `AuditLog` (F-4) i drift | Loggen i Render läses inte. Raderna är bevisade med `AuditLogTests` | Öppet |
 | Loggrad för avgångsmeddelanden (#84) vid 404, och historik över ändringar | Hittat i genomgången av skrivande anrop i PR B. Rapporterat till orkestratorn, inte lagat här | Öppet |
-| Logout fick 204 i stället för 429 i före-körningen | Troligen bytte det fasta fönstret mellan refresh och logout. Skriptet mäter nu tiden mot `Retry-After` | Avgörs i efter-körningen |
+| Logout fick 204 i stället för 429 i före-körningen | Samma i efter-körningen, 0,6 s efter 429 på refresh, så det fasta fönstret förklarar det inte. Ett av bevisen för F-5 | F-5, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152) |
+| Dolda meddelanden på den publika sidan i drift | Inget dolt meddelande fanns på M/S Nordvinds avgångar i dag. Prövat lokalt | Bara lokalt |
 | `<script>` i ett avgångsmeddelande (MB-5.1) i drift | Ett publicerat meddelande syns för alla på den publika sidan. Prövat lokalt, och MB-5.2 med komponenttestet i frontenden | Bara lokalt |
 | 201 när personal och skiftledare i en terminal loggar ett problem | Skulle skapa ett problem på en annan enhet än M/S Sydvind i drift | Bara lokalt |
 | Aktiv skanning, fuzzing och lasttest | Ingår inte enligt omfattningen. ZAP kördes bara passivt | Görs inte |
