@@ -107,6 +107,17 @@ describe('Meddelanden till passagerare (V-9)', () => {
     expect(within(published()).getByText('Publicerat 08:10 av Henrik Berg')).toBeVisible();
   });
 
+  // The shift leader can see what the passengers see (V-10), as in the prototype.
+  it('AK-3.3.1: länkar till den pågående avgångens publika sida', async () => {
+    stubApi({ [list]: departuresWith([visible]) });
+    await openMessages();
+
+    expect(await screen.findByRole('link', { name: 'Visa publika sidan' })).toHaveAttribute(
+      'href',
+      '/departures/101',
+    );
+  });
+
   it('AK-3.3.1: publicerar ett meddelande utan blanksteg runt, och listan visar det', async () => {
     const saved = { ...visible, id: '8b3e4c5d-3333-4444-8555-666677778888', text: newText };
     let messages: object[] = [visible];

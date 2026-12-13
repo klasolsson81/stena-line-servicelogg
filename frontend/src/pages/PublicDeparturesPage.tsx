@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { Alert } from '../components/Alert';
+import { buttonClassName } from '../components/button';
 import { Page } from '../components/Page';
 import { QueryState } from '../components/QueryState';
 import { Skeleton } from '../components/Skeleton';
@@ -41,10 +42,12 @@ export function PublicDeparturesPage() {
         <p className="text-text-muted">{texts.route}</p>
         {notFound ? (
           <Alert>
-            <p>
-              <strong className="block">{texts.notFound}</strong>
-              <Link to={paths.publicDepartures}>{texts.toToday}</Link>
-            </p>
+            <div className="flex flex-col items-start gap-3">
+              <strong>{texts.notFound}</strong>
+              <Link to={paths.publicDepartures} className={buttonClassName('secondary')}>
+                {texts.toToday}
+              </Link>
+            </div>
           </Alert>
         ) : (
           <>
@@ -53,7 +56,9 @@ export function PublicDeparturesPage() {
               <p className="text-text-muted">{texts.choose}</p>
             ) : (
               <QueryState query={detail} skeleton={<Skeleton className="h-32" />}>
-                {(departure) => <Messages departure={departure} />}
+                {/* A new key for each departure mounts Messages again, also for one that is already
+                    fetched and shown at once, so the focus moves each time. */}
+                {(departure) => <Messages key={departure.id} departure={departure} />}
               </QueryState>
             )}
             <QueryState query={departures} skeleton={<Skeleton className="h-40" />}>

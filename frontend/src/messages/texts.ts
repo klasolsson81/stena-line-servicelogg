@@ -9,6 +9,7 @@ export const passengerMessagesTexts = {
   // Read out instead of the arrow between the terminals.
   to: 'till',
   publicNotice: 'Meddelandet visas för alla på avgångens publika sida, utan inloggning.',
+  viewPublic: 'Visa publika sidan',
   newLabel: 'Nytt meddelande till passagerarna',
   editLabel: 'Ändra meddelandet',
   left: (count: number) => `${count} tecken kvar`,
