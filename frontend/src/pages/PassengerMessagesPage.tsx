@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, CircleCheck, Info } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { Alert } from '../components/Alert';
 import { buttonClassName } from '../components/button';
 import { MessageText } from '../components/MessageText';
@@ -26,6 +27,7 @@ import {
   updatePassengerMessage,
 } from '../messages/passengerMessagesApi';
 import { passengerMessagesTexts as texts } from '../messages/texts';
+import { paths } from '../paths';
 
 // V-9. From V-2 it takes 2 taps plus text: Meddelanden in the menu and Publicera.
 export function PassengerMessagesPage() {
@@ -171,7 +173,10 @@ function CurrentDepartureMessages({ departure }: { departure: ShipDeparture }) {
     <div className="flex flex-col gap-6">
       <DepartureLine departure={departure} />
       <Notice icon={<Info aria-hidden="true" size={24} />}>
-        <p>{texts.publicNotice}</p>
+        <p>
+          {texts.publicNotice}{' '}
+          <Link to={paths.publicDeparture(String(departure.id))}>{texts.viewPublic}</Link>
+        </p>
       </Notice>
       {done && (
         <Notice ref={doneRef} role="status" icon={<CircleCheck aria-hidden="true" size={24} />}>
