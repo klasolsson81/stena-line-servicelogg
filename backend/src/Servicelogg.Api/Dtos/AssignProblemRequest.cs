@@ -8,6 +8,6 @@ public sealed record AssignProblemRequest
 {
     // Trimmed when the JSON is read, as the fields of the form are, so that the length is counted without the spaces
     // and a name of only spaces is empty and fails [Required].
-    [Required, StringLength(100)]
+    [Required, StringLength(100), NoControlCharacters]
     public string? AssigneeName { get; init => field = value?.Trim(); }
 }
