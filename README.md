@@ -304,7 +304,7 @@ Mätningen och hur den upprepas står i [docs/matning.md](docs/matning.md).
 Nyman, ett påhittat konto). Perioden var 12 november 21:15 till 12 december 21:15 UTC, och för M-2 också de 30 dygnen
 före, från 13 oktober. Datan är påhittad.
 
-**Vad siffrorna betyder.** *Det här stycket är ett förslag som väntar på Klas godkännande.* De visar att mätmetoden
+**Vad siffrorna betyder.** De visar att mätmetoden
 fungerar i driften och att den skiljer "ingen data än" från 0 %. De säger inte att lösningen misslyckas. Demodatan är
 skapad för att ge mätningen något att räkna på, så målen bedöms först i skarp drift. M-2 mäter här skillnaden mellan två
 perioder och inte effekten av en åtgärd, eftersom ingen åtgärd har beställts i demodatan. Hela rutten är lika med M/S

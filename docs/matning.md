@@ -34,8 +34,6 @@ Mätningen läser bara. Det enda skriptet skriver är en inloggning, som API:t s
 | M-2 M/S Nordvind | 25 före, 18 nu | 25 | 28,0 % | Minst 50 % |
 | M-2 M/S Sydvind | 0 före, 0 nu | 0 | ingen data än | Minst 50 % |
 
-*Tolkningen i de två styckena nedan är ett förslag som väntar på Klas godkännande.*
-
 Ingen av siffrorna når sitt mål. Det betyder inte att något är fel. Datan är påhittad och skapad för att mätningen ska
 ha något att räkna på, så siffrorna visar att mätmetoden fungerar och hur den skiljer ett tomt underlag från 0 %. De
 visar inte att lösningen hjälper kunden. Målen bedöms i skarp drift, efter en baslinje: 7 dagar för M-1 och 30 dagar för
