@@ -267,6 +267,46 @@ Taket för den här körningen är 1 900 anrop, så att det blir högst 2 000 to
 09:56. Mål, stoppvillkor och gränser är desamma som i tillägget 09:56. Händer något oväntat igen, i driften eller
 lokalt, avbryts serien utan nya försök.
 
+*Resultat, skrivet efter körningen:* serien startade 10:00:32.889 UTC och slutade 10:04:41.341 UTC efter 1 611 anrop,
+utan avbrott. Med de 20 från 09:54 och de 80 från 09:56 blev det 1 711 anrop av 2 000 under dagen. Det första 429 kom
+10:00:40.826, och mättnaden hölls till 10:04:40. Svaren var 1 381 × 200 och 230 × 429, inget annat.
+
+| Fönster för datorn | 200 till datorn | Lucka, då datorn kunde få 200 |
+|---|---|---|
+| 10:00:32–10:01:32 | 300 | före det första 429 |
+| 10:01:33–10:02:32 | 300 | 10:01:32.768–10:01:41.693, högst 8,9 s |
+| 10:02:33–10:03:32 | 300 | 10:02:32.230–10:02:40.987, högst 8,8 s |
+| 10:03:33–10:04:33 | 300 | 10:03:32.578–10:03:41.135, högst 8,6 s |
+| från 10:04:34 | 181 | mättnaden hölls inte längre, serien slutade 10:04:40 |
+
+En lucka räknas från det sista 429 före fönstret till det första 429 efter det. Utanför luckorna fick datorn 429 minst
+en gång per sekund: det största avståndet mellan två kontrollanrop med 429 var 1,094 s.
+
+Klas laddade `/departures` i sin egen mobil på mobildata tre gånger, och avgångarna syntes alla tre gångerna ("Klart,
+avgångarna syntes alla tre gångerna"). Klockslagen från mobilen har inte kommit än. Klas fick klartecken strax efter
+10:00:40 och svarade före 10:02:24, och han ombads ladda med 20–30 s mellanrum. Alla tre laddningarna ligger alltså
+inom ungefär 10:00:45–10:02:24 UTC. Där finns en enda lucka, högst 8,9 s, så med 20–30 s mellanrum kan högst en av de
+tre ha legat i den. Minst två fick avgångarna medan datorns adress hade 429.
+
+Datorn fick exakt 300 × 200 i varje helt fönster. Hade mobilens anrop räknats mot samma tak hade datorn fått färre än
+300 i det fönster där anropet kom, eller så hade mobilen fått 429. Båda iakttagelserna pekar åt samma håll: **taket på
+den publika sidan räknas per klient i drift**, och en annan riktig klient får avgångarna medan vår klient har 429.
+
+Svaret i mobilen kan inte ha kommit från en cache:
+
+- **API:t:** `PublicDeparturesController` sätter ingen `Cache-Control`, och appen har ingen response- eller
+  output-cache. Appen sätter varken `ETag` eller `Last-Modified`, så webbläsaren har inget att återanvända svaret
+  med utan att fråga igen.
+- **Cloudflare:** headrarna som sparades i serien 06:34, från svaret med det första 429, har
+  `cf-cache-status: DYNAMIC`, alltså inte från Cloudflares cache. Hade Cloudflare sparat svaret hade också datorn
+  fått 200 under mättnaden, eftersom cachen inte skiljer på klienter.
+- **Frontend:** ingen service worker, och TanStack Querys cache finns bara i minnet, så den töms när sidan laddas om.
+- **Omförsök:** `createQueryClient` har `retry: false`, och listan på `/departures` har inget eget `retry`. `apiFetch`
+  försöker bara igen efter 401 med token, och den publika sidan har ingen token. En laddning gör alltså ett anrop. Ett
+  429 visar "För många försök. Vänta en stund och försök igen." och aldrig avgångarna.
+
+Inga IP-adresser är loggade eller nedskrivna. Loggen sparar bara tid, statuskod och fas per anrop.
+
 ## Behörigheten
 
 Testmatrisen för behörigheten ([#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)) prövar att
