@@ -8,7 +8,7 @@ namespace Servicelogg.Api.Controllers;
 
 [ApiController]
 [Route("api/problems")]
-public class ProblemsController(IProblemService problemService) : ControllerBase
+public class ProblemsController(IProblemService problemService, AuditLog auditLog) : ControllerBase
 {
     // The policy gives 403 to the route manager before the body is read (AK-1.1.6).
     [HttpPost]
@@ -27,8 +27,15 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ProblemDto>> Get(Guid id, CancellationToken cancellationToken)
     {
-        var problem = await problemService.GetAsync(CurrentUser.From(User), id, cancellationToken);
-        return problem is null ? NotFound() : Ok(problem);
+        var user = CurrentUser.From(User);
+        var problem = await problemService.GetAsync(user, id, cancellationToken);
+        if (problem is null)
+        {
+            auditLog.ProblemNotFound(user, ProblemAction.Read, id);
+            return NotFound();
+        }
+
+        return Ok(problem);
     }
 
     // Every role sees an overview, so the fallback policy is enough. UnitChoice decides the unit (MB-1.3), and a
@@ -58,14 +65,20 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
     public async Task<ActionResult<ProblemDto>> Update(
         Guid id, UpdateProblemRequest request, CancellationToken cancellationToken)
     {
-        var result = await problemService.UpdateAsync(CurrentUser.From(User), id, request, cancellationToken);
-        return result.Outcome switch
+        var user = CurrentUser.From(User);
+        var result = await problemService.UpdateAsync(user, id, request, cancellationToken);
+        switch (result.Outcome)
         {
-            ProblemOutcome.Done => Ok(result.Problem),
-            ProblemOutcome.Forbidden => Problem(
-                title: "Bara skiftledaren får ändra problemet nu.", statusCode: StatusCodes.Status403Forbidden),
-            _ => NotFound(),
-        };
+            case ProblemOutcome.Done:
+                auditLog.ProblemCorrected(user, id);
+                return Ok(result.Problem);
+            case ProblemOutcome.Forbidden:
+                return Problem(
+                    title: "Bara skiftledaren får ändra problemet nu.", statusCode: StatusCodes.Status403Forbidden);
+            default:
+                auditLog.ProblemNotFound(user, ProblemAction.Correct, id);
+                return NotFound();
+        }
     }
 
     // The policy gives 403 to staff and the route manager before the body is read (AK-2.1.4, MB-2.1). There is no
@@ -75,13 +88,29 @@ public class ProblemsController(IProblemService problemService) : ControllerBase
     public async Task<ActionResult<ProblemDto>> Close(
         Guid id, CloseProblemRequest request, CancellationToken cancellationToken)
     {
-        var result = await problemService.CloseAsync(CurrentUser.From(User), id, request, cancellationToken);
-        return result.Outcome switch
+        var user = CurrentUser.From(User);
+        var result = await problemService.CloseAsync(user, id, request, cancellationToken);
+        switch (result.Outcome)
         {
-            ProblemOutcome.Done => Ok(result.Problem),
-            ProblemOutcome.Conflict => NoCurrentDeparture(),
-            _ => NotFound(),
-        };
+            case ProblemOutcome.Done:
+                return Ok(result.Problem);
+            case ProblemOutcome.Conflict:
+                return NoCurrentDeparture();
+            default:
+                auditLog.ProblemNotFound(user, ProblemAction.Close, id);
+                return NotFound();
+        }
+    }
+
+    // The policy gives 403 to staff and the route manager before the body is read (MB-2.1). A problem on another unit or
+    // a closed one gives 404 (MB-1.2).
+    [HttpPut("{id:guid}/assignee")]
+    [Authorize(Policy = Policies.ShiftLeader)]
+    public async Task<ActionResult<ProblemDto>> Assign(
+        Guid id, AssignProblemRequest request, CancellationToken cancellationToken)
+    {
+        var result = await problemService.AssignAsync(CurrentUser.From(User), id, request, cancellationToken);
+        return result.Outcome == ProblemOutcome.Done ? Ok(result.Problem) : NotFound();
     }
 
     private ObjectResult NoCurrentDeparture() =>
