@@ -10,7 +10,9 @@ import { LoginPage } from './pages/LoginPage';
 import { LogProblemPage } from './pages/LogProblemPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OverviewPage } from './pages/OverviewPage';
+import { PassengerMessagesPage } from './pages/PassengerMessagesPage';
 import { ProblemPage } from './pages/ProblemPage';
+import { PublicDeparturesPage } from './pages/PublicDeparturesPage';
 import { RecurringProblemsPage } from './pages/RecurringProblemsPage';
 import { paths } from './paths';
 
@@ -19,6 +21,9 @@ export const routes: RouteObject[] = [
     errorElement: <ErrorPage />,
     children: [
       { path: paths.login, element: <LoginPage /> },
+      // V-10 is open without an account, so it is outside RequireSession (UC-6).
+      { path: paths.publicDepartures, element: <PublicDeparturesPage /> },
+      { path: paths.publicDeparture(':departureId'), element: <PublicDeparturesPage /> },
       {
         element: <RequireSession />,
         children: [
@@ -64,6 +69,14 @@ export const routes: RouteObject[] = [
                 element: (
                   <RequireRole ability="searchArchive">
                     <ArchivePage />
+                  </RequireRole>
+                ),
+              },
+              {
+                path: paths.passengerMessages,
+                element: (
+                  <RequireRole ability="writePassengerMessages">
+                    <PassengerMessagesPage />
                   </RequireRole>
                 ),
               },

@@ -318,6 +318,10 @@ Ett anrop går controllers → services → repositories → EF Core.
   exempel i en query, där ramverket läser `"Medium, High"` som flaggor och får värdet 3. Men en lista kan också bli ett
   värde som finns: `Cabin` är 0, så `"Cabin, Other"` blir `Other`. Därför godtar `EnumNameConverter` bara ett namn
   i JSON, och en query med en enum behöver samma kontroll när den byggs.
+- **Ett strängfält i en request-DTO som når databasen som text**, fritext eller e-posten vid inloggningen, har
+  `[NoControlCharacters]`, som underkänner kontrolltecken utom radbrytning och tabb. PostgreSQL vägrar NUL i text, så
+  utan regeln blir NUL ett 500 i stället för ett 400 (MB-6.1, MB-6.2, MB-6.3). Ett fält som bara hashas, som
+  lösenordet och refresh token, behöver inte regeln. Arkivets söktext är strängare och underkänner alla kontrolltecken.
 - **Reglerna**, som beror på data, tid eller vem som anropar, prövas i servicen.
 
 ### Statuskoder
@@ -516,9 +520,11 @@ public class ProblemServiceTests
   sätter fler inställningar med `Settings`, till exempel `Seed:ResetDemoData`.
 - **En egen signeringsnyckel.** `ApiFactory` sätter `Jwt:Key` till en nyckel som slumpas för varje körning, så
   testerna behöver inga user-secrets.
-- **Ett högt tak.** `ApiFactory` sätter `RateLimit:Auth:PermitLimit` till 1000, så att tester som loggar in många
-  gånger inte får 429. Testerna av taket sätter en egen, liten gräns med `Settings`
-  ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). Rate limitern räknar fönstret på den
+- **Ett högt tak.** `ApiFactory` sätter både `RateLimit:Auth:PermitLimit` och `RateLimit:Public:PermitLimit` till
+  1000, så att tester som loggar in eller läser den publika sidan många gånger inte får 429. Testerna av taken sätter
+  en egen, liten gräns med `Settings`
+  ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45),
+  [#57](https://github.com/klasolsson81/stena-line-servicelogg/issues/57)). Rate limitern räknar fönstret på den
   riktiga klockan, inte på `FakeTimeProvider`, så testerna av taket har ett fönster på en timme, som aldrig hinner slå
   om under ett test.
 - **En falsk klocka.** `ConfigureTestServices` byter `TimeProvider` mot en `FakeTimeProvider`, som testet når som

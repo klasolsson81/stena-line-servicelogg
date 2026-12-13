@@ -11,7 +11,13 @@ interface Problem {
   location: string;
 }
 
-function ProblemList({ timeoutMs }: { timeoutMs?: number }) {
+function ProblemList({
+  timeoutMs,
+  errorTexts,
+}: {
+  timeoutMs?: number;
+  errorTexts?: Record<number, string>;
+}) {
   const query = useQuery({
     queryKey: ['problems'],
     queryFn: ({ signal }) => apiFetch<Problem[]>('/api/problems', { signal, timeoutMs }),
@@ -20,6 +26,7 @@ function ProblemList({ timeoutMs }: { timeoutMs?: number }) {
   return (
     <QueryState
       query={query}
+      errorTexts={errorTexts}
       skeleton={<p>Listan laddas</p>}
       isEmpty={(problems) => problems.length === 0}
       empty={<p>Inga öppna problem på enheten.</p>}
@@ -57,7 +64,7 @@ function LatestHandoverNote() {
   );
 }
 
-function renderList(props: { timeoutMs?: number } = {}) {
+function renderList(props: { timeoutMs?: number; errorTexts?: Record<number, string> } = {}) {
   const queryClient = createQueryClient();
   render(
     <QueryClientProvider client={queryClient}>
@@ -123,6 +130,37 @@ describe('QueryState', () => {
 
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByRole('button', { name: 'Försök igen' })).toBeInTheDocument();
+  });
+
+  it('säger inte att fält är markerade vid 400, eftersom en vy som hämtar saknar fält', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(400, { title: 'Bad Request', status: 400 })),
+    );
+
+    renderList();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Det gick inte att hämta uppgifterna.');
+    expect(alert).not.toHaveTextContent('markerade fälten');
+  });
+
+  it('låter en tom text i errorTexts falla tillbaka på standardtexten, som före 400-lagningen', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse(400, { status: 400 }))
+        .mockResolvedValue(jsonResponse(500, { status: 500 })),
+    );
+    const queryClient = renderList({ errorTexts: { 400: '', 500: '' } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Det gick inte att hämta uppgifterna.',
+    );
+
+    await act(() => queryClient.refetchQueries());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Något gick fel på servern.');
   });
 
   it('gör ett nytt anrop när Försök igen används', async () => {

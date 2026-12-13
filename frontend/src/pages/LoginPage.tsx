@@ -1,6 +1,6 @@
 import { Hourglass, Info } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Navigate } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { startPath } from '../auth/access';
 import { logIn, type Credentials } from '../auth/login';
 import { useSession, useSessionExpired } from '../auth/session';
@@ -13,6 +13,7 @@ import { Page } from '../components/Page';
 import { TextField } from '../components/TextField';
 import { ApiError } from '../lib/apiClient';
 import { rejectedFields } from '../lib/rejectedFields';
+import { paths } from '../paths';
 
 // How long the login may take before the page says that the server is starting.
 const SLOW_RESPONSE_MS = 3_000;
@@ -123,6 +124,15 @@ export function LoginPage() {
           </div>
         </form>
         <p className="text-sm text-text-muted">{texts.noAccount}</p>
+        <div className="flex flex-col gap-1 border-t border-line pt-6">
+          <p>{texts.passenger}</p>
+          <Link
+            to={paths.publicDepartures}
+            className="inline-flex min-h-tap items-center font-bold"
+          >
+            {texts.publicDepartures}
+          </Link>
+        </div>
       </Page>
     </main>
   );
