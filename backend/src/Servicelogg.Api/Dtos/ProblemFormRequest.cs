@@ -16,12 +16,12 @@ public abstract record ProblemFormRequest
 
     // The text is trimmed when the JSON is read, so the length is checked without the spaces around it, and a text of
     // only spaces is empty and fails [Required] (AK-1.1.4).
-    [Required, StringLength(100)]
+    [Required, StringLength(100), NoControlCharacters]
     public string? Location { get; init => field = value?.Trim(); }
 
     [Required, EnumDataType(typeof(ProblemSeverity))]
     public ProblemSeverity? Severity { get; init; }
 
-    [Required, StringLength(500)]
+    [Required, StringLength(500), NoControlCharacters]
     public string? Description { get; init => field = value?.Trim(); }
 }
