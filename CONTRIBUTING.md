@@ -320,8 +320,8 @@ Ett anrop går controllers → services → repositories → EF Core.
   i JSON, och en query med en enum behöver samma kontroll när den byggs.
 - **Ett strängfält i en request-DTO som når databasen som text**, fritext eller e-posten vid inloggningen, har
   `[NoControlCharacters]`, som underkänner kontrolltecken utom radbrytning och tabb. PostgreSQL vägrar NUL i text, så
-  utan regeln blir NUL ett 500 i stället för ett 400 (MB-6.1, MB-6.2). Ett fält som bara hashas, som lösenordet och
-  refresh token, behöver inte regeln. Arkivets söktext är strängare och underkänner alla kontrolltecken.
+  utan regeln blir NUL ett 500 i stället för ett 400 (MB-6.1, MB-6.2, MB-6.3). Ett fält som bara hashas, som
+  lösenordet och refresh token, behöver inte regeln. Arkivets söktext är strängare och underkänner alla kontrolltecken.
 - **Reglerna**, som beror på data, tid eller vem som anropar, prövas i servicen.
 
 ### Statuskoder

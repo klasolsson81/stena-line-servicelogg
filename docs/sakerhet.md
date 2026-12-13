@@ -104,8 +104,8 @@ Basadressen är `http://localhost:5080`. Mot en annan adress:
   `<script>` i beskrivningen. Kör det mot en databas som får ändras. Med `-SkipWrites` hoppar det över anropen som ska
   lyckas och skriva, och läser i stället seedens öppna problem. Då skickar det bara läsande anrop och skrivande anrop som
   ska nekas. Varje inloggning sparar ändå en refresh token.
-- **Taket för inloggningen.** Skriptet loggar in tio gånger, en av dem med NUL i e-posten, och förnyar tre gånger, och en klient får fem anrop per
-  fönster på en minut mot login, refresh och logout
+- **Taket för inloggningen.** Skriptet loggar in tio gånger, en av dem med NUL i e-posten, och förnyar tre gånger,
+  och en klient får fem anrop per fönster på en minut mot login, refresh och logout
   ([#45](https://github.com/klasolsson81/stena-line-servicelogg/issues/45)). När det får 429 väntar skriptet så många
   sekunder som `Retry-After` säger, en minut, och försöker en gång till. Taket självt prövas sist, med en e-post som
   inte finns, så att inget konto låses: inloggningar tills 429 kommer, högst tio eftersom fönstret kan bytas mitt i
@@ -397,7 +397,8 @@ Improper Inventory Management. SQL-injektion och XSS finns inte som egna kategor
   publik adress eller en loggrad med `RemoteIpAddress`, och loggen i Render lästes inte.
 - **Injektionen i arkivet** (rad 38) gav en HTML-sida med 403, titeln "Blocked" och `Server: cloudflare`, men utan
   `rndr-id` och `x-render-origin-server` (observerat igen 23:10 UTC). Svaret kom troligen från Cloudflares brandvägg,
-  och anropet nådde varken Render eller API:t. Lokalt (rad 38–39 i den lokala tabellen) gav samma sökning 200 och 0 träffar, eftersom söktexten är en parameter.
+  och anropet nådde varken Render eller API:t. Lokalt (rad 38–39 i den lokala tabellen) gav samma sökning 200 och 0
+  träffar, eftersom söktexten är en parameter.
 - Raderna "Personal i terminal" och "Skiftledare i terminal" (201) kördes bara lokalt, eftersom de skapar ett problem
   på en annan enhet än M/S Sydvind.
 
