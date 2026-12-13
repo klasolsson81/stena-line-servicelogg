@@ -100,6 +100,21 @@ Efter-körningen anger vilken commit som var driftsatt.
 - **Utgången token** och NUL i e-posten vid inloggningen (MB-6.2) körs som rader i skriptet i både den lokala körningen
   och efter-körningen.
 
+### Tillägg den 13 december 2026 kl. 03:30 UTC, före den andra serien mot taket
+
+Skrivet och committat innan serien körs. Serien på 310 i efter-körningen (03:09:33–03:09:47 UTC, med `257bb39` i drift)
+gav 310 × 200 och inget 429. Fönstret är fast och nollställs på en timer, inte vid klientens första anrop. Om serien
+gick över en fönstergräns kan inget av fönstren ha nått 300. Det förklarar inte att logout fick 204 strax efter ett
+429, och inte att inloggningsserien fick 429 först vid anrop 7. Det pekar i stället mot att adressen som taket räknas på
+inte är stabil i drift.
+
+För att avgöra det skickas en gång högst 620 `GET /api/public/departures` från vår adress, i grupper om tio och i samma
+takt som förut (cirka 22 per sekund, cirka 28 s). Serien är kortare än fönstret på 60 s, så den kan bara korsa en
+fönstergräns, och ett av de två fönstren får då minst 310 anrop. Med en stabil adress måste 429 komma, oavsett var
+fönstret börjar. Serien avbryts efter gruppen med det första 429, och därefter skickas bara de tre kontrollanropen.
+Ingen annan last körs samtidigt. Starttid, sluttid och numret på det första 429 redovisas. Orkestratorn godkände
+serien före körningen, som det enda tillägget till det tidigare godkännandet. Inga fler serier görs.
+
 ## Behörigheten
 
 Testmatrisen för behörigheten ([#42](https://github.com/klasolsson81/stena-line-servicelogg/issues/42)) prövar att
