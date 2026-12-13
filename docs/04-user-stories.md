@@ -202,7 +202,7 @@ Som inloggad användare, angripare med ett kapat konto eller angripare utan kont
 
 - **STRIDE:** Denial of Service · **Angriper:** E1, E2, E3, UC-1.H, UC-2.A1, UC-3.H, UC-3.A2, UC-5.H · **Nekas av:** validering och request-DTO:er (#37, #17)
 - **Det här ska nekas:**
-  - **MB-6.1** Givet att en inloggad användare skickar ett kontrolltecken, till exempel NUL (`\u0000`), i `location` eller `description` när ett problem loggas eller rättas, i `closingNote` när ett problem stängs eller i `text` i en överlämningsanteckning, när anropet skickas, så svarar API:t HTTP 400 med ProblemDetails och felet vid fältet, och inget sparas. Radbrytning och tabb räknas inte som kontrolltecken här, eftersom de hör till en text med flera rader.
+  - **MB-6.1** Givet att en inloggad användare skickar ett kontrolltecken, till exempel NUL (`\u0000`), i `location` eller `description` när ett problem loggas eller rättas, i `closingNote` när ett problem stängs, i `assigneeName` när en ansvarig tilldelas eller i `text` i en överlämningsanteckning, när anropet skickas, så svarar API:t HTTP 400 med ProblemDetails och felet vid fältet, och inget sparas. Radbrytning och tabb räknas inte som kontrolltecken här, eftersom de hör till en text med flera rader.
   - **MB-6.2** Givet att någon utan token skickar ett kontrolltecken, till exempel NUL (`\u0000`), i `email` vid inloggningen, när anropet skickas, så svarar API:t HTTP 400 med ProblemDetails och felet vid fältet, och ingen token utfärdas.
   - **MB-6.3** Givet att en skiftledare på ett fartyg skickar ett kontrolltecken, till exempel NUL (`\u0000`), i `text` när ett avgångsmeddelande publiceras eller ändras, när anropet skickas, så svarar API:t HTTP 400 med ProblemDetails och felet vid fältet, och inget sparas.
 
@@ -221,8 +221,8 @@ Som anställd som rättar ett problem fel, eller som försöker läsa ett annat 
 
 - **STRIDE:** Repudiation · **Angriper:** E1, E2, UC-2.A1, UC-2.F3 · **Nekas av:** loggningen i API:t (#17, hotmodellen G-1)
 - **Det här ska nekas:**
-  - **MB-8.1** Givet att Personal på "M/S Nordvind" försöker läsa, rätta eller stänga ett problem som inte finns bland de problem användaren får se, när API:t svarar HTTP 404, så skrivs en loggrad med användarens id (`sub`), problemets id, vad som försöktes och när, utan lösenord, tokens eller personuppgifter.
-  - **MB-8.2** Givet att Personal eller Skiftledare rättar ett öppet problem, när API:t svarar HTTP 200, så skrivs en loggrad med användarens id (`sub`), problemets id och när, eftersom databasen inte sparar vem som rättade problemet.
+  - **MB-8.1** Givet att Personal på "M/S Nordvind" försöker läsa, rätta, stänga eller tilldela ett problem som inte finns bland de problem användaren får se, eller Skiftledare försöker publicera, ändra eller dölja ett avgångsmeddelande på en avgång eller med ett meddelande som inte finns bland dem användaren får se, när API:t svarar HTTP 404, så skrivs en loggrad med användarens id (`sub`), problemets eller avgångens och meddelandets id, vad som försöktes och när, utan lösenord, tokens eller personuppgifter.
+  - **MB-8.2** Givet att Personal eller Skiftledare rättar ett öppet problem, eller att Skiftledare tilldelar det en ansvarig, eller publicerar, ändrar eller döljer ett avgångsmeddelande, när API:t svarar med 2xx, så skrivs en loggrad med användarens id (`sub`), problemets eller avgångens och meddelandets id, vad som gjordes och när, utan meddelandets text, eftersom databasen inte sparar vem som rättade problemet eller tilldelade det, eller varje ändring av ett meddelande.
 
 ## Prioritering (MoSCoW)
 

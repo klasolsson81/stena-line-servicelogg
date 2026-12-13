@@ -215,7 +215,9 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
   - **Två proxyled är inte dokumenterat.** Att Render har två proxyled bygger inte på Renders egen dokumentation, utan
     på en artikel och en kommentar med uppmätta headers. Antalet prövas därför mot den driftsatta appen i
     [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17), och det ändras med en miljövariabel utan
-    ny kod. Källorna står i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
+    ny kod. Källorna står i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop). Prövningen i #17 gav
+    F-5: en klient når inte taket i drift, se
+    [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152).
     `ASPNETCORE_FORWARDEDHEADERS_ENABLED` får inte sättas: API:t stoppar vid start om den är `true`, eftersom taket
     annars skulle räknas på adressen som klienten skrev själv.
   - **Prova lokalt.** Med API:t igång ger loopen nedan 401 fem gånger och sedan 429. Den använder en e-post som inte
@@ -234,6 +236,10 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
 
     Med `-i` i stället för `-o NUL -w "%{http_code}\n"` visar curl också headern `Retry-After` och ProblemDetails.
     Taket gäller i en minut från det första anropet, sedan börjar räkningen om.
+- **Säkerhetsgranskningen** ([#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17)). Den
+  driftsatta appen och appen lokalt prövades med curl, före och efter lagningarna, och med ZAP baseline. Omfattningen,
+  fynden, tabellerna och vilka tester som täcker varje missbruksberättelse står i [docs/sakerhet.md](docs/sakerhet.md).
+  Skriptet `scripts/sakerhetstest.ps1` kör samma anrop igen.
 - **Taket för den publika sidan** ([#57](https://github.com/klasolsson81/stena-line-servicelogg/issues/57)). Den
   publika sidan har ett eget tak: 300 anrop per minut och klient mot `GET /api/public/departures` och detaljen
   tillsammans, i `RateLimit:Public`. Taket är högt eftersom passagerarna ombord troligen delar fartygets adress.

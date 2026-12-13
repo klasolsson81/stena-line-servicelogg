@@ -11,7 +11,7 @@ namespace Servicelogg.Api.Controllers;
 [ApiController]
 [Route("api/departures")]
 [Authorize(Policy = Policies.ShipShiftLeader)]
-public class DeparturesController(IPassengerMessageService messages) : ControllerBase
+public class DeparturesController(IPassengerMessageService messages, AuditLog auditLog) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ShipDepartureDto>>> GetAll(CancellationToken cancellationToken) =>
@@ -22,39 +22,56 @@ public class DeparturesController(IPassengerMessageService messages) : Controlle
     public async Task<ActionResult<PassengerMessageDto>> Create(
         int departureId, CreatePassengerMessageRequest request, CancellationToken cancellationToken)
     {
-        var result = await messages.CreateAsync(CurrentUser.From(User), departureId, request, cancellationToken);
-        return result.Outcome switch
+        var user = CurrentUser.From(User);
+        var result = await messages.CreateAsync(user, departureId, request, cancellationToken);
+        switch (result.Outcome)
         {
-            PassengerMessageOutcome.Done => Created($"/api/public/departures/{departureId}", result.Message),
-            PassengerMessageOutcome.Conflict => NotCurrentDeparture(),
-            _ => NotFound(),
-        };
+            case PassengerMessageOutcome.Done:
+                auditLog.MessagePublished(user, departureId, result.Message!.Id);
+                return Created($"/api/public/departures/{departureId}", result.Message);
+            case PassengerMessageOutcome.Conflict:
+                return NotCurrentDeparture();
+            default:
+                auditLog.MessageNotFound(user, MessageAction.Publish, departureId, null);
+                return NotFound();
+        }
     }
 
     [HttpPut("{departureId:int}/messages/{messageId:guid}")]
     public async Task<ActionResult<PassengerMessageDto>> Update(
         int departureId, Guid messageId, UpdatePassengerMessageRequest request, CancellationToken cancellationToken)
     {
-        var result = await messages.UpdateAsync(
-            CurrentUser.From(User), departureId, messageId, request, cancellationToken);
-        return result.Outcome switch
+        var user = CurrentUser.From(User);
+        var result = await messages.UpdateAsync(user, departureId, messageId, request, cancellationToken);
+        switch (result.Outcome)
         {
-            PassengerMessageOutcome.Done => Ok(result.Message),
-            PassengerMessageOutcome.Conflict => NotCurrentDeparture(),
-            _ => NotFound(),
-        };
+            case PassengerMessageOutcome.Done:
+                auditLog.MessageChanged(user, departureId, messageId);
+                return Ok(result.Message);
+            case PassengerMessageOutcome.Conflict:
+                return NotCurrentDeparture();
+            default:
+                auditLog.MessageNotFound(user, MessageAction.Change, departureId, messageId);
+                return NotFound();
+        }
     }
 
     [HttpPost("{departureId:int}/messages/{messageId:guid}/hide")]
     public async Task<IActionResult> Hide(int departureId, Guid messageId, CancellationToken cancellationToken)
     {
-        var result = await messages.HideAsync(CurrentUser.From(User), departureId, messageId, cancellationToken);
-        return result.Outcome switch
+        var user = CurrentUser.From(User);
+        var result = await messages.HideAsync(user, departureId, messageId, cancellationToken);
+        switch (result.Outcome)
         {
-            PassengerMessageOutcome.Done => NoContent(),
-            PassengerMessageOutcome.Conflict => NotCurrentDeparture(),
-            _ => NotFound(),
-        };
+            case PassengerMessageOutcome.Done:
+                auditLog.MessageHidden(user, departureId, messageId);
+                return NoContent();
+            case PassengerMessageOutcome.Conflict:
+                return NotCurrentDeparture();
+            default:
+                auditLog.MessageNotFound(user, MessageAction.Hide, departureId, messageId);
+                return NotFound();
+        }
     }
 
     private ObjectResult NotCurrentDeparture() =>
