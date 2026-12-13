@@ -234,6 +234,11 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
 
     Med `-i` i stället för `-o NUL -w "%{http_code}\n"` visar curl också headern `Retry-After` och ProblemDetails.
     Taket gäller i en minut från det första anropet, sedan börjar räkningen om.
+- **Taket för den publika sidan** ([#57](https://github.com/klasolsson81/stena-line-servicelogg/issues/57)). Den
+  publika sidan har ett eget tak: 300 anrop per minut och klient mot `GET /api/public/departures` och detaljen
+  tillsammans, i `RateLimit:Public`. Taket är högt eftersom passagerarna ombord troligen delar fartygets adress.
+  Klienten räknas på samma adress som för inloggningen, men räkningarna är skilda, och svaret över taket är detsamma:
+  429 med `Retry-After`. Mer i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
 - **Hemligheter.** `dotnet user-secrets` lokalt, `.env` för docker compose, GitHub Secrets i Actions och
   miljövariabler i driften. Aldrig i repot och aldrig i en image.
 - **Driftsättning** ([#15](https://github.com/klasolsson81/stena-line-servicelogg/issues/15)). När CI har blivit grön

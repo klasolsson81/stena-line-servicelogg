@@ -83,7 +83,8 @@ Namn och syfte, aldrig värden. Inget värde ligger i repot, i `appsettings.json
 
 **`ASPNETCORE_FORWARDEDHEADERS_ENABLED` får inte sättas.** API:t anropar redan `UseForwardedHeaders` med
 `ForwardLimit`. Med variabeln skulle adresserna läsas två gånger, och då räknas adressen som klienten själv skriver i
-`X-Forwarded-For`, så taket för inloggningen går att komma runt. API:t stoppar vid start om variabeln är satt.
+`X-Forwarded-For`, så taken för inloggningen och den publika sidan går att komma runt. API:t stoppar vid start om
+variabeln är satt.
 
 Lokalt ligger samma hemligheter i `dotnet user-secrets` eller i `.env` för docker compose (se README).
 

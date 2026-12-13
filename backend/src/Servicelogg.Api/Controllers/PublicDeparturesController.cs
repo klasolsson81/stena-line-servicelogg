@@ -1,14 +1,17 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Servicelogg.Api.Dtos;
 using Servicelogg.Api.Services;
+using Servicelogg.Api.Setup;
 
 namespace Servicelogg.Api.Controllers;
 
 // The only part of the API that is open without a token, apart from login, refresh, logout and /health (AK-3.4.4).
 // AllowAnonymous is on each action and not on the class, so an action added here later is behind the fallback policy
-// until someone opens it on purpose.
+// until someone opens it on purpose. The limit public stops one client from wearing the API down (#57, MB-3.2).
 [ApiController]
+[EnableRateLimiting(RateLimitSetup.PublicPolicy)]
 [Route("api/public/departures")]
 public class PublicDeparturesController(IPublicDepartureService departures) : ControllerBase
 {
