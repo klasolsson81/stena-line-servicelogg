@@ -283,10 +283,20 @@ En lucka räknas från det sista 429 före fönstret till det första 429 efter 
 en gång per sekund: det största avståndet mellan två kontrollanrop med 429 var 1,094 s.
 
 Klas laddade `/departures` i sin egen mobil på mobildata tre gånger, och avgångarna syntes alla tre gångerna ("Klart,
-avgångarna syntes alla tre gångerna"). Klockslagen från mobilen har inte kommit än. Klas fick klartecken strax efter
-10:00:40 och svarade före 10:02:24, och han ombads ladda med 20–30 s mellanrum. Alla tre laddningarna ligger alltså
-inom ungefär 10:00:45–10:02:24 UTC. Där finns en enda lucka, högst 8,9 s, så med 20–30 s mellanrum kan högst en av de
-tre ha legat i den. Minst två fick avgångarna medan datorns adress hade 429.
+avgångarna syntes alla tre gångerna"). Skärmdumparna visar klockan utan sekunder: 11:01, 11:01 och 11:02 svensk tid,
+alltså 10:01, 10:01 och 10:02 UTC. Klas fick klartecken strax efter 10:00:40 och svarade före 10:02:24, som
+orkestratorn läste med `date -u` direkt efter svaret. Han ombads ladda med 20–30 s mellanrum.
+
+| Laddning | Tidsram (UTC) | Datorns läge i tidsramen |
+|---|---|---|
+| 1, skärmdump 10:01 | 10:01:00–10:01:59 | 429, utom i luckan 10:01:32.768–10:01:41.693 |
+| 2, skärmdump 10:01 | 10:01:00–10:01:59 | 429, utom i luckan 10:01:32.768–10:01:41.693 |
+| 3, skärmdump 10:02 | 10:02:00–10:02:24 | 429 hela tiden, från 10:01:41.693 till 10:02:32.230 |
+
+Laddning 3 låg helt i mättnaden: datorns sista 200 före den kom 10:01:41.522, och nästa fönster öppnade först efter
+10:02:32.230. Den avgör alltså ensam. Av laddning 1 och 2 kan högst en ha legat i luckan, som är högst 8,9 s, när
+mellanrummet var 20–30 s. Skärmdumpens klockslag är när bilden togs, inte exakt när anropet gjordes. Det antas att
+bilden togs direkt efter laddningen. Laddning 3 hamnar i luckan bara om bilden togs mer än 18 s efter anropet.
 
 Datorn fick exakt 300 × 200 i varje helt fönster. Hade mobilens anrop räknats mot samma tak hade datorn fått färre än
 300 i det fönster där anropet kom, eller så hade mobilen fått 429. Båda iakttagelserna pekar åt samma håll: **taket på
