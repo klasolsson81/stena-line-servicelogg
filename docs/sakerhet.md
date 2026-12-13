@@ -318,7 +318,7 @@ att paketen och historiken är rena och att headrarna kom på plats, men de prö
 | F-2: API:t skickade inga säkerhetsheaders (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS) | API8 Security Misconfiguration | `curl -s -D - -o /dev/null <api>/health` visade ingen av headrarna | `SecurityHeadersTests.Every_answer_has_the_security_headers` (`fb0048a`) | `UseSecurityHeaders` sätter headrarna när svaret startar, också på fel, och HSTS utanför Development (`708a002`) | MB-7.1 (#139) |
 | F-3: `Server: Kestrel` i varje svar | API8 Security Misconfiguration | Samma curl visade `Server: Kestrel` | `SecurityHeadersTests.Kestrel_sends_no_server_header` (`fb0048a`) | `AddServerHeader = false` i Kestrels inställningar (`708a002`) | MB-7.2 (#139) |
 | F-4 (lucka): Ingen loggrad visade vem som rättade eller tilldelade ett problem, vem som publicerade, ändrade eller dolde ett avgångsmeddelande, eller vem som försökte nå en annan enhets problem eller ett annat fartygs meddelanden | API8 Security Misconfiguration (bristande loggning, hotmodellens G-1 Repudiation) | Inte med curl, eftersom curl inte kan visa loggen. Luckan kommer från kravet i #17 och hotmodellen, och testet var rött utan loggraden | `AuditLogTests` (`be4761e`; tilldelningen 2 fall röda, `91fe04f`; avgångsmeddelandena 2 fall röda, `a50d4e7`, CI [49065602737](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49065602737)) | `AuditLog` skriver användarens id (`sub`), handlingen, problemets eller avgångens och meddelandets id och tiden (`ad434a2`), vid tilldelning av ansvarig (`e474b48`) och för avgångsmeddelanden (`c3091f0`) | MB-8.1, MB-8.2 (#140) |
-| F-5: En klient når inte taket i drift. Orsaken är okänd, se hypotesen. Lokalt och i testerna fungerar taken | API4 Unrestricted Resource Consumption | Två serier mot `GET /api/public/departures` i [efter-körningen](#efter-körningen-i-drift): 310 och 620 anrop gav bara 200, med taket 300 per minut. Logout fick 204 0,6 s efter att refresh hade fått 429 i efter-körningen. Före-körningen gav samma utfall men mätte inte tiden. Samma rad gav 429 lokalt | `ClientAddressHeaderTests` (`f2876c8`, 7 fall röda i CI [49063352905](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49063352905)). De återskapar inte felet i drift, utan prövar lagningen: samma `CF-Connecting-IP` delar tak, en annan har ett eget och en egen `X-Forwarded-For` ger inget eget | API:t läser klientens adress från `CF-Connecting-IP` i Production (`9a858ff`, #153, mergad som `2ec1c6e`, CI [49071060190](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49071060190)). I drift nåddes inloggningens tak vid anrop 6 från vår klient efter lagningen, se [verifieringen](#verifieringen-av-152-i-drift). Vilken adress API:t räknar på och ett eget tak per klient är inte visade. Den publika sidans tak är inte prövat i drift efter lagningen, och orsaken till F-5 är inte visad. Delvis verifierad, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152) öppen | MB-3.2, MB-3.3, MB-4.1 (Must) |
+| F-5: En klient når inte taket i drift. Orsaken är okänd, se hypotesen. Lokalt och i testerna fungerar taken | API4 Unrestricted Resource Consumption | Två serier mot `GET /api/public/departures` i [efter-körningen](#efter-körningen-i-drift): 310 och 620 anrop gav bara 200, med taket 300 per minut. Logout fick 204 0,6 s efter att refresh hade fått 429 i efter-körningen. Före-körningen gav samma utfall men mätte inte tiden. Samma rad gav 429 lokalt | `ClientAddressHeaderTests` (`f2876c8`, 7 fall röda i CI [49063352905](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49063352905)). De återskapar inte felet i drift, utan prövar lagningen: samma `CF-Connecting-IP` delar tak, en annan har ett eget och en egen `X-Forwarded-For` ger inget eget | API:t läser klientens adress från `CF-Connecting-IP` i Production (`9a858ff`, #153, mergad som `2ec1c6e`, CI [49071060190](https://github.com/klasolsson81/stena-line-servicelogg/actions/runs/49071060190)). I drift nåddes inloggningens tak vid anrop 6 från vår klient efter lagningen, se [verifieringen](#verifieringen-av-152-i-drift). Den publika sidans tak nåddes vid anrop 301 från vår klient, och tre anrop med ny `X-Forwarded-For` fick 429 i samma fönster, se [serien mot den publika sidan](#serien-mot-den-publika-sidan). Vilken adress API:t räknar på och ett eget tak per klient är inte visade, och inte heller orsaken till F-5. Förnyelse och utloggning är inte prövade efter lagningen. Delvis verifierad, [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152) öppen | MB-3.2, MB-3.3, MB-4.1 (Must) |
 
 F-1–F-3 bevisades med curl mot API:t lokalt den 12 december 2026 och i drift i [före-körningen](#före-körningen-i-drift).
 Felet i inloggningen hittades i granskningen av #137 och felet i avgångsmeddelandet i genomgången nedan, inte i
@@ -947,8 +947,8 @@ UTC, utlöst av deploy hook från [deploy-körningen
 |---|---|---|---|
 | 6 `POST /api/auth/login` med fel lösenord för ett konto som inte finns | 401, 401, 401, 401, 401, 429 | Anrop 6 (05:45:30.5) | 60 |
 | 6 likadana, var och en med egen `CF-Connecting-IP` (198.51.100.1–6) | 403 × 6 | – | – |
-| Högst 620 `GET /api/public/departures` | Inte körd | – | – |
-| 3 kontrollanrop | Inte körda | – | – |
+| Högst 620 `GET /api/public/departures` | Inte körd här, körd 06:34 enligt nästa tillägg (nedan) | – | – |
+| 3 kontrollanrop | Inte körda här | – | – |
 
 - **Inloggningens tak nåddes vid anrop 6 från vår klient i drift efter #153**, med `Retry-After`. Det visar att sex
   anrop från vår klient delade en räknare. Vilken adress API:t räknar på, och att en annan klient har ett eget tak, är
@@ -960,7 +960,33 @@ UTC, utlöst av deploy hook från [deploy-körningen
 - **Verifieringen avbröts efter steg 2.** Tillägget säger att verifieringen avbryts om inget 429 kommer, och förutsåg
   bara 401 i steg 2. 403 var inte förutsett. Körningen tolkade det försiktigt, som att verifieringen skulle avbrytas, så
   serien mot den publika sidan och kontrollanropen kördes inte. Klas valde sedan att redovisa resultatet som det blev,
-  utan fler anrop. Den publika sidans tak i drift efter #153 står kvar som öppet.
+  utan fler anrop. Efter det valde Klas att köra serien mot den publika sidan, med ett eget tillägg (nedan).
+
+#### Serien mot den publika sidan
+
+Enligt [tillägget kl. 06:26](#tillägg-den-13-december-2026-kl-0626-utc-före-serien-mot-den-publika-sidan), pushat
+06:26:21 UTC (`8776ae5`), med `2ec1c6e` i drift. Ett första försök 06:27 skickade inget anrop: curl avvisade
+`-w`-formatet lokalt, eftersom ett värde som börjar med `@` läses som ett filnamn, och inga svarsfiler skapades.
+Skriptet fick då en gräns på 62 grupper och ett stopp om en grupp inte ger tio svar, och provades lokalt mot en fil.
+Det första anropet mot driften gick 06:34:44.6 UTC, från vår adress och utan annan last. Totalt 316 anrop.
+
+| Serie | Tid (UTC) | Svar | Första 429 | `Retry-After` |
+|---|---|---|---|---|
+| A: `GET /api/public/departures` i grupper om tio, utan egna headers | 06:34:44.6–06:34:58.8 | 200 × 300, sedan 429 × 10 (anrop 301–310, gruppen ut) | Anrop 301 (06:34:58.7) | 60 |
+| B: 3 anrop med ny `X-Forwarded-For` (198.51.100.11–13), direkt efter | 06:34:59.1–06:34:59.4 | 429, 429, 429 | – | 60, 60, 60 |
+| Kontroll efter `Retry-After` plus 5 s | 06:36:04.6–06:36:05.0 | 200, 200, 200 | – | – |
+
+Det första 429 hade `content-type: application/problem+json`, `retry-after: 60`, `server: cloudflare`,
+`x-render-origin-server: Render`, `cf-cache-status: DYNAMIC` och säkerhetsheadrarna (`strict-transport-security`,
+`x-content-type-options: nosniff`, `x-frame-options: DENY`, `referrer-policy: no-referrer`).
+
+- **Vår klient nådde den publika sidans tak i drift efter #153.** 429 kom vid anrop 301, direkt efter taket på 300, och
+  alla anrop efter det i fönstret fick 429. Det visar inte vilken adress API:t räknar på, och inte att en annan klient
+  har ett eget tak.
+- **En ny `X-Forwarded-For` gav inget nytt tak** på den publika sidan: de tre anropen fick 429 med `Retry-After`.
+- **Taket släpper efter fönstret:** de tre kontrollanropen efter 65 s fick 200.
+- Före #153 gav 620 anrop i samma takt bara 200 (den andra serien). Förnyelse och utloggning är inte prövade efter
+  #153.
 
 ### ZAP baseline efter lagningarna
 
@@ -995,8 +1021,8 @@ som redan fanns.
 | MB-2.2 | 1: `DeparturesControllerTests` | – | Inte prövat i drift, bara test |
 | MB-2.3 | 4: `ProblemsControllerAssignTests`, `-CloseTests`, `ProblemsControllerTests`, `-UpdateTests` | – | Servern sätter fälten |
 | MB-3.1 | 6: `ArchiveControllerTests`, `AuthorizationSetupTests`, `DeparturesControllerTests`, `HandoverNotesControllerTests`, `PublicDeparturesControllerTests`, `RecurringProblemsControllerTests` | – | Utan token ger 401, den publika sidan 200 |
-| MB-3.2 | 5: `PublicRateLimitTests`, `ClientAddressHeaderTests` | 1: `PublicDeparturesPage` | **F-5**: inget 429 före #153. Inte prövat i drift efter #153 |
-| MB-3.3 | 5: `PublicRateLimitTests`, `ClientAddressHeaderTests` | – | **F-5**: inget 429 före #153. Inte prövat i drift efter #153 |
+| MB-3.2 | 5: `PublicRateLimitTests`, `ClientAddressHeaderTests` | 1: `PublicDeparturesPage` | Efter #153: 429 vid anrop 301 med `Retry-After: 60`, och 200 efter fönstret. Före: inget 429 (**F-5**) |
+| MB-3.3 | 5: `PublicRateLimitTests`, `ClientAddressHeaderTests` | – | Efter #153: ny `X-Forwarded-For` gav 429 i samma fönster. Ett eget tak per klient är inte visat. Före: inget 429 (**F-5**) |
 | MB-4.1 | 5: `RateLimitSetupTests`, `ClientAddressHeaderTests` | 1: `LoginPage` | Efter #153: taket nåddes vid anrop 6 från vår klient, med `Retry-After: 60`. Ett eget tak per klient är inte visat. Före: 429 efter inloggningsserien, men logout släpptes igenom (**F-5**) |
 | MB-4.2 | 3: `ArchiveControllerTests`, `AuthorizationSetupTests`, `RecurringProblemsControllerTests` | – | Ändrad roll i token ger 401 (rad 8–9) |
 | MB-5.1 | 1: `PublicDeparturesControllerTests` | – | Bara lokalt |
@@ -1014,9 +1040,8 @@ som redan fanns.
 | Vad | Varför | Läge |
 |---|---|---|
 | En annan klient från en annan publik IP-adress får sitt eget tak, samtidigt som vår adress har fått 429 (kommentaren på #17) | Kräver en andra publik adress eller en loggrad med `RemoteIpAddress`, och loggen i Render läses inte enligt omfattningen. Integrationstesterna i #45, #57 och #153 visar att två klienter har var sitt tak. I drift nådde en klient inte taket före #153 (F-5, orsaken okänd) | Öppet, del av #152 |
-| Den publika sidans tak i drift efter #153 | Verifieringen stoppades efter de sex anropen med egen `CF-Connecting-IP`, som fick 403 och inte 429, enligt stoppregeln i tillägget. Serien mot `GET /api/public/departures` och kontrollanropen kördes inte | Öppet, del av #152 |
+| Förnyelse och utloggning i drift efter #153 | Ingick inte i verifieringen eller i serien mot den publika sidan. Klart när i #17 kräver dem | Öppet |
 | Om Cloudflare skriver över en `CF-Connecting-IP` som klienten skickar, och hur API:t hanterar en sådan header i drift | Anropen med egen header fick 403, som inloggningen inte kan ge. De nådde troligen inte API:t, så hur API:t hanterar headern i drift är inte prövat. Att svaret kom från Cloudflare är inte bevisat, eftersom headers och text inte sparades | Öppet, del av #152 |
-| Logout och refresh i drift efter #153 | Ingick inte i verifieringen | Öppet |
 | Loggraderna från `AuditLog` (F-4) i drift | Loggen i Render läses inte. Raderna är bevisade med `AuditLogTests` | Öppet |
 | Injektionen i arkivet (rad 39) och TRACE utan token (rad 60) i drift | Observerat: injektionen fick 403 med `Server: cloudflare`, troligen från Cloudflares brandvägg, och TRACE fick 405, troligen från plattformen. Injektionen är bevisad lokalt, och TRACE gav 405 lokalt | Bara lokalt eller stoppat av plattformen |
 | `<script>` i en problembeskrivning i gränssnittet | Prövat med API:t (texten returneras oförändrad) och med komponenttestet för den publika sidan, men inte i webbläsaren med ett problem | Öppet |
