@@ -8,4 +8,6 @@ export const paths = {
   recurringProblems: '/recurring-problems',
   archive: '/archive',
   passengerMessages: '/messages',
+  publicDepartures: '/departures',
+  publicDeparture: (id: string) => `/departures/${id}`,
 };
