@@ -13,12 +13,10 @@ import { formatDateTime } from '../lib/time';
 import { paths } from '../paths';
 import { OpenProblemList } from '../problems/OpenProblemList';
 import { useOpenProblems, type UnitProblems } from '../problems/openProblems';
-import {
-  CancelledProblemNotice,
-  type CancelledProblemState,
-} from '../problems/CancelledProblemNotice';
+import { CancelledProblemNotice } from '../problems/CancelledProblemNotice';
 import { SavedProblemNotice } from '../problems/SavedProblemNotice';
 import { overviewTexts as texts } from '../problems/texts';
+import { useCancelledProblem } from '../problems/useCancelledProblem';
 import { useSavedProblem } from '../problems/useSavedProblem';
 import { UnitPicker } from '../units/UnitPicker';
 import { unitTexts } from '../units/texts';
@@ -38,7 +36,7 @@ export function OverviewPage() {
 function UnitOverview() {
   const { role } = useSignedInSession();
   const savedProblem = useSavedProblem();
-  const cancelled = (useLocation().state as Partial<CancelledProblemState> | null)?.nothingSaved;
+  const cancelled = useCancelledProblem();
   const overview = useOpenProblems();
   const mayLog = can(role, 'logProblem');
   return (

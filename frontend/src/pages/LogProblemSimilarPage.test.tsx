@@ -187,8 +187,8 @@ describe('Logga problem: varning vid liknande öppet problem (V-3, UC-1.A3)', ()
 
     // removeQueries would take the answer away under a page that is still mounted, which starts a new read.
     const answers = queryClient.getQueryCache().findAll({ queryKey: similarProblemsKey });
-    expect(answers).toHaveLength(1);
-    expect(answers[0]?.state.isInvalidated).toBe(true);
+    expect(answers.length).toBeGreaterThan(0);
+    expect(answers.every((answer) => answer.state.isInvalidated)).toBe(true);
   });
 
   it('AK-1.4.1: användaren kan avbryta, och inget problem sparas', async () => {

@@ -11,7 +11,7 @@ import { apiErrorMessage } from '../lib/apiErrorMessage';
 import { focusInView } from '../lib/focus';
 import { rejectedFields } from '../lib/rejectedFields';
 import { paths } from '../paths';
-import type { CancelledProblemState } from '../problems/CancelledProblemNotice';
+import { cancelledProblemKey } from '../problems/useCancelledProblem';
 import { createProblem } from '../problems/createProblem';
 import { openProblemsKey } from '../problems/openProblems';
 import { problemKey } from '../problems/problem';
@@ -83,7 +83,7 @@ export function LogProblemPage() {
           // The overview fetches the list again instead of showing it without the new problem.
           void queryClient.resetQueries({ queryKey: openProblemsKey });
           // The page is still mounted until the navigation, so the answer is marked old without a new read.
-          queryClient.removeQueries({ queryKey: similarProblemsKey });
+          void queryClient.invalidateQueries({ queryKey: similarProblemsKey, refetchType: 'none' });
           void navigate(paths.overview, {
             replace: true,
             state: { savedProblemId: saved.id } satisfies SavedProblemState,
@@ -122,7 +122,7 @@ export function LogProblemPage() {
               {similar.length > 0 && (
                 <Link
                   to={paths.overview}
-                  state={{ nothingSaved: true } satisfies CancelledProblemState}
+                  onClick={() => queryClient.setQueryData(cancelledProblemKey, true)}
                   className={`${buttonClassName()} flex-1 md:flex-none`}
                 >
                   {similarProblemTexts.cancel}
