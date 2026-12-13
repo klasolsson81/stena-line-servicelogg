@@ -76,7 +76,7 @@ Namn och syfte, aldrig värden. Inget värde ligger i repot, i `appsettings.json
 | `ConnectionStrings__Default` | API | Anslutningen till databasen, i nyckel-värde-format (Npgsql läser inte Renders `postgresql://`-adress) | Renders miljövariabler, satt för hand. `sync: false` i `render.yaml` |
 | `Frontend__Origin` | API | Den enda adress som CORS släpper in, frontendens | `render.yaml` (en adress, ingen hemlighet) |
 | `ForwardedHeaders__ForwardLimit` | API | Hur många adresser API:t läser i headern för klientens adress. Spelar ingen roll i drift, eftersom `CF-Connecting-IP` har en adress (#152) | `render.yaml` |
-| `ForwardedHeaders:ForwardedForHeaderName` | API | Headern som klientens adress läses från. `CF-Connecting-IP` i drift, som Cloudflare skriver med en enda adress (#152). `X-Forwarded-For` lokalt | `appsettings.Production.json` (ingen miljövariabel) |
+| `ForwardedHeaders:ForwardedForHeaderName` | API | Headern som klientens adress läses från. `CF-Connecting-IP` i Production, alltså hos Render och i docker compose, som Cloudflare skriver med en enda adress (#152). `X-Forwarded-For` med `dotnet run` (Development) och i testerna | `appsettings.Production.json` (ingen miljövariabel) |
 | `ASPNETCORE_HTTP_PORTS` | API | Porten som API:t lyssnar på, samma som Renders `PORT` | `render.yaml` |
 | `Seed__ResetDemoData` | API | Slås på för hand före en demo, se [nedan](#migreringar-och-demodata). Av som standard | Renders miljövariabler, satt för hand vid behov |
 | `VITE_API_URL` | Frontend | API:ts adress, som Vite skriver in i filerna vid bygget | `render.yaml` |
@@ -84,8 +84,12 @@ Namn och syfte, aldrig värden. Inget värde ligger i repot, i `appsettings.json
 
 **Klientens adress kommer från Cloudflare.** Taken för inloggningen och den publika sidan räknas per klient på
 `CF-Connecting-IP`, som API:t läser eftersom det kör som Production. `ASPNETCORE_ENVIRONMENT` får därför inte sättas
-till något annat i Render. Om API:t nås utan Cloudflare kan klienten sätta headern själv. Hos Render nås det bara genom
-Cloudflare. Se [06 Teknisk plan](06-teknisk-plan.md#taket-för-antal-anrop).
+till något annat i Render. Om API:t nås utan Cloudflare kan klienten sätta headern själv. Observerat: svaren från API:t
+hos Render har Cloudflares headers (`cf-cache-status`), men Render dokumenterar inte om API:t kan nås på annat sätt, så
+risken är accepterad. Docker compose sätter inte heller `ASPNETCORE_ENVIRONMENT`, så containern kör som Production och
+läser `CF-Connecting-IP` utan Cloudflare framför. Där räknas taken på anslutningen när headern saknas, och en klient
+som sätter den själv kan få ett nytt tak, vilket bara gäller den egna datorn. Se
+[06 Teknisk plan](06-teknisk-plan.md#taket-för-antal-anrop).
 
 **`ASPNETCORE_FORWARDEDHEADERS_ENABLED` får inte sättas.** API:t anropar redan `UseForwardedHeaders` med
 `ForwardLimit`. Med variabeln skulle adresserna läsas två gånger, och då räknas adressen som klienten själv skriver i
@@ -249,7 +253,7 @@ från min dator och är enstaka mätningar, inte ett prestandatest.
 - **Inloggning i webbläsaren.** Jag skrev inte in något lösenord i formuläret. Kombinationen frontend, CSP, CORS och API
   är prövad med preflight-anropet och med att sidan laddar, men inte med en inloggning i webbläsaren.
 - **Klientens adress i API:t.** Granskningen i [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17)
-  visade att taken inte räknades per klient med `X-Forwarded-For` (F-5). API:t läser nu `CF-Connecting-IP`
+  visade att en klient inte nådde taket i drift med `X-Forwarded-For` (F-5, orsaken okänd). API:t läser nu `CF-Connecting-IP`
   ([#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152)), och det verifieras i drift efter
   driftsättningen. Adressen som API:t ser är inte mätt direkt, eftersom det kräver en tillfällig loggrad.
 

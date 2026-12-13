@@ -46,7 +46,7 @@ public static class RateLimitSetup
             })
             .Validate(
                 forwarded => forwarded.ForwardLimit >= 1,
-                $"{ForwardLimitSetting} must be at least 1: the number of proxies in front of the API, 2 at Render.")
+                $"{ForwardLimitSetting} must be at least 1: the number of addresses read from the header.")
             .Validate(
                 forwarded => !string.IsNullOrWhiteSpace(forwarded.ForwardedForHeaderName),
                 $"{HeaderNameSetting} must name a header, for example X-Forwarded-For, or CF-Connecting-IP at Render.")

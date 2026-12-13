@@ -26,12 +26,15 @@ public class ClientAddressHeaderTests(PostgresFixture postgres)
 
     private static readonly TimeSpan Window = TimeSpan.FromHours(1);
 
-    public static TheoryData<string> Paths => [Departures, Login];
+    // The public page (MB-3.2, MB-3.3) and login (MB-4.1) have a trait each, so that every test counts for its own story.
+    public static IEnumerable<TheoryDataRow<string>> Paths =>
+    [
+        new TheoryDataRow<string>(Departures).WithTrait("Abuse", "MB-3.2").WithTrait("Abuse", "MB-3.3"),
+        new TheoryDataRow<string>(Login).WithTrait("Abuse", "MB-4.1"),
+    ];
 
     [Theory]
     [MemberData(nameof(Paths))]
-    [Trait("Abuse", "MB-3.3")]
-    [Trait("Abuse", "MB-4.1")]
     public async Task Calls_with_the_same_cf_connecting_ip_share_the_limit_whatever_x_forwarded_for_says(string path)
     {
         await using var api = WithHeader(await postgres.CreateDatabaseAsync());
@@ -50,8 +53,6 @@ public class ClientAddressHeaderTests(PostgresFixture postgres)
 
     [Theory]
     [MemberData(nameof(Paths))]
-    [Trait("Abuse", "MB-3.3")]
-    [Trait("Abuse", "MB-4.1")]
     public async Task Another_cf_connecting_ip_has_a_limit_of_its_own(string path)
     {
         await using var api = WithHeader(await postgres.CreateDatabaseAsync());
@@ -72,8 +73,6 @@ public class ClientAddressHeaderTests(PostgresFixture postgres)
     // gives no new limit.
     [Theory]
     [MemberData(nameof(Paths))]
-    [Trait("Abuse", "MB-3.3")]
-    [Trait("Abuse", "MB-4.1")]
     public async Task An_own_x_forwarded_for_gives_no_limit_of_its_own(string path)
     {
         await using var api = WithHeader(await postgres.CreateDatabaseAsync());

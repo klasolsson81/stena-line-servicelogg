@@ -208,14 +208,16 @@ Planerat för byggfasen. Prioriteten för varje del står på issuet.
     efter fem anrop. Skydden kompletterar varandra.
   - **Per klient.** Taket räknas på klientens adress, så att en enda klient inte kan stänga inloggningen för hela
     personalen. I driften är det Renders proxy som ansluter till API:t, inte klienten, så adressen läses från en
-    header. Där läser API:t Cloudflares `CF-Connecting-IP`, som Cloudflare alltid skriver med en enda adress och skriver
-    över om klienten har skickat den (`ForwardedHeaders:ForwardedForHeaderName` i `appsettings.Production.json`). En egen
+    header. Där läser API:t Cloudflares `CF-Connecting-IP`, som enligt Cloudflare har en enda adress
+    (`ForwardedHeaders:ForwardedForHeaderName` i `appsettings.Production.json`). Att Cloudflare skriver över en
+    `CF-Connecting-IP` som klienten själv skickar är ett antagande, som verifieringen i drift prövar. En egen
     `X-Forwarded-For` påverkar då inget. Först lästes `X-Forwarded-For` med `ForwardLimit` 2, men granskningen i
-    [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17) visade att taken då inte räknades per klient
-    (F-5, lagat i [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152)). Mer, och risken om API:t
-    nås utan Cloudflare, i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
-    `ASPNETCORE_FORWARDEDHEADERS_ENABLED` får inte sättas: API:t stoppar vid start om den är `true`. Lokalt finns ingen
-    proxy och ingen Cloudflare, och där läses `X-Forwarded-For`.
+    [#17](https://github.com/klasolsson81/stena-line-servicelogg/issues/17) visade att en klient då inte nådde taket i
+    drift (F-5, lagas i [#152](https://github.com/klasolsson81/stena-line-servicelogg/issues/152)). Mer, och risken om
+    API:t nås utan Cloudflare, i [den tekniska planen](docs/06-teknisk-plan.md#taket-för-antal-anrop).
+    `ASPNETCORE_FORWARDEDHEADERS_ENABLED` får inte sättas: API:t stoppar vid start om den är `true`. Med `dotnet run`
+    (Development) och i testerna läses `X-Forwarded-For`. Docker compose kör som Production och läser
+    `CF-Connecting-IP` utan Cloudflare framför, så där kan en klient som sätter headern själv få ett nytt tak.
   - **Prova lokalt.** Med API:t igång ger loopen nedan 401 fem gånger och sedan 429. Den använder en e-post som inte
     finns, så inget konto låses. Den är skriven för PowerShell och använder `curl.exe`, eftersom `curl` i Windows
     PowerShell 5.1 är ett alias för `Invoke-WebRequest`. JSON skickas från en fil, så att skalet inte ändrar
