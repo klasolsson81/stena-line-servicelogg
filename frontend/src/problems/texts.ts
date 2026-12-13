@@ -47,7 +47,6 @@ export const logProblemTexts = {
     Ship: 'Loggas på fartygets pågående avgång.',
     Terminal: 'Loggas på terminalen.',
   } satisfies Record<UnitType, string>,
-  requiredNote: 'Fält med * måste fyllas i.',
   submit: 'Spara problem',
   submitting: 'Sparar …',
   errors: {

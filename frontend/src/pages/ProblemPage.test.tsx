@@ -368,12 +368,21 @@ describe('Problem (V-4)', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  it('förklarar stjärnan när formuläret går att ändra, som i V-3', async () => {
+    serve({ get: [jsonResponse(200, problem)] });
+
+    await openAs('Personal');
+
+    expect(screen.getByText('Fält med * måste fyllas i.')).toBeInTheDocument();
+  });
+
   it('visar inte stjärnor, tips eller säkerhetsnotisen i läsläget', async () => {
     serve({ get: [jsonResponse(200, { ...problem, canEdit: false })] });
 
     await openAs('Personal');
 
     expect(screen.queryByText('*')).not.toBeInTheDocument();
+    expect(screen.queryByText(/måste fyllas i/)).not.toBeInTheDocument();
     expect(screen.queryByText(/säkerhetsrapportering/i)).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Plats' })).not.toHaveAccessibleDescription();
     expect(screen.getByRole('textbox', { name: 'Beskrivning' })).not.toHaveAccessibleDescription();

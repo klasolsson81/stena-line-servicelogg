@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { Alert } from '../components/Alert';
 import { BottomActions } from '../components/BottomActions';
 import { buttonClassName } from '../components/button';
+import { RequiredNote } from '../components/Field';
 import { MessageText } from '../components/MessageText';
 import { Page } from '../components/Page';
 import { QueryState } from '../components/QueryState';
@@ -100,6 +101,7 @@ export function HandoverNotePage() {
             onChange={(event) => setText(event.target.value)}
             error={error}
           />
+          <RequiredNote />
         </form>
         <QueryState query={previous} skeleton={<Skeleton className="h-16" />}>
           {(note) => (
