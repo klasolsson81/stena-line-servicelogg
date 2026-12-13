@@ -19,8 +19,8 @@ musiken är AI-genererade. Tidskoderna gäller videon.
 | Tid | Roll | Vad som visas |
 |---|---|---|
 | 0:00–0:54 | | Fartyget, problemet med lappar och radio, och vad Servicelogg är |
-| 0:54–1:32 | Personal | Malin loggar in, loggar Hytt 6105 med Hög och ser den i listan. Appen varnar för ett liknande öppet problem |
-| 1:32–2:15 | Skiftledare | Henrik ser Hög först och Hytt 7312 som legat kvar, utser en ansvarig, stänger med notering och skriver överlämningen |
+| 0:54–1:32 | Personal | Malin loggar in och loggar Hytt 6105 med Hög. Översikten bekräftar att problemet är sparat och räknar 8 öppna. Appen varnar för ett liknande öppet problem |
+| 1:32–2:15 | Skiftledare | Henrik ser Hög först, Hytt 7312 som legat kvar och Malins Hytt 6105 i listan (1:37), utser en ansvarig, stänger med notering och skriver överlämningen |
 | 2:15–2:26 | Skiftledare, passagerare | Henrik publicerar ett meddelande, och den publika avgångssidan visar det utan inloggning |
 | 2:26–2:47 | Ruttansvarig | Eva ser topp fem på M/S Nordvind och söker fram historiken för Hytt 7312 i arkivet, i läsläge |
 | 2:47–3:13 | | MB-1.1: ett problem på ett annat fartyg ger 404. MB-4.1: sjätte inloggningsförsöket ger 429 |
@@ -42,8 +42,9 @@ Krediter för alla fyra versionerna:
 | Google Flow | 138 krediter (bilderna kostade inget, videoklippen 10–24 krediter styck) |
 | ElevenLabs | 9 507 krediter (speaker, röstprov, musik och ljudeffekter) |
 
-Videon gjordes i fyra versioner. Varje version granskades av AI mot reglerna nedan innan jag såg den. Ljudet är
-normaliserat till −14 LUFS med true peak −1,7 dBTP. Själva videofilen och projektet som byggde den ligger utanför repot.
+Videon gjordes i fyra versioner. Varje version granskades av AI mot reglerna nedan innan Klas såg den. Ljudet är
+normaliserat till −14 LUFS, uppmätt −14,1 LUFS med true peak −1,7 dBTP. Själva videofilen och projektet som byggde den
+ligger utanför repot.
 
 ## AI-märkning och rättigheter
 
@@ -58,10 +59,11 @@ normaliserat till −14 LUFS med true peak −1,7 dBTP. Själva videofilen och p
 
 ## Avvikelser från issuen
 
-Två punkter i *Klart när* uppfylls inte som de står. Jag godtog båda i
-[kommentaren i #19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19#issuecomment-7670713898).
+En punkt i *Klart när*, att huvudflödet för varje roll visas i den driftsatta appen, uppfylls med två avvikelser. Klas
+godtog båda i [kommentaren i #19](https://github.com/klasolsson81/stena-line-servicelogg/issues/19#issuecomment-7670713898).
 
 1. **Inspelad lokalt, inte i drift.** Skärmarna spelades in mot en lokal körning av `main` (2ec1c6e) med färsk seed.
-   Koden i `backend/` och `frontend/` är densamma som i `main`, som driften byggs från.
+   Koden i `backend/`, `frontend/` och `render.yaml` var densamma i den inspelade `2ec1c6e` och i `9e1adc8`, som var
+   i drift den 13 december enligt Renders deploylista.
 2. **Några steg i huvudflödena saknas.** Inloggningen visas bara för Personal. Personal redigerar inte sitt problem
    (steg 5–6), och Ruttansvarig visar inte Öppna problem i läsläge (steg 4).
